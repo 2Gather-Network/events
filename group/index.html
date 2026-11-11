@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>(function(){try{var m=/^#i=([0-9a-f]{64})$/i.exec(location.hash||'');if(!m){return;}var id=new URLSearchParams(location.search).get('id')||'';localStorage.setItem('cw-invite',JSON.stringify({p:location.pathname+'|'+id,k:m[1].toLowerCase(),exp:Date.now()+30*60000}));history.replaceState(null,'',location.pathname+location.search);}catch(e){}})();</script>
 <script>try{var S='cw-signed-out-2026-09-20';if(localStorage.getItem(S)!=='1'){localStorage.setItem(S,'1');['cw-id','appear-id','cw-token','cw-super','cw-view-as','cw-view-as-name','cw-first','cw-photo','cw-photo-for','cw-photo-at','cw-lastEmail'].forEach(function(k){localStorage.removeItem(k)})}}catch(e){}</script>
 <meta charset="UTF-8">
   <meta http-equiv="Cache-Control" content="no-store, max-age=0">
@@ -2855,6 +2856,13 @@ var myPill = document.getElementById('gp-myprofile-pill');
             box.appendChild(row);
           });
           if (stat) { stat.style.display = 'none'; stat.textContent = ''; }
+        } else if (!_viewerInGroup && meId && _inviteKeyHere()) {
+          box.innerHTML = '';
+          var _iw = document.createElement('div');
+          _iw.style.cssText = 'font-size:15px;color:#2F3D4F;line-height:1.55;';
+          _iw.textContent = 'Taking you into the group...';
+          box.appendChild(_iw);
+          setTimeout(function(){ tryJoin('', { disabled: false }, ''); }, 0);
         } else if (!_viewerInGroup) {
           var b = document.createElement('button');
           b.className = 'btn';
@@ -3134,6 +3142,13 @@ function gpRuleLine(gr){
             fetch(GS_URL + '?action=lookupProfile&appearId=' + encodeURIComponent(meId) + (tok ? '&editToken=' + encodeURIComponent(tok) : ''), opt).catch(function(){});
           }
 
+          function _inviteKeyHere(){
+            try {
+              var o = JSON.parse(localStorage.getItem('cw-invite') || 'null');
+              if (!o || !o.k || !(o.exp > Date.now())) { localStorage.removeItem('cw-invite'); return ''; }
+              return o.p === location.pathname + '|' + (new URLSearchParams(location.search).get('id') || '') ? String(o.k) : '';
+            } catch (e) { return ''; }
+          }
           function tryJoin(code, go, interests){
             if (_lookingAs()) {
               say('You are looking at this as somebody else, so nothing can be saved - joining included. They have to join from their own sign-in.', true);
@@ -3141,7 +3156,7 @@ function gpRuleLine(gr){
               return;
             }
             code = String(code || '').trim();
-            if (!code) { say('Type the group password, or say you do not know it.', true); return; }
+            if (!code && !_inviteKeyHere()) { say('Type the group password, or say you do not know it.', true); return; }
             go.disabled = true;
             var _lp2 = document.getElementById('gp-lost-pass'); if (_lp2) _lp2.style.display = 'none';
             say('Checking...', false, true);
@@ -3151,10 +3166,12 @@ function gpRuleLine(gr){
             fetch(GS_URL + '?action=saveJoinRequest&groupId=' + encodeURIComponent(groupId)
                   + '&appearId=' + encodeURIComponent(meId)
                   + '&passcode=' + encodeURIComponent(code)
+                  + (!code ? '&invite=' + encodeURIComponent(_inviteKeyHere()) : '')
                   + (interests ? '&joinInterests=' + encodeURIComponent(interests) : ''))
               .then(function(r){ return r.json(); })
               .then(function(res){
                 if (res && res.status === 'ok') {
+                  try { localStorage.removeItem('cw-invite'); } catch (e) {}
                   try { localStorage.setItem(_gpSentKey(groupId), JSON.stringify({ t: Date.now(), joined: !!res.joined })); } catch (e) {}
                   say(res.joined ? 'You\u2019re in\u2026 walking you in.' : 'Request sent. The host will get back to you.', false, !!res.joined);
                   if (res.joined) {
@@ -3168,6 +3185,7 @@ function gpRuleLine(gr){
                 }
                 if (res && (res.code === 'passcode-wrong' || res.code === 'passcode-needed')) {
                   go.disabled = false;
+                  if (!code) { try { localStorage.removeItem('cw-invite'); } catch (e) {} askPasscode(); return; }
                   say('That group password does not match. It may have been changed since your invitation. Ask the host for the new one.', true);
                   var _ll = document.querySelector('#gp-lost-pass a');
                   if (_ll) { _ll.textContent = 'Message the host'; _ll.className = 'btn'; _ll.style.cssText = 'font-size:13px;padding:8px 16px;cursor:pointer;'; }
