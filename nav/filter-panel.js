@@ -23,6 +23,7 @@
     '.cwf-s[aria-checked="true"] .cwf-tr{background:#1F699E}',
     '.cwf-s[aria-checked="true"] .cwf-kn{left:19px}',
     '.cwf-reset{align-self:flex-start;border:1.5px solid #DCE3EA;background:#fff;color:#4A5A6B;border-radius:8px;padding:6px 11px;margin:4px 0 0;font:400 13px "Nunito Sans",sans-serif;cursor:pointer}',
+    '@media (min-width:769px){.cwf-tog svg{display:none}.cwf-tog{cursor:default;pointer-events:none}}',
     '.cwf button:focus-visible{outline:2px solid #1F699E;outline-offset:2px}'
   ].join('');
   var SL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F699E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h7M15 7h5M4 17h3M11 17h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
@@ -63,6 +64,7 @@
       return n;
     }
     function draw() {
+      if (w.innerWidth > 768) { st.open = true; }
       root.innerHTML = '';
       root.classList.toggle('closed', !st.open);
       var n = onCount();
