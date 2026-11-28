@@ -8,13 +8,11 @@
     '.cwf-i{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid #DCE3EA;background:transparent;color:#4A5A6B;font:700 12px/12px "Nunito Sans",sans-serif;padding:0;cursor:pointer}',
     '.cwf-body{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
     '.cwf.closed .cwf-body{display:none}',
-    '.cwf-row{display:flex;align-items:center;gap:8px;width:100%;min-height:39px;border:1.5px solid #DDE4EE;background:#fff;border-radius:22px;padding:6px 12px 6px 14px;margin:0;font:600 14px "Nunito Sans",sans-serif;color:#1A2E42;cursor:pointer;text-align:left}',
+    '.cwf-row{display:flex;align-items:center;gap:8px;width:100%;min-height:39px;border:1.5px solid #DDE4EE;background:#fff;border-radius:22px;padding:6px 12px 6px 14px;margin:0;font:600 13px "Nunito Sans",sans-serif;color:#1A2E42;cursor:pointer;text-align:left}',
     '.cwf-row .cwf-l{flex:1}',
-    '.cwf-row .cwf-v{background:#1F699E;color:#fff;font:800 12px "Nunito Sans",sans-serif;padding:0 8px;border-radius:12px;line-height:22px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}',
-    '.cwf-row.set{background:#1F699E;border-color:#1F699E;color:#fff}',
-    '.cwf-row.set .cwf-v{background:transparent;padding:0;font:700 14px "Nunito Sans",sans-serif}',
+    '.cwf-row .cwf-v,.cwf-n{background:#1F699E;color:#fff;font:800 12px "Nunito Sans",sans-serif;height:22px;min-width:34px;box-sizing:border-box;padding:0 8px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}',
+    '.cwf-n{margin-left:8px;vertical-align:middle}',
     '.cwf-row svg,.cwf-tog svg{flex:none}',
-    '.cwf-row.set svg{stroke:#fff}',
     '.cwf-box{border:1.5px solid #DDE4EE;border-radius:14px;padding:12px}',
     '.cwf-sw{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}',
     '.cwf-s{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px 2px;margin:0;font:500 12.5px "Nunito Sans",sans-serif;color:#4A5A6B;cursor:pointer}',
@@ -73,7 +71,9 @@
       tog.type = 'button';
       tog.setAttribute('aria-expanded', st.open ? 'true' : 'false');
       tog.insertAdjacentHTML('beforeend', SL);
-      tog.appendChild(el('span', 'cwf-t', 'Filters' + (n ? ' (' + n + ' on)' : '')));
+      var tt = el('span', 'cwf-t', 'Filters');
+      if (n) { tt.appendChild(el('span', 'cwf-n', String(n))); }
+      tog.appendChild(tt);
       tog.insertAdjacentHTML('beforeend', chev(st.open));
       tog.addEventListener('click', function () { st.open = !st.open; st.row = null; if (opts.onRow) { opts.onRow(''); } draw(); });
       head.appendChild(tog);
