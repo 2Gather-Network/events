@@ -266,7 +266,7 @@
     }
     function loadPeople() {
       if (P.people !== null) return;
-      Promise.resolve(o.send('getContacts', {})).then(function (j) {
+      Promise.resolve((o.read || o.send)('getContacts', {})).then(function (j) {
         var seen = {}, out = [];
         [].concat((j && j.contacts) || [], (j && j.fpMatched) || []).forEach(function (c) { var code = String((c && (c.person || c.code)) || '').toLowerCase(), nm = String((c && c.name) || '').trim(); if (/^[0-9a-z]{6}$/.test(code) && nm && !seen[code]) { seen[code] = 1; out.push({ code: code, name: nm }); } });
         out.sort(function (a, b) { return a.name.localeCompare(b.name); });
