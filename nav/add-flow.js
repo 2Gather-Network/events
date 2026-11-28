@@ -257,12 +257,13 @@
       }).catch(function () {});
     }
     function whoHtml() {
-      var h = '<p class="cw-pq">Who are they?</p><p class="cw-fhelp">Pick someone from My people. They aren\u2019t told anything.</p><div class="cw-search" style="max-width:none;margin:0 0 12px"><input id="cwa-whoq" placeholder="Search My people" autocomplete="off" value="' + esc(P.whoQ) + '"></div>';
-      if (P.people === null) return h + '<span class="cw-savestat">Loading information...</span>';
-      var q = P.whoQ.toLowerCase().trim(), list = P.people.filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) > -1; }).slice(0, 40);
-      if (!P.people.length) return h + '<p class="cw-statement">My people is empty for now.</p>';
-      if (!list.length) return h + '<p class="cw-statement">No one in My people by that name.</p>';
-      return h + '<div class="cw-fchips">' + list.map(function (x) { return '<button type="button" class="cw-fchip" data-cwa="pickwho" data-v="' + esc(x.code) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
+      var h = '<p class="cw-pq">Who are they?</p><p class="cw-fhelp">Pick someone from My people. They aren\u2019t told anything.</p><div class="cw-search" style="max-width:none;margin:0"><input id="cwa-whoq" placeholder="Search My people" autocomplete="off" value="' + esc(P.whoQ) + '"></div>';
+      if (P.people === null) return h + '<p class="cw-savestat" style="margin:10px 0 0">Loading information...</p>';
+      var q = P.whoQ.toLowerCase().trim();
+      if (!q) return h;
+      var list = P.people.filter(function (x) { return x.name.toLowerCase().indexOf(q) > -1; }).slice(0, 8);
+      if (!list.length) return h + '<p class="cw-statement" style="margin:12px 0 0">No one in My people by that name.</p>';
+      return h + '<div class="aof"><div class="sug">' + list.map(function (x) { return '<button type="button" data-cwa="pickwho" data-v="' + esc(x.code) + '">' + esc(x.name) + '</button>'; }).join('') + '</div></div>';
     }
     function loadPeople() {
       if (P.people !== null) return;
@@ -340,6 +341,11 @@
       if (e.target.id === 'cwa-dtl') { P.ans.detail = e.target.value; return; }
       if (e.target.id === 'cwa-whoq') { P.whoQ = e.target.value; draw(); var wq = root.querySelector('#cwa-whoq'); if (wq) { wq.focus(); var wv = wq.value; wq.value = ''; wq.value = wv; } return; }
       if (e.target.id === 'cwa-catq') { var cq = String(e.target.value || '').toLowerCase().trim(); Array.prototype.forEach.call(root.querySelectorAll('.cw-fchip[data-k="cat"]'), function (b) { b.style.display = !cq || b.getAttribute('data-txt').indexOf(cq) > -1 ? '' : 'none'; }); }
+    });
+    root.addEventListener('keydown', function (e) {
+      if (!e.target || e.target.id !== 'cwa-whoq' || e.key !== 'Enter') return;
+      var q = P.whoQ.toLowerCase().trim(), hits = (P.people || []).filter(function (x) { return q && x.name.toLowerCase().indexOf(q) > -1; });
+      if (hits.length === 1) { e.preventDefault(); P.who = hits[0]; P.screen = 'flow'; draw(); top(); }
     });
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
     P.flow = flowOf(dk, function (r) {
