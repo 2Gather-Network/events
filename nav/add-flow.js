@@ -14,7 +14,8 @@
   var REASONS = ['earn money', 'feel better', 'express myself', 'find purpose', 'build confidence', 'home life', 'essentials'];
   var IC = { need: '<path d="M4 12v8h16v-8"/><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>', offer: '<path d="M4 15v4h16v-4"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/>' };
   var PIN = '<svg class="cw-pin" width="18" height="18" viewBox="0 0 24 24" stroke="#1F699E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0z" fill="#1F699E"/><circle cx="12" cy="11" r="2.6" fill="#fff" stroke="none"/></svg>';
-  function flowOf(dk, onDone, onCancel) {
+  function flowOf(dk, onDone, onCancel, fo) {
+    var NOREASON = !!(fo && fo.noReason);
     var TREE={
      Creating:{q:'Analogue or digital?',k:{
       Analogue:{'Art and music':['Instruments','Art supplies','Singing lessons'],'Food and drink':{'People/skills':['Beginner','Experienced','Guide'],'Things':['Kitchen supplies'],'Space':['A kitchen to use','A place to cook together'],'Experiences':['Cooking classes']},'Building':['Power tools','Plumber','Woodworking']},
@@ -32,7 +33,7 @@
      Fixing:{q:'What kind of thing?',k:{'Things at home':{'Plumbing':[],'Electrical':[],'Walls and floors':[]},'Things I own':{'Appliances':[],'Clothes and furniture':[],'Bikes and cars':[]},'Digital things':{'Computers and phones':[],'Websites and apps':[],'Accounts and data':[]}}}
     };
     var ICON={offer:'<path d="M4 15v4h16v-4"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/>',seek:'<path d="M4 12v8h16v-8"/><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>'};
-    var LEAD={offer:"I'm offering",seek:"I'm seeking"};
+    var LEAD=NOREASON?{offer:"I know someone offering",seek:"I know someone seeking"}:{offer:"I'm offering",seek:"I'm seeking"};
     var WHAT={offer:'what I\'m offering',seek:'what I\'m seeking'};
     var VERB={Creating:'to create',Playing:'to play',Experiencing:'to experience',Caring:'to care',Fixing:'to fix'};
     var NEEDMAP={'Plumbing':[['Plumbing tools'],['A place to practise'],['Repair workshops']],'Electrical':[['Electrical tools'],['A workshop'],['Repair workshops']],'Walls and floors':[['Paint and tools'],['A workshop'],['Home repair days']],'Appliances':[['Spare parts'],['A repair space'],['Repair cafes']],'Clothes and furniture':[['Sewing supplies','Furniture tools'],['A sewing or woodworking space'],['Mending circles']],'Bikes and cars':[['Bike and car parts'],['A garage'],['Repair days']],'Computers and phones':[['Spare parts and cables'],['A quiet place to work on it'],['Tech help sessions']],'Websites and apps':[['Software tools'],['A shared workspace'],['Code and fix sessions']],'Accounts and data':[['Backup tools'],['A quiet place to sort it out'],['Digital tidy-up sessions']],'Art and music':[['Instruments','Art supplies'],['A studio','A practice space'],['Singing lessons']],'Building':[['Power tools'],['A workshop','A shared garage'],['Woodworking']],'Art and design':[['Design software'],['A shared studio'],['Animation']],'Music and sound':[['Audio gear'],['A recording space'],['Podcasting']],'Sports':[['Sports gear'],['A court or field'],['Pickleball']],'Board and table games':[['Game sets'],['A game table'],['Chess','Game nights']],'Puzzles and collecting':[['Model kits'],['A place to display or trade'],['Puzzles','Trivia nights']],'Video games':[['Consoles'],['A gaming space'],['Playing together']],'Fantasy sports':[['A league app'],['A place to watch together'],['Joining a league']],'Outdoors':[['Camping gear'],['A trail or campsite'],['Hiking']],'Festivals':[['Tickets'],['A venue'],['Local festivals']],'Live arts':[['Theater tickets'],['A venue'],['Live music','Acting lessons']],'Far away':[['Travel gear'],['A place to stay'],['Cultural tours']],'Weekends':[['Travel gear'],['A place to stay'],['Road trips']],'Close to home':[['A bike'],['A local spot to explore'],['Local exploring']],'Cars':[['Car parts'],['A garage'],['Car shows']],'Bikes and motorcycles':[['A bike'],['A repair space'],['Group rides']],'Trains and planes':[['Model trains'],['A hobby space'],['Train journeys']],'My body':[['Health supplies'],['A quiet place to move'],['Yoga']],'My mind and meaning':[['Books and journals'],['A quiet place'],['Meditation']],'My home and safety':[['Home supplies'],['A safe place'],['Mold check']],'People':[['Supplies to share'],['A place to gather'],['Volunteering']],'Animals':[['Pet supplies'],['A place for animals'],['Animal rescue']],'Nature':[['Garden supplies'],['A garden or green space'],['Tree planting']]};
@@ -102,7 +103,7 @@
     function inVocab(w){var L=String(w).toLowerCase().trim();return ALLWORDS.some(function(x){return x.toLowerCase()===L;});}
     function finish(){var wl=(S.saved||[]).filter(function(x){return !x.free;}).map(function(x){return String(x.word||'');}).filter(function(w){return w&&['Beginner','Experienced','Guide'].indexOf(w)<0;});onDone({words:wl,free:!!(S.wordFree||Object.keys(S.own).some(function(k){return (S.own[k]||[]).length;})||(S.xtext||'').trim()||Object.keys(S.xo).some(function(k){return (S.xo[k]||[]).length;})),dir:S.kind==='offer'?'Offering it':'Seeking it',kind:S.path.length?'':(S.lk||''),sub:!S.path.length&&S.lk==='Experience'?(S.lj||''):'',sentence:sentence(),level:isSvc()?(S.level||''):'',ways:(isSvc()||isThing())?S.ways.slice():null,anyWay:!!S.anyWay,cue:String(S.word||'')});}
     function clearPick(){S.anyWay=false;S.wordFree=false;S.level=null;S.way=null;S.ways=[];S.exchange=null;S.skipEx=false;S.xt={};S.xo={};S.xtext='';S.word=null;S.saved=[];S.lastN=0;}
-    function go(s){if(s==='review'&&isSvc()){if(!S.level)s='level';else if(!S.way)s='way';}else if(s==='review'&&isThingOffer()){s=S.way?'vis':'way';}else if(s==='review'){if(S.skipEx)s='vis';else if(!S.exchange)s='exchange';}
+    function go(s){if(s==='review'&&isSvc()){if(!S.level)s='level';else if(!S.way)s='way';}else if(s==='review'&&isThingOffer()){s=S.way?'vis':'way';}else if(s==='review'){if(S.skipEx||NOREASON)s='vis';else if(!S.exchange)s='exchange';}
      if(s==='review'){after();return;}
      if(s==='vis'){finish();return;}
      S.other=false;S.hist.push({s:s});S.screen=s;render();}
@@ -120,7 +121,7 @@
     function pick(word){if(S.otherKey){var k=S.otherKey;S.own[k]=(S.own[k]||[]).concat(word.charAt(0).toUpperCase()+word.slice(1));S.otherKey=null;render();return;}
      if(S.screen==='start'&&!S.lk){var kd=kindOf(word);if(kd)S.lk=kd;else{S.pendingWord=word;S.askCat=true;render();return;}}
      S.word=word;S.wordFree=!inVocab(word);S.lastN=1;S.saved.push({word:word,kind:S.kind,free:S.wordFree});go('review');}
-    function after(){if(isThingOffer()){if(!S.way)return go('way');return go('vis');}if(isSvc())return go('vis');if(!S.exchange)return go('exchange');go('vis');}
+    function after(){if(isThingOffer()){if(!S.way)return go('way');return go('vis');}if(isSvc())return go('vis');if(!S.exchange&&!NOREASON)return go('exchange');go('vis');}
     function proceed(){var w=[];(function walk(path){var n=nodeAt(path);if(!n)return;var t=tickedOf(path);if(Array.isArray(n)){w=w.concat(t);return;}if(!Array.isArray(n)&&('Things' in n)){t.forEach(function(k){var st=nodeAt(path.concat([k]))?tickedOf(path.concat([k])):[];if(st.length)w=w.concat(st);else w.push(k);});return;}t.forEach(function(k){if(nodeAt(path.concat([k])))walk(path.concat([k]));else w.push(k);});})([S.path[0]]);
      if(!w.length)return;S.word=listAnd(w);S.lastN=w.length;var ownAll={};Object.keys(S.own).forEach(function(k){(S.own[k]||[]).forEach(function(o){ownAll[String(o).toLowerCase()]=1;});});w.forEach(function(x){S.saved.push({word:x,kind:S.kind,free:!!ownAll[String(x).toLowerCase()]||!inVocab(x)});});go('review');}
     function otherBox(){var wrap=el('div',{style:'margin-top:10px'});var inp=el('input',{cls:'field',placeholder:'Add my own',type:'text'});var list=el('div');wrap.appendChild(inp);wrap.appendChild(list);suggestBox(inp,list);setTimeout(function(){inp.focus();},0);return wrap;}
@@ -188,7 +189,8 @@
     o = o || {};
     var gs = o.gs || 'https://cw-api-gate.jessieupp.workers.dev';
     var dk = o.dir === 'offer' ? 'offer' : 'seek';
-    var P = { screen: 'flow', step: 0, note: '', busy: false, cats: null, savedDraft: false, flow: null };
+    var someone = !!o.someone;
+    var P = { screen: someone ? 'who' : 'flow', step: 0, note: '', busy: false, cats: null, savedDraft: false, flow: null, who: null, people: null, whoQ: '' };
     P.ans = { dir: dk === 'offer' ? 'Offering it' : 'Seeking it', kind: '', sub: '', paid: 'Paid', roles: [], type: '', where: '', pay: '', how: '', time: '', cat: '', catGuess: '', detailOn: 'No', detail: '', local: false, anyWay: false, ex: 'Volunteer', needs: '', stay: 'Show my name to people who know me', kindKnown: false, subKnown: false, exAsked: false, ways: [], level: '', sentence: '', words: [], forceAnon: false };
     root.classList.add('cwadd');
     function top() { try { window.scrollTo(0, 0); } catch (e) {} }
@@ -232,7 +234,8 @@
     }
     function openTo() { var A = P.ans; if (!A.exAsked || !A.ways.length) return ''; if (A.anyWay) return 'any exchange'; var r = []; A.ways.forEach(function (w) { var t = MONEY.indexOf(w) >= 0 ? 'money' : w.toLowerCase(); if (r.indexOf(t) < 0) r.push(t); }); return r.join(', '); }
     function postCard(full) {
-      var A = P.ans, ls = [esc(String(A.sentence || '').replace(/^I'm (offering|seeking): /, function (m, v) { return v.charAt(0).toUpperCase() + v.slice(1) + ': '; }))];
+      var A = P.ans, ls = [esc(String(A.sentence || '').replace(/^I'm (offering|seeking): /, function (m, v) { return someone ? 'I know someone ' + v + ': ' : v.charAt(0).toUpperCase() + v.slice(1) + ': '; }))];
+      if (someone && P.who) ls.push('<span class="cw-fhelp" style="margin:0">About ' + esc(P.who.name) + '. Only you see this.</span>');
       if (A.detailOn === 'Yes' && String(A.detail || '').trim()) ls.push(esc(String(A.detail).trim()));
       if (full) { if (openTo()) ls.push('Open to: ' + esc(openTo())); if (A.cat) ls.push('Category: ' + esc(A.cat) + '.'); if (A.local && A.detailOn === 'Yes') ls.push(PIN + ' Local'); }
       return '<div class="aof"><div class="scard" style="margin:0 0 18px"><span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">' + (A.dir === 'Offering it' ? IC.offer : IC.need) + '</svg></span><p>' + ls.join('<br>') + '</p></div></div>';
@@ -253,7 +256,25 @@
         if (best && P.ans === A && !A.cat) { A.cat = A.catGuess = best; if (P.screen === 'post') draw(); }
       }).catch(function () {});
     }
+    function whoHtml() {
+      var h = '<p class="cw-pq">Who are they?</p><p class="cw-fhelp">Pick someone from My people. They aren\u2019t told anything.</p><div class="cw-search" style="max-width:none;margin:0 0 12px"><input id="cwa-whoq" placeholder="Search My people" autocomplete="off" value="' + esc(P.whoQ) + '"></div>';
+      if (P.people === null) return h + '<span class="cw-savestat">Loading information...</span>';
+      var q = P.whoQ.toLowerCase().trim(), list = P.people.filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) > -1; }).slice(0, 40);
+      if (!P.people.length) return h + '<p class="cw-statement">My people is empty for now.</p>';
+      if (!list.length) return h + '<p class="cw-statement">No one in My people by that name.</p>';
+      return h + '<div class="cw-fchips">' + list.map(function (x) { return '<button type="button" class="cw-fchip" data-cwa="pickwho" data-v="' + esc(x.code) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
+    }
+    function loadPeople() {
+      if (P.people !== null) return;
+      Promise.resolve(o.send('getContacts', {})).then(function (j) {
+        var seen = {}, out = [];
+        [].concat((j && j.contacts) || [], (j && j.fpMatched) || []).forEach(function (c) { var code = String((c && (c.person || c.code)) || '').toLowerCase(), nm = String((c && c.name) || '').trim(); if (/^[0-9a-z]{6}$/.test(code) && nm && !seen[code]) { seen[code] = 1; out.push({ code: code, name: nm }); } });
+        out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+        P.people = out; if (P.screen === 'who') draw();
+      }).catch(function () { P.people = []; if (P.screen === 'who') draw(); });
+    }
     function postHtml() {
+      if (P.screen === 'who') return whoHtml();
       var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
       if (P.screen === 'done') {
         if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My opportunities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my opportunities</a>';
@@ -292,6 +313,7 @@
       var A = P.ans;
       P.busy = draft ? 'draft' : true; draw();
       var body = { dir: A.dir, kind: A.kind, sub: A.kind === 'Experience' ? A.sub : '', time: timeAsked() ? A.time : '', category: A.cat, answers: A.kind === 'Skill or service' ? svcAnswers() : answersJson(), ex: A.exAsked ? A.ways.join(', ') : A.ex, words: (A.words || []).join('|'), needs: String(A.needs + (A.detailOn === 'Yes' && String(A.detail || '').trim() ? ' ' + String(A.detail).trim() : '')).slice(0, 600), who: 'Anyone', stayAnonymous: A.stay.indexOf('anonymous') > -1 ? 'TRUE' : 'FALSE', groupId: o.group || '', draft: draft ? 'TRUE' : '' };
+      if (someone && P.who) { body.via = 'someone'; body.viaFor = P.who.code; body.stayAnonymous = 'FALSE'; }
       Promise.resolve(o.send('saveOpportunity', body)).then(function (j) { P.busy = false; if (j && j.ok) { P.savedDraft = draft; P.screen = 'done'; P.note = ''; if (o.onSaved) { try { o.onSaved({ draft: draft }); } catch (e) {} } top(); } else P.note = 'That did not save. Please try again.'; draw(); }).catch(function () { P.busy = false; P.note = 'That did not save. Please try again.'; draw(); });
     }
     root.addEventListener('click', function (e) {
@@ -303,6 +325,7 @@
       else if (a === 'mine') { if (o.onMine) o.onMine(); return; }
       else if (a === 'list') { if (o.onList) o.onList(); return; }
       else if (a === 'savenow') { save(true); return; }
+      else if (a === 'pickwho') { var hit = (P.people || []).filter(function (x) { return x.code === v; })[0]; if (hit) { P.who = hit; P.screen = 'flow'; top(); } }
       else if (a === 'next') {
         var ST = steps(), q = ST[P.step] || {};
         if (q.key === 'cat' && !A.cat) P.note = 'Pick a category.';
@@ -315,6 +338,7 @@
     root.addEventListener('input', function (e) {
       if (!e.target) return;
       if (e.target.id === 'cwa-dtl') { P.ans.detail = e.target.value; return; }
+      if (e.target.id === 'cwa-whoq') { P.whoQ = e.target.value; draw(); var wq = root.querySelector('#cwa-whoq'); if (wq) { wq.focus(); var wv = wq.value; wq.value = ''; wq.value = wv; } return; }
       if (e.target.id === 'cwa-catq') { var cq = String(e.target.value || '').toLowerCase().trim(); Array.prototype.forEach.call(root.querySelectorAll('.cw-fchip[data-k="cat"]'), function (b) { b.style.display = !cq || b.getAttribute('data-txt').indexOf(cq) > -1 ? '' : 'none'; }); }
     });
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
@@ -326,13 +350,15 @@
       A.forceAnon = REASONS.some(function (w) { return t.indexOf(' ' + w + ' ') > -1; });
       A.stay = A.forceAnon ? 'Keep me anonymous until we both say yes' : 'Show my name to people who know me';
       P.screen = 'post'; P.step = 0; P.note = ''; draw(); top();
-    }, function () { if (o.onExit) o.onExit(); });
+    }, function () { if (someone) { P.screen = 'who'; draw(); top(); } else if (o.onExit) o.onExit(); }, { noReason: someone });
     loadCats();
+    if (someone) loadPeople();
     draw();
     return {
       back: function () {
         if (P.busy) return;
-        if (P.screen === 'flow') P.flow.goBack();
+        if (P.screen === 'who') { if (o.onExit) o.onExit(); }
+        else if (P.screen === 'flow') P.flow.goBack();
         else if (P.screen === 'done') { if (o.onExit) o.onExit(); }
         else if (P.step === 0) { P.screen = 'flow'; P.note = ''; draw(); top(); }
         else { P.step--; P.note = ''; draw(); }
@@ -340,6 +366,6 @@
       screen: function () { return P.screen; }
     };
   }
-  function fromHash(h) { var m = String(h == null ? location.hash : h).match(/^#(offer|seek)$/); return m ? { dir: m[1] } : null; }
+  function fromHash(h) { var m = String(h == null ? location.hash : h).match(/^#(someone-)?(offer|seek)$/); return m ? { dir: m[2], someone: !!m[1] } : null; }
   window.CWAdd = { start: start, fromHash: fromHash };
 })();
