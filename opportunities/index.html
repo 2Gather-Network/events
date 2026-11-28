@@ -207,6 +207,11 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
 .uc-line{font-size:13px;color:var(--brand);font-weight:700;margin:6px 0 10px}
 .uc-next{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-left:6px;vertical-align:middle;background:transparent;color:var(--brand);border:1.5px solid var(--brand);border-radius:24px;padding:0;cursor:pointer}.uc-next:hover{background:var(--brand);color:#fff}.uc-next svg{transform:translateX(1px)}
 .uc-hid{font-weight:400}
+.lnchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.lnchip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;padding:8px 16px;border-radius:22px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+.lntx{display:inline-flex;flex-direction:column;line-height:1.25}
+.lnk{font-size:12px;font-weight:600;color:var(--soft)}
+.lnpen{display:inline-flex;line-height:0}
 </style>
 </head>
 <body>
@@ -217,7 +222,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
 <script src="/nav/waiting-words.js?v=16"></script>
 <script src="/nav/topbar.js?v=7.17"></script>
 <script src="/nav/person-menu.js?v=2"></script>
-<script src="/nav/add-flow.js?v=3"></script>
+<script src="/nav/add-flow.js?v=6"></script>
 <script>
 (function () {
   var GS_URL = 'https://cw-api-gate.jessieupp.workers.dev';
@@ -225,6 +230,11 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
   try { var m = CW.me(); ME = m && m.id ? String(m.id).trim() : ''; } catch (e) {}
   function token() { try { return localStorage.getItem('cw-token') || ''; } catch (e) { return ''; } }
   function ask(action, params) { return send(action, params); }
+  function readGet(action, params) {
+    var u = GS_URL + '?action=' + action + '&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token());
+    Object.keys(params || {}).forEach(function (k) { u += '&' + k + '=' + encodeURIComponent(params[k] == null ? '' : params[k]); });
+    return fetch(u + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); });
+  }
   function send(action, params) {
     var body = { action: action, appearId: ME, meToken: token() };
     Object.keys(params || {}).forEach(function (k) { body[k] = params[k] == null ? '' : String(params[k]); });
@@ -474,6 +484,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     var h = crumb('My opportunities', p ? shortTitle(p.title) : 'Opportunity') + '<div class="cw-card">';
     if (!p) return h + '<span class="cw-savestat">Loading information...</span></div><div style="margin-top:16px"><a class="backb" data-act="mine">Back</a></div>';
     h += '<h1 style="font-size:24px;margin:8px 0 14px">' + esc(niceTitle(p.title)) + '</h1>';
+    if (p.via === 'someone' && p.viaName) h += '<p class="cw-fhelp" style="margin:-6px 0 14px">About ' + esc(p.viaName) + '. Only you see this.</p>';
     if (p.status === 'draft') {
       h += '<p class="cw-statement">Not published. No one sees it until you publish it.</p>';
       if (S.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(S.note) + '</div>';
@@ -485,7 +496,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     else if (!S.resp.length) h += '<p class="cw-statement">No one has answered yet. You will get an email when someone is.</p>';
     else S.resp.forEach(function (r) {
       h += '<div class="cw-fbox" style="margin:0 0 10px"><div class="tag">' + (r.categories || []).map(function (c) { return '<span class="cw-chip">' + esc(c) + '</span>'; }).join('') + (r.place ? '<span class="cw-chip">' + esc(r.place) + '</span>' : '') + '</div>';
-      if (r.both) h += '<div class="cw-status info">You both said yes.</div>';
+      if (r.both) h += '<div class="cw-status info">You both said yes.</div>' + (p.via === 'someone' && p.viaFor && r.code ? '<div class="row" style="margin-top:8px"><a class="cw-btn solid sm" href="' + (location.pathname.indexOf('/mockups/') === 0 ? '/mockups/ux83/rms-people/people/' : '/people/') + encodeURIComponent(p.viaFor) + '/introduce#with=' + encodeURIComponent(r.code) + '&word=' + encodeURIComponent(String(p.title || '').replace(/^I know someone (seeking|offering): /i, '').replace(/\.$/, '')) + '">Make an introduction</a></div>' : '');
       else h += '<div class="row" style="margin-top:8px"><a class="cw-btn solid sm" data-act="answer" data-id="' + esc(r.responseId) + '" data-v="TRUE">Yes, connect us</a><a class="cw-btn ghost sm" data-act="answer" data-id="' + esc(r.responseId) + '" data-v="FALSE">Not now</a></div>';
       h += '</div>';
     });
@@ -507,23 +518,39 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     });
     return h + '<div class="row"><a class="cw-btn solid sm" data-act="share">Share an opportunity</a></div></div>';
   }
+  var PEN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D4620A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
+  function pkind() { return (S.person && S.person.kind) || 'all'; }
   function personView() {
-    var P = S.person || {}, seek = P.dir === 'seek', own = !!(P.data && P.data.own), word = seek ? 'seeking' : 'offering';
-    var head = own ? 'What I\u2019m ' + word : (P.data && P.data.name ? esc(P.data.name) + (P.data.staff ? '<span title="Shown to you as support" aria-label="Shown to you as support" style="font-size:12px;margin-left:4px">\u2B50</span>' : '') + ' is ' + word : (seek ? 'Seeking' : 'Offering'));
-    var h = crumb('', own ? 'My ' + word : (seek ? 'Seeking' : 'Offering')) + '<div class="cw-card"><h2 style="margin:0 0 12px;font-size:22px;font-weight:800">' + head + '</h2>';
-    if (!P.data) return h + '<span class="cw-savestat">Loading information...</span></div>';
-    var list = P.data.posts || [];
-    if (!list.length) h += '<p class="cw-statement">Nothing to show here yet.</p>';
+    var P = S.person || {}, K = pkind(), D = P.data, own = !!(D && D.own), pf = P.prof || {};
+    var staffStar = D && D.staff ? '<span title="Shown to you as support" aria-label="Shown to you as support" style="font-size:12px;margin-left:4px">⭐</span>' : '';
+    var nm = String(pf.name || (D && D.name) || '').trim(), first = nm.split(/\s+/)[0] || 'They';
+    var what = K === 'seeking' ? 'seeking' : K === 'offering' ? 'offering' : 'seeking and offering';
+    var head = own ? 'What I’m ' + what : (nm ? esc(first) + staffStar + ' is ' + what : (K === 'offering' ? 'Offering' : K === 'seeking' ? 'Seeking' : 'Seeking and offering'));
+    var h = crumb('', own ? 'Seeking and offering' : (nm ? esc(nm) : 'Seeking and offering')) + '<div class="cw-card">';
+    if (!D) return h + '<span class="cw-savestat">Loading information...</span></div>' + back();
+    var ph = String(pf.photo || '').trim();
+    h += '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 14px">' + (nm ? '<span class="mp-photo">' + (/^https:\/\//i.test(ph) ? '<img src="' + esc(ph) + '" alt="">' : esc(nm.split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase())) + '</span>' : '') + '<h2 style="margin:0;font-size:22px;font-weight:800;flex:1;min-width:200px">' + head + '</h2></div>';
+    h += '<div class="cap" id="pcap">' + [['all', 'All'], ['seeking', 'Seeking'], ['offering', 'Offering']].map(function (o) { return '<a data-act="pkind" data-v="' + o[0] + '" class="' + (K === o[0] ? 'on' : '') + '">' + o[1] + '</a>'; }).join('') + '</div>';
+    var lines = [];
+    if (K !== 'offering') (pf.needs || []).forEach(function (w) { lines.push({ w: w, list: 'needs' }); });
+    if (K !== 'seeking') (pf.offerings || []).forEach(function (w) { lines.push({ w: w, list: 'offers' }); });
+    if (lines.length) h += '<div class="lnchips">' + lines.map(function (x) { return '<span class="lnchip"><span class="lntx"><span>' + esc(x.w) + '</span>' + (K === 'all' ? '<span class="lnk">' + (x.list === 'needs' ? 'Seeking' : 'Offering') + '</span>' : '') + '</span>' + (own ? '<a class="lnpen" href="https://2appear.network/ikigai/' + x.list + '?open=' + encodeURIComponent(x.w) + '" aria-label="Edit ' + esc(x.w) + '" title="Edit">' + PEN + '</a>' : '') + '</span>'; }).join('') + '</div>';
+    var list = (D.posts || []).filter(function (x) { return K === 'all' || x._dir === (K === 'offering' ? 'offer' : 'seek'); });
+    if (!lines.length && !list.length) h += '<p class="cw-statement">Nothing to show here yet.</p>';
     list.forEach(function (x) {
       var tag = x.state === 'draft' ? 'Not published' : x.state === 'private' ? 'Hidden from others' : x.state === 'closed' ? 'Closed' : '';
       h += '<div class="person" style="grid-template-columns:1fr"><div><div class="tag">' + (x.kind ? '<span class="cw-chip">' + esc(x.kind) + '</span>' : '') + (x.category ? '<span class="cw-chip">' + esc(x.category) + '</span>' : '') + (tag ? '<span class="cw-chip">' + tag + '</span>' : '') + '</div><h3>' + esc(niceTitle(x.title)) + '</h3>' + (x.line ? '<p class="cw-savestat" style="margin:4px 0 0">' + esc(x.line) + '</p>' : '') + '</div></div>';
     });
-    if (own) h += '<div class="row"><a class="cw-btn solid sm" data-act="addme" data-v="' + (seek ? 'Seeking it' : 'Offering it') + '">Add new</a>' + (list.length ? '<a class="cw-btn ghost sm" data-act="mine">Edit</a><a class="cw-btn ghost sm" data-act="copylink">' + (S.copied ? 'Link copied' : 'Copy link to share') + '</a>' : '') + '</div>';
+    if (own) h += '<div class="row"><a class="cw-btn solid sm" data-act="addme" data-v="' + (K === 'offering' ? 'Offering it' : 'Seeking it') + '">Add new</a>' + (list.length ? '<a class="cw-btn ghost sm" data-act="mine">Edit</a><a class="cw-btn ghost sm" data-act="copylink">' + (S.copied ? 'Link copied' : 'Copy link to share') + '</a>' : '') + '</div>';
     return h + '</div>' + back();
   }
-  function openPerson(code, dir) {
-    S.person = { code: code, dir: dir, data: null }; S.copied = false; S.screen = 'person'; draw();
-    send('getPersonPosts', { code: code, dir: dir }).then(function (j) { if (S.person && S.person.code === code) { S.person.data = j && j.status === 'ok' ? j : { own: false, posts: [] }; draw(); } }).catch(function () { if (S.person) { S.person.data = { own: false, posts: [] }; draw(); } });
+  function openPerson(code, kind) {
+    S.person = { code: code, kind: kind || 'all', data: null, prof: null }; S.copied = false; S.screen = 'person'; draw();
+    var none = { status: 'ok', own: false, posts: [] };
+    var one = function (dr) { return send('getPersonPosts', { code: code, dir: dr }).then(function (d) { d = d && d.status === 'ok' ? d : none; (d.posts || []).forEach(function (x) { x._dir = dr; }); return d; }).catch(function () { return none; }); };
+    var po = Promise.all([one('seek'), one('offer')]).then(function (r) { var o = { status: 'ok', own: !!(r[0].own || r[1].own), name: r[0].name || r[1].name || '', posts: (r[0].posts || []).concat(r[1].posts || []) }; if (r[0].staff || r[1].staff) o.staff = true; return o; });
+    var pp = fetch(GS_URL + '?action=publicProfile&p=' + encodeURIComponent(code) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (d) { return d && d.found ? d.data : null; }).catch(function () { return null; });
+    Promise.all([po, pp]).then(function (r) { if (S.person && S.person.code === code) { S.person.data = r[0]; S.person.prof = r[1] || {}; draw(); } });
   }
   function loadMine() {
     S.mine = null; S.err = ''; draw();
@@ -543,7 +570,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     var st = document.getElementById('stage');
     if (!ME) { st.innerHTML = signedOut(); return; }
     var top = '<div class="cw-tabs"><button type="button" data-act="list" class="' + (S.screen === 'list' ? 'on' : '') + '">Opportunities</button><button type="button" data-act="mine" class="' + (S.screen === 'mine' || S.screen === 'manage' ? 'on' : '') + '">My opportunities</button><button type="button" data-act="share" class="' + (S.screen === 'share' ? 'on' : '') + '">Share an opportunity</button></div>';
-    if (S.screen === 'share') { if (!document.getElementById('addroot')) { st.innerHTML = crumb('', 'Share an opportunity') + '<div class="cw-card" id="addroot"></div><div style="margin-top:16px" id="addbackw"><a class="backb" id="addback">Back</a></div>'; S.addm = CWAdd.start(document.getElementById('addroot'), { dir: S.addDir, gs: GS_URL, send: send, group: S.group, onExit: function () { setPath('/opportunities/'); S.screen = 'list'; if (S.list === null) load(); else draw(); }, onSaved: function () { S.list = null; }, onMine: function () { setPath('/opportunities/'); S.screen = 'mine'; S.note = ''; loadMine(); }, onList: function () { setPath('/opportunities/'); S.screen = 'list'; S.note = ''; if (S.list === null) load(); else draw(); }, onChange: function (sc) { var w = document.getElementById('addbackw'); if (w) w.style.display = sc === 'done' ? 'none' : ''; } }); document.getElementById('addback').addEventListener('click', function () { if (S.addm) S.addm.back(); }); } return; }
+    if (S.screen === 'share') { if (!document.getElementById('addroot')) { st.innerHTML = crumb('', 'Share an opportunity') + '<div class="cw-card" id="addroot"></div><div style="margin-top:16px" id="addbackw"><a class="backb" id="addback">Back</a></div>'; S.addm = CWAdd.start(document.getElementById('addroot'), { dir: S.addDir, someone: !!S.addSome, gs: GS_URL, send: send, read: readGet, group: S.group, onExit: function () { setPath('/opportunities/'); S.screen = 'list'; if (S.list === null) load(); else draw(); }, onSaved: function () { S.list = null; }, onMine: function () { setPath('/opportunities/'); S.screen = 'mine'; S.note = ''; loadMine(); }, onList: function () { setPath('/opportunities/'); S.screen = 'list'; S.note = ''; if (S.list === null) load(); else draw(); }, onChange: function (sc) { var w = document.getElementById('addbackw'); if (w) w.style.display = sc === 'done' ? 'none' : ''; } }); document.getElementById('addback').addEventListener('click', function () { if (S.addm) S.addm.back(); }); } return; }
     var body = ({ list: list, post: post, person: personView, add: addMenu, mine: mineList, manage: manage, group: groupList })[S.screen]();
     st.innerHTML = body;
   }
@@ -564,7 +591,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
   function myCode() { try { return ME && CW.refCode ? String(CW.refCode(ME) || '') : ''; } catch (e) { return ''; } }
   var ON_MEMBERS = location.pathname.indexOf('/opportunities/') === 0;
   function setPath(p) { if (!ON_MEMBERS) return; try { if (location.pathname !== p) history.replaceState(null, '', p + location.search.replace(/([?&])add=[^&]*&?/, '$1').replace(/[?&]$/, '')); } catch (e) {} }
-  function startFlow(dk) { S.addDir = dk; S.addm = null; S.screen = 'share'; S.note = ''; setPath('/opportunities/'); draw(); window.scrollTo(0, 0); }
+  function startFlow(dk, some) { S.addDir = dk; S.addSome = !!some; S.addm = null; S.screen = 'share'; S.note = ''; setPath('/opportunities/'); draw(); window.scrollTo(0, 0); }
   document.addEventListener('input', function (e) {
     if (e.target && e.target.id === 'lpq') { S.locQ = e.target.value; draw(); var lq = document.getElementById('lpq'); if (lq) { lq.focus(); var lv = lq.value; lq.value = ''; lq.value = lv; } return; }
     if (!e.target || e.target.id !== 'mp-search') return;
@@ -594,7 +621,9 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
       return;
     }
     else if (a === 'add') { S.screen = 'add'; S.note = ''; window.scrollTo(0, 0); }
-    else if (a === 'copylink') { var u = 'https://2appear.network/opportunities/' + myCode() + '/' + (S.person && S.person.dir === 'seek' ? 'seeking' : 'offering'); try { navigator.clipboard.writeText(u).then(function () { S.copied = true; draw(); }); } catch (e) {} return; }
+    else if (a === 'pkind') { if (S.person) { S.person.kind = v; try { if (ON_MEMBERS && location.pathname.match(/^\/opportunities\/[0-9a-z]{6}\//)) history.replaceState(null, '', location.pathname + (v === 'all' ? '' : '?k=' + v)); } catch (e) {} } }
+    else if (a === 'copylink') { var u = 'https://2appear.network/opportunities/' + myCode() + '/seeking' + (pkind() === 'all' ? '' : '?k=' + pkind()); try { navigator.clipboard.writeText(u).then(function () { S.copied = true; draw(); }); } catch (e) {} return; }
+    else if (a === 'addsome') { startFlow(v === 'offer' ? 'offer' : 'seek', true); return; }
     else if (a === 'addme') { startFlow(v === 'Offering it' ? 'offer' : 'seek'); return; }
     else if (a === 'share') { S.screen = 'add'; S.note = ''; window.scrollTo(0, 0); }
     else if (a === 'mine') { setPath('/opportunities/'); S.screen = 'mine'; S.note = ''; loadMine(); return; }
@@ -624,7 +653,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     else if (a === 'pubsaved') { if (S.busy) return; S.busy = true; S.note = ''; draw(); send('saveOpportunity', { postId: S.mp.postId }).then(function (j) { S.busy = false; if (j && j.ok) { var id = S.mp.postId; S.mp.status = 'open'; (S.mine || []).forEach(function (x) { if (x.postId === id) x.status = 'open'; }); S.list = null; openMine(id); S.note = 'Published. Matching has started.'; draw(); } else { S.note = 'That did not work. Please try again.'; draw(); } }).catch(function () { S.busy = false; S.note = 'That did not work. Please try again.'; draw(); }); return; }
     draw();
   });
-  var PM = null;
+  var PM = null, HM = null;
   function fillHomeState() {
     try {
       if (!ME || S.fs.state.length || S.fs.country.length) return;
@@ -643,11 +672,16 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
   }
   loadCats();
   fillHomeState();
-  window.addEventListener('hashchange', function () { var hq = ME && window.CWAdd && CWAdd.fromHash && CWAdd.fromHash(); if (hq) startFlow(hq.dir); });
+  window.addEventListener('hashchange', function () { var hq = ME && window.CWAdd && CWAdd.fromHash && CWAdd.fromHash(); if (hq) startFlow(hq.dir, false); });
   if (ME && S.group) { S.screen = 'group'; draw(); loadGroup(); }
   else if (ME && new URLSearchParams(location.search).get('mine')) { S.screen = 'mine'; draw(); loadMine(); load(); }
-  else if (ME && window.CWAdd && CWAdd.fromHash && CWAdd.fromHash()) { load(); startFlow(CWAdd.fromHash().dir); }
-  else if (ME && (PM = location.pathname.match(/^\/opportunities\/([0-9a-z]{6})\/(seeking|offering)\/?$/) || (new URLSearchParams(location.search).get('person') || '').replace(/^me\//, myCode() + '/').match(/^([0-9a-z]{6})\/(seeking|offering)$/))) { openPerson(PM[1], PM[2] === 'offering' ? 'offer' : 'seek'); load(); }
+  else if (ME && window.CWAdd && CWAdd.fromHash && CWAdd.fromHash()) { load(); startFlow(CWAdd.fromHash().dir, false); }
+  else if (ME && (HM = location.pathname.match(/^\/hi\/([a-z0-9-]{2,60})\/(seeking|offering)\/?$/i))) {
+    var hslug = HM[1].toLowerCase(), hdone = function (code) { if (!/^[0-9a-z]{6}$/.test(code || '')) { S.screen = 'list'; draw(); load(); return; } try { history.replaceState(null, '', '/opportunities/' + code + '/seeking'); } catch (e) {} openPerson(code, 'all'); load(); };
+    S.screen = 'person'; S.person = { code: '', kind: 'all', data: null, prof: null }; draw();
+    fetch(GS_URL + '?action=vanity&slug=' + encodeURIComponent(hslug) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (v) { hdone(v && v.found ? String(v.code || '').toLowerCase() : (/^[0-9a-z]{6}$/.test(hslug) ? hslug : '')); }).catch(function () { hdone(/^[0-9a-z]{6}$/.test(hslug) ? hslug : ''); });
+  }
+  else if (ME && (PM = location.pathname.match(/^\/opportunities\/([0-9a-z]{6})\/(seeking|offering)\/?$/) || (new URLSearchParams(location.search).get('person') || '').replace(/^me\//, myCode() + '/').match(/^([0-9a-z]{6})\/(seeking|offering)$/))) { openPerson(PM[1], (['all', 'seeking', 'offering'].indexOf(new URLSearchParams(location.search).get('k')) > -1 ? new URLSearchParams(location.search).get('k') : 'all')); load(); }
   else if (ME && /^(need|offer)$/.test(new URLSearchParams(location.search).get('add') || '')) { load(); startFlow(new URLSearchParams(location.search).get('add') === 'offer' ? 'offer' : 'seek'); }
   else if (ME && /^(theyneed|theyoffer)$/.test(new URLSearchParams(location.search).get('add') || '')) { S.screen = 'add'; draw(); load(); }
   else { draw(); if (ME) load(); }
