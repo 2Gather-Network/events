@@ -367,7 +367,7 @@
   .head-row h2{margin:0;}
   .bmsw{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--ink);}
   .bmhead{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px;border:1.5px solid #C9D3DE;border-radius:24px;background:#fff;cursor:pointer;}
-  .bmhead svg{width:18px;height:18px;fill:none;stroke:#2F3D4F;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .bmhead svg{width:18px;height:18px;fill:none;stroke:#1F699E;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
   .bmhead .sw{pointer-events:none;}
   .sw{position:relative;width:38px;height:22px;border-radius:20px;background:#C9D3DE;border:0;cursor:pointer;flex-shrink:0;padding:0;}
   .sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s;}
@@ -1733,20 +1733,26 @@
   function personAddr(code, act) { return String(location.pathname).replace(/\/people\/.*$/, '') + '/people/' + encodeURIComponent(String(code || '').toLowerCase()) + '/' + act; }
   var MENUS = {};
   var ACT_LABEL = { note: 'Add a note', view: 'See contact info', edit: 'Edit contact info', introduce: 'Make an intro', 'invite/event': 'Invite to event', 'invite/group': 'Invite to group', 'invite/connect': 'Invite to connect' };
-  function actFromLink() {
+  function personByCode(cd) {
+    var h = ALL.filter(function (x) { return x.person && String(x.person).toLowerCase() === cd && !x.archived; })[0];
+    if (h) { return h; }
+    var mm = ((TABS && TABS.fpMatched) || []).filter(function (x) { return String(x.person || '').toLowerCase() === cd; })[0];
+    return mm ? { name: mm.name, photo: mm.photo, person: mm.person, matched: true } : null;
+  }
+  function actFromLink(mode) {
     var m = ACT_PATH.match(/\/people\/([0-9a-z]{6})\/(note|view|edit|introduce|invite(?:\/(?:event|group|connect))?)\/?$/i);
     if (!m) { return; }
+    if (mode === 'early') {
+      if (m[2].toLowerCase() !== 'introduce' || !/(^|[#&])with=/.test(ACT_HASH)) { return; }
+      var wc0 = String(new URLSearchParams(ACT_HASH.replace(/^#/, '')).get('with') || '').toLowerCase().replace(/^c:/, '').trim();
+      if (!personByCode(m[1].toLowerCase()) || !/^[0-9a-z]{6}$/.test(wc0) || !personByCode(wc0)) { return; }
+    }
     ACT_PATH = ''; try { history.replaceState(null, '', m.input); } catch (e) {}
     var code = m[1].toLowerCase(), act = m[2].toLowerCase(), o = MENUS[code];
     if (act === 'introduce' && /(^|[#&])with=/.test(ACT_HASH)) {
       var hq = new URLSearchParams(ACT_HASH.replace(/^#/, '')), wc = String(hq.get('with') || '').toLowerCase().replace(/^c:/, '').trim(), ww = String(hq.get('word') || '').replace(/\s+/g, ' ').trim().slice(0, 200);
       ACT_HASH = '';
-      var byCode = function (cd) {
-        var h = ALL.filter(function (x) { return x.person && String(x.person).toLowerCase() === cd && !x.archived; })[0];
-        if (h) { return h; }
-        var mm = ((TABS && TABS.fpMatched) || []).filter(function (x) { return String(x.person || '').toLowerCase() === cd; })[0];
-        return mm ? { name: mm.name, photo: mm.photo, person: mm.person, matched: true } : null;
-      };
+      var byCode = personByCode;
       var pa = byCode(code), pb = /^[0-9a-z]{6}$/.test(wc) && wc !== code ? byCode(wc) : null;
       if (!INTRO_ON || bmViewing()) { return; }
       if (!pa || !pb) { say('That person is not in your contacts yet.'); return; }
@@ -2161,10 +2167,13 @@
     var hs = document.createElement('button'); hs.type = 'button'; hs.className = 'bmhead'; hs.setAttribute('role', 'switch'); hs.setAttribute('aria-label', 'Bookmarks'); hs.setAttribute('aria-checked', 'false');
     hs.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span class="sw" aria-hidden="true"></span>';
     var hacts = document.querySelector('.hacts'); if (hacts) { hacts.insertBefore(hs, $('add')); }
-    var bmSync = function () { var o = BMSW.filter(function (x) { return x.panel.getAttribute('data-cp') === CUR_TAB; })[0]; hs.setAttribute('aria-checked', o && o.sw.getAttribute('aria-checked') === 'true' ? 'true' : 'false'); hs.querySelector('.sw').setAttribute('aria-checked', hs.getAttribute('aria-checked')); };
-    hs.onclick = function () { var o = BMSW.filter(function (x) { return x.panel.getAttribute('data-cp') === CUR_TAB; })[0]; if (o) { o.sw.onclick(); } bmSync(); };
-    var _st = showTab; showTab = function (k) { _st(k); bmSync(); };
-    if (BMSHOW) { BMSHOW = false; bmFirst.sw.onclick(); bmSync(); }
+    var BMALL = false;
+    var bmCur = function () { return BMSW.filter(function (x) { return x.panel.getAttribute('data-cp') === CUR_TAB; })[0]; };
+    var bmSync = function () { hs.setAttribute('aria-checked', BMALL ? 'true' : 'false'); hs.querySelector('.sw').setAttribute('aria-checked', BMALL ? 'true' : 'false'); };
+    var bmApply = function () { var o = bmCur(); if (o && (o.sw.getAttribute('aria-checked') === 'true') !== BMALL) { o.sw.onclick(); } bmSync(); };
+    hs.onclick = function () { BMALL = !BMALL; bmApply(); };
+    var _st = showTab; showTab = function (k) { _st(k); bmApply(); };
+    if (BMSHOW) { BMSHOW = false; bmFirst.sw.onclick(); BMALL = true; bmSync(); }
   }
   function showTab(k) {
     CUR_TAB = k;
@@ -2648,6 +2657,7 @@
       $('tools').hidden = !ALL.length;
       draw();
       introFromLink();
+      actFromLink('early');
       loadMessaged().then(function () { $('tools').hidden = !ALL.length; draw(); actFromLink(); }, function () { actFromLink(); });
       if (!BM_EARLY) { loadBookmarks(); }
     }).catch(function () { $('pane').classList.remove('stale'); $('ct-refresh').hidden = true; say('Your contacts did not load. Reload the page and it will try again.'); });
