@@ -73,7 +73,7 @@
       tog.insertAdjacentHTML('beforeend', SL);
       tog.appendChild(el('span', 'cwf-t', 'Filters' + (n ? ' (' + n + ' on)' : '')));
       tog.insertAdjacentHTML('beforeend', chev(st.open));
-      tog.addEventListener('click', function () { st.open = !st.open; st.row = null; draw(); });
+      tog.addEventListener('click', function () { st.open = !st.open; st.row = null; if (opts.onRow) { opts.onRow(''); } draw(); });
       head.appendChild(tog);
       if (opts.help) {
         var ib = el('button', 'cwf-i', 'i');
@@ -94,7 +94,7 @@
         b.appendChild(el('span', 'cwf-l', r.label));
         b.appendChild(el('span', 'cwf-v', v || 'All'));
         b.insertAdjacentHTML('beforeend', chev(isOpen));
-        b.addEventListener('click', function () { st.row = isOpen ? null : r.key; draw(); });
+        b.addEventListener('click', function () { st.row = isOpen ? null : r.key; if (opts.onRow) { opts.onRow(st.row || ''); } draw(); });
         body.appendChild(b);
         if (isOpen && r.open) {
           var box = el('div', 'cwf-box');
