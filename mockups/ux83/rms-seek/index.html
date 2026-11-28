@@ -27,9 +27,11 @@
   .av img{width:100%;height:100%;object-fit:cover;}
   h2{font-size:21px;font-weight:800;margin:0;flex:1;min-width:200px;}
   h3{font-size:17px;font-weight:800;margin:22px 0 10px;}
-  .tabs{display:inline-flex;border:1.5px solid var(--brand);border-radius:24px;overflow:hidden;margin:0 0 6px;}
-  .tabs a{font:700 13px 'Nunito Sans',sans-serif;padding:8.5px 16px;color:var(--brand);text-decoration:none;background:#fff;}
-  .tabs a.on{background:var(--brand);color:#fff;}
+  .tabs{display:inline-flex;border:1.5px solid var(--brand);border-radius:24px;overflow:hidden;background:#fff;margin:0 0 14px;padding:3px;}
+  .tabs a{font:700 13px 'Nunito Sans',sans-serif;padding:3.5px 12px;border-radius:24px;color:var(--brand);text-decoration:none;}
+  .tabs a.on{background:var(--brand);color:#fff;box-shadow:0 0 0 2px #DDE4EE;}
+  .chip{display:inline-flex;align-items:center;gap:8px;}
+  .chip .pen{display:inline-flex;line-height:0;}
   .btn{background:var(--brand);color:#fff;border:0;padding:9px 18px;border-radius:22px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;}
   .chips{display:flex;flex-wrap:wrap;gap:8px;}
   .chip{font-size:14px;font-weight:600;padding:8px 16px;border-radius:22px;border:1.5px solid var(--line);background:#fff;color:var(--ink);}
@@ -54,7 +56,6 @@
     <div class="tabs" id="tabs"></div>
     <div id="addroot" hidden></div>
     <div id="body">
-      <h3 id="h-prof">On the profile</h3>
       <div class="chips" id="prof"></div>
       <h3 id="h-posts">Opportunities</h3>
       <div id="posts"></div>
@@ -79,10 +80,13 @@
   var q = new URLSearchParams(location.search);
   var PM = String(location.pathname).match(/\/hi\/([a-z0-9-]{2,60})\/(seeking|offering)\/?$/i);
   var CODE = String(q.get('p') || '').trim().toLowerCase();
-  var KIND = (PM ? PM[2].toLowerCase() : String(q.get('k') || 'seeking')) === 'offering' ? 'offering' : 'seeking';
+  var KQ = String(q.get('k') || '').toLowerCase();
+  var KIND = KQ === 'all' ? 'all' : (PM ? PM[2].toLowerCase() : (KQ || 'all'));
+  if (KIND !== 'seeking' && KIND !== 'offering') KIND = 'all';
   var DIR = KIND === 'offering' ? 'offer' : 'seek';
-  var WORD = KIND === 'offering' ? 'Offering' : 'Seeking';
-  function addr(k) { if (PM) { return String(location.pathname).replace(/\/(seeking|offering)\/?$/i, '/' + k); } return location.pathname + (SLUG && CODE.length > 1 && q.get('n') ? '?n=' + encodeURIComponent(SLUG) : '?p=' + encodeURIComponent(CODE)) + '&k=' + k; }
+  var WORD = KIND === 'offering' ? 'Offering' : KIND === 'seeking' ? 'Seeking' : 'Seeking and offering';
+  var PEN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D4620A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
+  function addr(k) { var base = PM ? String(location.pathname).replace(/\/(seeking|offering)\/?$/i, '/' + (k === 'all' ? 'seeking' : k)) : location.pathname; var qs = PM ? '' : (SLUG && CODE.length > 1 && q.get('n') ? '?n=' + encodeURIComponent(SLUG) : '?p=' + encodeURIComponent(CODE)); return base + (qs ? qs + '&' : '?') + 'k=' + k; }
 
   function empty() { $('wait').hidden = true; $('pane').hidden = false; $('title').textContent = 'Nothing here yet.'; $('body').hidden = true; $('tabs').hidden = true; $('crumb').innerHTML = ''; }
 
@@ -95,15 +99,17 @@
     var cr = $('crumb'); cr.innerHTML = '';
     var a = el('a', '', own ? 'My profile' : name); a.href = 'https://2appear.network/hi/?v=' + encodeURIComponent(CODE); cr.appendChild(a);
     cr.appendChild(document.createTextNode(' / ')); cr.appendChild(el('span', 'now', WORD));
-    $('title').textContent = own ? (KIND === 'offering' ? 'What I’m offering' : 'What I’m seeking') : first + (KIND === 'offering' ? ' is offering' : ' is seeking');
+    $('title').textContent = own ? (KIND === 'offering' ? 'What I’m offering' : KIND === 'seeking' ? 'What I’m seeking' : 'What I’m seeking and offering') : first + (KIND === 'offering' ? ' is offering' : KIND === 'seeking' ? ' is seeking' : ' is seeking and offering');
     var av = $('av'); av.textContent = initials(name);
     var ph = String((prof && prof.photo) || '').trim();
     if (/^https:\/\//i.test(ph)) { av.textContent = ''; var im = el('img'); im.alt = ''; im.src = ph; im.onerror = function () { av.textContent = initials(name); }; av.appendChild(im); }
     var tb = $('tabs'); tb.innerHTML = '';
-    [['seeking', 'Seeking'], ['offering', 'Offering']].forEach(function (t) { var x = el('a', t[0] === KIND ? 'on' : '', t[1]); x.href = addr(t[0]); tb.appendChild(x); });
-    var lines = (prof && (KIND === 'offering' ? prof.offerings : prof.needs)) || [];
+    [['all', 'All'], ['seeking', 'Seeking'], ['offering', 'Offering']].forEach(function (t) { var x = el('a', t[0] === KIND ? 'on' : '', t[1]); x.href = addr(t[0]); tb.appendChild(x); });
+    var lines = [];
+    if (KIND !== 'offering') ((prof && prof.needs) || []).forEach(function (w) { lines.push({ w: w, list: 'needs' }); });
+    if (KIND !== 'seeking') ((prof && prof.offerings) || []).forEach(function (w) { lines.push({ w: w, list: 'offering' }); });
     var pr = $('prof'); pr.innerHTML = '';
-    if (lines.length) { lines.forEach(function (w) { pr.appendChild(el('span', 'chip', w)); }); } else { pr.appendChild(el('p', 'none', 'Nothing here yet.')); }
+    if (lines.length) { lines.forEach(function (x) { var c = el('span', 'chip', x.w); if (own) { var pe = el('a', 'pen'); pe.href = 'https://2appear.network/me/?mine=1#' + x.list; pe.setAttribute('aria-label', 'Edit ' + x.w); pe.title = 'Edit'; pe.innerHTML = PEN; c.appendChild(pe); } pr.appendChild(c); }); } else { pr.appendChild(el('p', 'none', 'Nothing here yet.')); }
     var list = (posts && posts.posts) || [], pb = $('posts'); pb.innerHTML = '';
     if (list.length) {
       list.forEach(function (p) {
@@ -138,14 +144,15 @@
     if (!meId() && TRIES < 30) { TRIES++; setTimeout(load, 300); return; }
     var none = { status: 'ok', own: false, posts: [] };
     var pp = fetch(GS + '?action=publicProfile&p=' + encodeURIComponent(CODE) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (d) { return d && d.found ? d.data : null; }).catch(function () { return null; });
-    var po = meId() ? send('getPersonPosts', { code: CODE, dir: DIR }).then(function (d) { return d && d.status === 'ok' ? d : none; }).catch(function () { return none; }) : Promise.resolve(none);
+    var one = function (dr) { return send('getPersonPosts', { code: CODE, dir: dr }).then(function (d) { return d && d.status === 'ok' ? d : none; }).catch(function () { return none; }); };
+    var po = !meId() ? Promise.resolve(none) : KIND !== 'all' ? one(DIR) : Promise.all([one('seek'), one('offer')]).then(function (r) { return { status: 'ok', own: !!(r[0].own || r[1].own), name: r[0].name || r[1].name || '', posts: (r[0].posts || []).concat(r[1].posts || []) }; });
     Promise.all([pp, po]).then(function (r) { $('addroot').hidden = true; $('body').hidden = false; draw(r[0], r[1]); });
   }
   load();
 })();
 </script>
-<script src="/nav/add-flow.js?v=1"></script>
+<script src="/nav/add-flow.js?v=6"></script>
 <script src="/nav/waiting-words.js?v=16"></script>
-<script src="/nav/topbar.js?v=7.15" defer></script>
+<script src="/nav/topbar.js?v=7.17" defer></script>
 </body>
 </html>
