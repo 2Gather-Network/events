@@ -9461,7 +9461,7 @@ function _railKeepInView(key) {
 <script>
 (function () {
   var on = false;
-  on = window.innerWidth <= 768;
+  on = false;
   if (!on) return;
   var root = document.documentElement;
   root.classList.add('cw-sheet');
@@ -9529,6 +9529,127 @@ function _railKeepInView(key) {
 })();
 </script>
 <script>try{localStorage.removeItem('cw-super')}catch(e){}</script>
+<style>
+html.cw-railview #fbar-controls{display:none !important}
+#cwf-host{margin-top:10px}
+@media (max-width:768px){#cwf-host{margin-top:12px}}
+html.cw-railview #fbar-search::before{display:none !important}
+@media (max-width:768px){.range-chips .tw-show-from{display:flex !important;flex-wrap:wrap;gap:8px}.range-chips .tw-show-from .tw-pp{display:contents}.range-chips .tw-show-from .tw-l{margin-right:2px}html.cw-railview #fbar-search #search-input{display:none !important}.range-chips .rc-row2 > .rc-seg{margin-left:auto}.range-chips .rc-row2{flex-wrap:nowrap !important}}
+#cwf-host .cwf-box .fbar-panel{display:block;margin:0;border:0;padding:0;background:none;box-shadow:none}
+#cwf-host .cwf-box .fbar-menu{display:flex !important;flex-direction:column;gap:6px;position:static;box-shadow:none;border:0;padding:0;background:none}
+</style>
+<script src="/nav/filter-panel.js?v=4"></script>
+<script>
+(function () {
+  var mq = window.matchMedia('(max-width:768px)');
+  function place() {
+    var seg = document.querySelector('.range-chips .rc-seg'), top = document.querySelector('.range-chips .rc-top'), r2 = document.querySelector('.range-chips .rc-row2');
+    if (!seg || !top || !r2) { return; }
+    if (mq.matches) { if (seg.parentNode !== r2) { r2.appendChild(seg); } }
+    else if (seg.parentNode !== top) { top.appendChild(seg); }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', place); } else { place(); }
+  if (mq.addEventListener) { mq.addEventListener('change', place); }
+})();
+</script>
+
+<script>
+(function () {
+  var api = null, busy = false, host = null;
+  window._railPlacePanels = function () {};
+  var DD = { format: 1, date: 1, mygroups: 1 };
+  function inHost(el) { return !!(host && el && host.contains(el)); }
+  function baseLoc() {
+    var g = function (id) { return ((document.getElementById(id) || {}).value || ''); };
+    return !g('where-county') && !g('where-state') && g('where-country') === 'United States';
+  }
+  function val(k) {
+    var v = _fbarValue(k);
+    if (k === 'mygroups') { return v || ''; }
+    if (k === 'location' && baseLoc()) { return ''; }
+    return v === 'All' ? '' : v;
+  }
+  function ctl() {
+    var si = (typeof getMemberId === 'function') ? !!getMemberId() : false;
+    return FBAR_CONTROLS.filter(function (c) { return (c.key !== 'mygroups' && c.key !== 'interests') || si; });
+  }
+  function rows() {
+    return ctl().map(function (c) {
+      return {
+        key: c.key, label: c.label,
+        value: function () { return val(c.key); },
+        open: function (box) {
+          var panel = document.getElementById('fbar-panel-' + c.key);
+          if (panel && !DD[c.key]) { box.appendChild(panel); panel.style.display = 'block'; return; }
+          var b = document.querySelector('#fbar-controls .fbar-btn[data-key="' + c.key + '"]');
+          var menu = b && b.parentNode && b.parentNode.querySelector('.fbar-menu');
+          if (menu) {
+            var m = menu.cloneNode(true);
+            m.removeAttribute('hidden');
+            box.appendChild(m);
+          }
+        }
+      };
+    });
+  }
+  function switches() {
+    var s = [];
+    if (typeof _bmCanOffer === 'function' && _bmCanOffer()) {
+      s.push({ label: 'Show bookmarked', on: function () { return _showBookmarked === true; }, set: function () { toggleShowBookmarked(); } });
+    }
+    s.push({ label: 'Past events', on: function () { return _showPast === true; }, set: function () { toggleShowPast(); } });
+    s.push({ label: 'Show cancelled', on: function () { return _showCancelled === true; }, set: function () { toggleShowCancelled(); } });
+    return s;
+  }
+  function onRow(key) {
+    var was = _fbarOpen;
+    _fbarOpen = key || '';
+    if (!key && was === 'interests') {
+      _fyOfferOff = true; _fyEditing = false;
+      try { var ip = document.getElementById('interests-panel'); if (ip) ip.style.display = 'none'; } catch (e) {}
+      try { renderForYou(); } catch (e) {}
+    }
+    busy = true;
+    try { origDraw(); } finally { busy = false; }
+  }
+  var origDraw = null;
+  function mount() {
+    var fb = document.getElementById('fbar');
+    if (!fb || host) { return !!host; }
+    host = document.createElement('div');
+    host.id = 'cwf-host';
+    var row = document.getElementById('fbar-row');
+    row.parentNode.insertBefore(host, row.nextSibling);
+    api = cwFilters(host, {
+      startOpen: window.innerWidth > 768,
+      help: { label: 'How searching and filtering works', onClick: function () { toggleBarHelp(); } },
+      rows: rows(), switches: switches(), onRow: onRow,
+      onReset: function () { fbarResetAll(); }
+    });
+    return true;
+  }
+  function refresh() {
+    if (!mount()) { return; }
+    if (busy) { return; }
+    var ae = document.activeElement;
+    if (inHost(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) { return; }
+    api = cwFilters(host, {
+      startOpen: api && host.firstChild ? !host.firstChild.classList.contains('closed') : window.innerWidth > 768,
+      help: { label: 'How searching and filtering works', onClick: function () { toggleBarHelp(); } },
+      rows: rows(), switches: switches(), onRow: onRow,
+      onReset: function () { fbarResetAll(); }
+    });
+  }
+  function hook() {
+    if (typeof fbarDraw !== 'function' || fbarDraw._cwWire) { return; }
+    origDraw = fbarDraw;
+    fbarDraw = function () { var r = origDraw.apply(this, arguments); if (!busy) { try { refresh(); } catch (e) { } } return r; };
+    fbarDraw._cwWire = true;
+    try { refresh(); } catch (e) { }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', hook); } else { hook(); }
+})();
+</script>
 <script src="/nav/topbar.js?v=7.17" defer></script>
 <style>
 html.cw-railview #fbar-controls .fbar-btn[data-key], html.cw-sheet-open #fbar-controls .fbar-btn[data-key] { display:flex !important; align-items:center; gap:8px; width:100%; min-height:38px; box-sizing:border-box; margin:0 !important; padding:6px 12px 6px 14px !important; border:1.5px solid #DDE4EE !important; border-radius:22px !important; background:#fff !important; color:#1A2E42 !important; font-size:14px !important; font-weight:600 !important; text-align:left !important; box-shadow:none !important; }
