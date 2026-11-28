@@ -278,7 +278,7 @@
       var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
       if (P.screen === 'done') {
         if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My opportunities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my opportunities</a>';
-        return '<p class="cw-pq">Your opportunity is live</p><p class="cw-statement">We are looking for who matches. You will get an email when someone is interested. ' + (A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><a class="cw-btn solid sm" data-cwa="list">See opportunities</a>';
+        return '<p class="cw-pq">Your opportunity is live</p><p class="cw-statement">We are looking for who matches. You will get an email when someone is interested. ' + (someone || A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><a class="cw-btn solid sm" data-cwa="list">See opportunities</a>';
       }
       h += '<p class="cw-fhelp" style="margin:0 0 8px;font-weight:700">Step ' + (Math.min(s, N) + 1) + (A.kind && (A.kind !== 'Experience' || A.sub) ? ' of ' + (N + 1) : '') + '</p>';
       if (s < N) {
