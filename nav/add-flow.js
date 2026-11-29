@@ -262,7 +262,7 @@
       var q = P.whoQ.toLowerCase().trim();
       if (!q) return h;
       var list = P.people.filter(function (x) { return x.name.toLowerCase().indexOf(q) > -1; }).slice(0, 8);
-      if (!list.length) return h + '<p class="cw-statement" style="margin:12px 0 0">No one in My people by that name.</p>';
+      if (!list.length) return h + '<p class="cw-statement" style="margin:12px 0 0">No one you know is found by that name.</p>';
       return h + '<div class="aof"><div class="sug">' + list.map(function (x) { return '<button type="button" data-cwa="pickwho" data-v="' + esc(x.code) + '">' + esc(x.name) + '</button>'; }).join('') + '</div></div>';
     }
     function loadPeople() {
