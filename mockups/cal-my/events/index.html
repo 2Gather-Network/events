@@ -9693,6 +9693,7 @@ function _calSortList(list) {
 .tw-pp .fbar-fp{display:inline-flex;align-items:center}
 .tw-pp .cw-pc{font:800 12px "Nunito Sans",sans-serif;background:#1F699E;color:#fff;border-radius:12px;height:22px;min-width:34px;padding:0 8px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;margin-left:8px;vertical-align:middle}
 .tw-pp .fbar-fp.on .cw-pc{background:#fff;color:#1F699E}
+html body .ev-soc.cw-soc-mine{background:#1F699E;color:#fff;border-color:#1F699E}
 html body .ev-pen{width:30px;height:30px;box-sizing:border-box;border:1.5px solid #1F699E;border-radius:50%;background:transparent;display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;text-decoration:none}
 html body .ev-pen svg{stroke:#1F699E}
 </style>
@@ -9726,20 +9727,23 @@ function _mineLoad() {
     _mine.att = a; _showRowDraw(); try { renderEvents(); } catch (e) {}
   }).catch(function () { });
 }
+function _cwBase() {
+  var L = window._calPre || window._calAll || [];
+  var f = window._cwF0;
+  return L.filter(function (e) { try { return !f || f(e); } catch (x) { return true; } });
+}
 function _inSet(set, e) { return !!(set && (set[String(e.id)] || (e.seriesId && set[String(e.seriesId)]))); }
 function _mineCount(k) {
   var set = k === "hosting" ? _mine.host : k === "socialized" ? _mine.soc : _mine.att;
   if (!set) { return ""; }
   var seen = {}, n = 0;
-  (window._calAll || []).forEach(function (e) {
-    if (!e) { return; }
-    var key = set[String(e.id)] ? String(e.id) : (e.seriesId && set[String(e.seriesId)] ? String(e.seriesId) : "");
-    if (key && !seen[key]) { seen[key] = 1; n++; }
+  _cwBase().forEach(function (e) {
+    if (!e || !_inSet(set, e)) { return; }
+    var key = String(e.seriesId || e.id);
+    if (!seen[key]) { seen[key] = 1; n++; }
   });
   return String(n);
 }
-var _onAtt, _onSoc;
-function _pillTap(k) { if (k === "att") { _onAtt = !_onAtt; } else { _onSoc = !_onSoc; } _showRowDraw(); try { renderEvents(); } catch (x) {} }
 function _pillCount(b, label, n) {
   var c = b.querySelector(".cw-pc");
   if (c && b.firstChild && b.firstChild.nodeType === 3 && b.firstChild.nodeValue === label && c.textContent === n) { return; }
@@ -9749,10 +9753,9 @@ function _pillCount(b, label, n) {
 }
 var _cnt = { sig: "", m: "", g: "" };
 function _distinctCount(test) {
-  var seen = {}, n = 0, today = new Date(); today.setHours(0, 0, 0, 0);
-  (window._calAll || []).forEach(function (e) {
-    if (!e || !e.date || e.cancelled || e.isPrivate) { return; }
-    if (new Date(e.date + "T00:00:00").getTime() < today.getTime()) { return; }
+  var seen = {}, n = 0;
+  _cwBase().forEach(function (e) {
+    if (!e) { return; }
     var k = String(e.seriesId || e.id);
     if (seen[k]) { return; }
     var ok = false; try { ok = test(e); } catch (x) {}
@@ -9761,7 +9764,7 @@ function _distinctCount(test) {
   return String(n);
 }
 function _matchGroupCounts() {
-  var sig = [(window._calAll || []).length, (typeof _interestsNow === "function" ? _interestsNow().length : 0), (window._myGroups ? 1 : 0)].join("|");
+  var sig = [_cwBase().length, (typeof _interestsNow === "function" ? _interestsNow().length : 0), (window._myGroups ? 1 : 0)].join("|");
   if (_cnt.sig !== sig) {
     _cnt.sig = sig;
     _cnt.m = (typeof _interestsNow === "function" && _interestsNow().length) ? _distinctCount(function (e) { return _evMatches(e).any; }) : "";
@@ -9793,6 +9796,7 @@ function _showRowDraw() {
   function hook() {
     if (typeof _passesEventFilters !== "function" || _passesEventFilters._cwMy) { return; }
     f0 = _passesEventFilters;
+    window._cwF0 = f0;
     _passesEventFilters = function (e, o) {
       var ok = f0.apply(this, arguments);
       if (!ok || (!_onAtt && !_onSoc)) { return ok; }
@@ -9805,6 +9809,7 @@ function _showRowDraw() {
     var a0 = _evActs;
     _evActs = function (ev, star) {
       var out = a0.apply(this, arguments);
+      if (_mine.soc && _inSet(_mine.soc, ev)) { out = out.replace('class="ev-soc"', 'class="ev-soc cw-soc-mine" title="You socialized this"'); }
       if (!star || !_mine.host || !_inSet(_mine.host, ev)) { return out; }
       var pen = '<a class="ev-pen" href="https://2appear.network/myevents/?id=' + encodeURIComponent(ev.id) + '" aria-label="Edit event" title="Edit event" onclick="event.stopPropagation()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></a>';
       return out.replace('<span class="ev-acts">', '<span class="ev-acts">' + pen);
