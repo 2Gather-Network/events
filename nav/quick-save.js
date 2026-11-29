@@ -40,5 +40,6 @@
     function inAny(w,word){ var lw=String(word).toLowerCase(); return KEYS.some(function(k){ try{ return w.gpPickedWords(k).some(function(x){ return x.split(':')[0].trim().toLowerCase()===lw; }); }catch(e){ return false; } }); }
     function detOf(w,word){ var k=String(word).toLowerCase(); try{ if(w._gpDet&&w._gpDet[k]!==undefined) return w._gpDet[k]; var t=w._gpDetSent&&w._gpDetSent[k]; return t?JSON.parse(t):null; }catch(e){ return null; } }
 
-  window.CWQuickSave={frame:frame,run:run,inAny:inAny,detOf:detOf};
+  function peek(page){ if(!allowed(page)) return Promise.resolve(null); frame(page); var f=PRE[page]; if(!f) return Promise.resolve(null); return f.p.then(function(w){ return PRE[page]===f?w:null; },function(){ return null; }); }
+  window.CWQuickSave={frame:frame,run:run,peek:peek,inAny:inAny,detOf:detOf};
 })();
