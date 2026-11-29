@@ -260,6 +260,7 @@
       var h = '<p class="cw-pq">Who are they?</p><p class="cw-fhelp">Pick someone from My people. They aren\u2019t told anything.</p><div class="cw-search" style="max-width:none;margin:0"><input id="cwa-whoq" placeholder="Search My people" autocomplete="off" value="' + esc(P.whoQ) + '"></div>';
       if (P.people === null) return h + '<p class="cw-savestat" style="margin:10px 0 0">Loading information...</p>';
       var q = P.whoQ.toLowerCase().trim();
+      if (P.peopleFail) return h + '<p class="cw-statement" style="margin:12px 0 0">Couldn\u2019t load My people. Try again.</p>';
       if (!q) return h;
       var list = P.people.filter(function (x) { return x.name.toLowerCase().indexOf(q) > -1; }).slice(0, 8);
       if (!list.length) return h + '<p class="cw-statement" style="margin:12px 0 0">No one you know is found by that name.</p>';
@@ -271,8 +272,8 @@
         var seen = {}, out = [];
         [].concat((j && j.contacts) || [], (j && j.fpMatched) || []).forEach(function (c) { var code = String((c && (c.person || c.code)) || '').toLowerCase(), nm = String((c && c.name) || '').trim(); if (/^[0-9a-z]{6}$/.test(code) && nm && !seen[code]) { seen[code] = 1; out.push({ code: code, name: nm }); } });
         out.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        P.people = out; if (P.screen === 'who') draw();
-      }).catch(function () { P.people = []; if (P.screen === 'who') draw(); });
+        P.peopleFail = !!(j && j.status === 'error'); P.people = out; if (P.screen === 'who') draw();
+      }).catch(function () { P.peopleFail = true; P.people = []; if (P.screen === 'who') draw(); });
     }
     function postHtml() {
       if (P.screen === 'who') return whoHtml();
