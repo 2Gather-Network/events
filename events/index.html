@@ -12,6 +12,7 @@
 -->
 <html lang="en">
 <head>
+<script>try{if(/^\/(mockups\/cal-person\/)?events\/[0-9a-z]{6}\/(hosting|attending|socialized)\/?$/i.test(location.pathname)||/[?&]person=/.test(location.search)){var _rm=document.createElement('meta');_rm.name='referrer';_rm.content='no-referrer';document.head.appendChild(_rm);}}catch(e){}</script>
 <script>try{var S='cw-signed-out-2026-09-20';if(localStorage.getItem(S)!=='1'){localStorage.setItem(S,'1');['cw-id','appear-id','cw-token','cw-super','cw-view-as','cw-view-as-name','cw-first','cw-photo','cw-photo-for','cw-photo-at','cw-lastEmail'].forEach(function(k){localStorage.removeItem(k)})}}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -9861,6 +9862,95 @@ function _showRowDraw() {
     };
     try { _mineLoad(); _showRowDraw(); } catch (e) {}
     setInterval(function () { try { _mineLoad(); _showRowDraw(); } catch (e) {} }, 1500);
+  }
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", hook); } else { hook(); }
+})();
+</script>
+<style>
+html.cw-pv #show-from .tw-pp > :not(.cw-pv-p){display:none !important}
+html.cw-pv #show-from{display:inline-flex !important}
+</style>
+<script>
+var _pv = null;
+(function () {
+  var NAMES = { hosting: "Hosting", attending: "Attending", socialized: "Socializing" };
+  var KEY = { hosting: "host", attending: "att", socialized: "soc" };
+  var m = location.pathname.match(/^\/(?:mockups\/cal-person\/)?events\/([0-9a-z]{6})\/(hosting|attending|socialized)\/?$/i);
+  if (!m) { try { m = String(new URLSearchParams(location.search).get("person") || "").toLowerCase().match(/^([0-9a-z]{6})\/(hosting|attending|socialized)$/); } catch (e) { m = null; } }
+  var base = location.pathname.indexOf("/mockups/cal-person/") === 0 ? "/mockups/cal-person/events/" : "/events/";
+  var ON_PATH = location.pathname.indexOf("/mockups/") !== 0;
+  function me() { try { return (typeof getMemberId === "function") ? (getMemberId() || "") : ""; } catch (e) { return ""; } }
+  function myCode() { var id = me(); try { return id ? _refCode(id) : ""; } catch (e) { return ""; } }
+  function tok() { try { return localStorage.getItem("cw-token") || ""; } catch (e) { return ""; } }
+  function realMe() { try { var r = (typeof getRealMemberId === "function") ? (getRealMemberId() || "") : ""; return r && r !== me() ? r : ""; } catch (e) { return ""; } }
+  function ownList(list) { if (list === "attending") { _onAtt = true; } else if (list === "socialized") { _onSoc = true; } else { try { _hostMode = "only"; } catch (x) {} } }
+  function curList() { try { if (_hostMode === "only") { return "hosting"; } } catch (x) {} return _onAtt ? "attending" : (_onSoc ? "socialized" : ""); }
+  function setPath() {
+    if (_pv || !ON_PATH) { return; }
+    var c = myCode(), l = curList(), p = c && l ? "/events/" + c + "/" + l : "/events/";
+    var keep = location.search.replace(/([?&])(list|person)=[^&]*&?/g, "$1").replace(/[?&]$/, "");
+    try { if (location.pathname !== p) { history.replaceState(null, "", p + (p === "/events/" ? keep : "")); } } catch (e) {}
+  }
+  if (m && !me()) { location.replace("/signin/?next=" + encodeURIComponent(location.pathname + location.search)); return; }
+  if (m && m[1] === myCode()) { ownList(m[2]); }
+  else if (m) {
+    _pv = { code: m[1], list: m[2], name: "", host: null, att: null, soc: null };
+    document.documentElement.classList.add("cw-pv");
+    var body = { action: "getPersonEvents", appearId: me(), meToken: tok(), realMe: realMe(), code: m[1] };
+    var none = function () { _pv.host = {}; _pv.att = {}; _pv.soc = {}; draw(); };
+    fetch(GS_URL + "?action=getPersonEvents&t=" + Date.now(), { method: "POST", cache: "no-store", referrerPolicy: "no-referrer", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || d.status !== "ok") { none(); return; }
+        if (d.own) { _pv = null; document.documentElement.classList.remove("cw-pv"); ownList(m[2]); try { _showRowDraw(); renderEvents(); } catch (e) {} return; }
+        var set = function (a) { var s = {}; (a || []).forEach(function (id) { id = String(id || "").trim(); if (id) { s[id] = 1; } }); return s; };
+        _pv.host = set(d.hosting); _pv.att = set(d.attending); _pv.soc = set(d.socialized); _pv.name = String(d.name || ""); _pv.staff = !!(d.name && d.staff === true);
+        draw();
+      }).catch(none);
+  }
+  function pvSet() { return _pv ? _pv[KEY[_pv.list]] : null; }
+  function pvCount(list) {
+    var s = _pv && _pv[KEY[list]]; if (!s) { return ""; }
+    var seen = {}, n = 0;
+    _cwBase().forEach(function (e) { if (!e || !_inSet(s, e)) { return; } var k = String(e.seriesId || e.id); if (!seen[k]) { seen[k] = 1; n++; } });
+    return String(n);
+  }
+  function pvPills() {
+    if (!_pv) { return; }
+    var sf = document.getElementById("show-from"), pp = sf && sf.querySelector(".tw-pp"); if (!pp) { return; }
+    var lab = sf.querySelector(".tw-l"), want = _pv.name ? "Events from " + _pv.name : "Events from this person";
+    if (lab && (lab.firstChild ? lab.firstChild.nodeValue : "") !== want) { lab.textContent = want; }
+    if (lab && _pv.staff && !lab.querySelector(".cw-pv-star")) { var st = document.createElement("span"); st.className = "cw-pv-star"; st.title = "Shown to you as support"; st.setAttribute("aria-label", "Shown to you as support"); st.style.cssText = "font-size:12px;margin-left:4px"; st.textContent = "\u2B50"; lab.appendChild(st); }
+    ["hosting", "attending", "socialized"].forEach(function (l) {
+      var id = "pv-" + l, b = document.getElementById(id);
+      if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "fbar-fp cw-pv-p"; b.id = id; b.onclick = function () { pick(l); }; pp.appendChild(b); }
+      _pillCount(b, NAMES[l], pvCount(l));
+      var on = _pv.list === l; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function pick(l) {
+    _pv.list = l;
+    var p = base + _pv.code + "/" + l;
+    try { if (ON_PATH) { history.replaceState(null, "", p); } else { history.replaceState(null, "", base + "?person=" + _pv.code + "/" + l); } } catch (e) {}
+    draw();
+  }
+  function draw() { try { pvPills(); renderEvents(); } catch (e) {} }
+  function hook() {
+    if (typeof _passesEventFilters !== "function" || !_passesEventFilters._cwMy) { setTimeout(hook, 200); return; }
+    if (_passesEventFilters._cwPv) { return; }
+    var f1 = _passesEventFilters;
+    _passesEventFilters = function (e) {
+      if (!_pv) { return f1.apply(this, arguments); }
+      var s = pvSet(); if (!s) { return false; }
+      var ok = window._cwF0 ? window._cwF0.apply(this, arguments) : true;
+      return !!(ok && _inSet(s, e));
+    };
+    _passesEventFilters._cwMy = true; _passesEventFilters._cwPv = true;
+    var t0 = _pillTap; _pillTap = function () { var r = t0.apply(this, arguments); setPath(); return r; };
+    var g0 = togglePill; togglePill = function () { var r = g0.apply(this, arguments); setPath(); return r; };
+    var d0 = _showRowDraw; _showRowDraw = function () { var r = d0.apply(this, arguments); try { pvPills(); } catch (x) {} return r; };
+    if (!_pv && m) { setPath(); }
+    draw();
   }
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", hook); } else { hook(); }
 })();
