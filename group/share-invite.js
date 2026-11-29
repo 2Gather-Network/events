@@ -153,6 +153,13 @@
         .catch(function(){ send.disabled = false; newSay.textContent = 'Could not reach the server. Try again in a moment.'; });
     });
 
+    if (o.peopleOnly) {
+      find.placeholder = 'Search My people'; find.setAttribute('aria-label', 'Search My people');
+      var only = el('div', '');
+      only.appendChild(secNet);
+      loadNet();
+      return only;
+    }
     wrap.appendChild(cap); wrap.appendChild(secNet); wrap.appendChild(secNew);
     pick('net');
     return wrap;
