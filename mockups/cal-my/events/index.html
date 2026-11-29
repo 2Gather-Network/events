@@ -9689,7 +9689,9 @@ function _calSortList(list) {
 #cw-showrow button.on{background:#1F699E;border-color:#1F699E;color:#fff}
 #cw-showrow button b{font:800 12px "Nunito Sans",sans-serif;background:#1F699E;color:#fff;border-radius:12px;height:22px;min-width:34px;padding:0 8px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
 #cw-showrow button.on b{background:#fff;color:#1F699E}
-#cw-rl-seg .cw-rl-tab[data-nav*="/myevents/"]{display:none !important}
+#cw-rl-seg{display:none !important}
+.tw-pp .cw-pc{font:800 12px "Nunito Sans",sans-serif;background:#1F699E;color:#fff;border-radius:12px;height:22px;min-width:34px;padding:0 8px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;margin-left:8px;vertical-align:middle}
+.tw-pp .fbar-fp.on .cw-pc{background:#fff;color:#1F699E}
 html body .ev-pen{width:30px;height:30px;box-sizing:border-box;border:1.5px solid #1F699E;border-radius:50%;background:transparent;display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;text-decoration:none}
 html body .ev-pen svg{stroke:#1F699E}
 </style>
@@ -9727,22 +9729,38 @@ function _inSet(set, e) { return !!(set && (set[String(e.id)] || (e.seriesId && 
 function _mineCount(k) {
   var set = k === "hosting" ? _mine.host : k === "socialized" ? _mine.soc : _mine.att;
   if (!set) { return ""; }
-  var n = 0; (window._calAll || []).forEach(function (e) { if (e && _inSet(set, e)) { n++; } }); return String(n);
+  var seen = {}, n = 0;
+  (window._calAll || []).forEach(function (e) {
+    if (!e) { return; }
+    var key = set[String(e.id)] ? String(e.id) : (e.seriesId && set[String(e.seriesId)] ? String(e.seriesId) : "");
+    if (key && !seen[key]) { seen[key] = 1; n++; }
+  });
+  return String(n);
 }
 var _onAtt, _onSoc;
 function _pillTap(k) { if (k === "att") { _onAtt = !_onAtt; } else { _onSoc = !_onSoc; } _showRowDraw(); try { renderEvents(); } catch (x) {} }
+function _pillCount(b, label, n) {
+  var want = label + (n !== "" ? " " + n : "");
+  if (b.getAttribute("data-w") === want) { return; }
+  b.setAttribute("data-w", want);
+  b.textContent = label;
+  if (n !== "") { var c = document.createElement("b"); c.className = "cw-pc"; c.textContent = n; b.appendChild(c); }
+}
 function _showRowDraw() {
   var old = document.getElementById("cw-showrow"); if (old) { old.remove(); }
   var pp = document.querySelector("#show-from .tw-pp"); if (!pp) { return; }
-  [["att", "Attending"], ["soc", "Socialized"]].forEach(function (it) {
+  [["att", "Attending", "attending"], ["soc", "Socialized", "socialized"]].forEach(function (it) {
     var id = "pill-my-" + it[0], b = document.getElementById(id);
     if (!b) {
-      b = document.createElement("button"); b.type = "button"; b.className = "fbar-fp"; b.id = id; b.textContent = it[1];
+      b = document.createElement("button"); b.type = "button"; b.className = "fbar-fp"; b.id = id;
       b.onclick = function () { _pillTap(it[0]); }; pp.appendChild(b);
     }
+    _pillCount(b, it[1], _mineCount(it[2]));
     var on = it[0] === "att" ? _onAtt : _onSoc;
-    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  var hb = document.getElementById("pill-host");
+  if (hb && hb.textContent.indexOf("Loading") < 0) { _pillCount(hb, "My hosted events", _mineCount("hosting")); }
 }
 (function () {
   var f0 = null;
@@ -9755,6 +9773,9 @@ function _showRowDraw() {
       return !!((_onAtt && _inSet(_mine.att, e)) || (_onSoc && _inSet(_mine.soc, e)));
     };
     _passesEventFilters._cwMy = true;
+    var p0 = _paintRangeChips;
+    _paintRangeChips = function () { var r = p0.apply(this, arguments); try { _showRowDraw(); } catch (x) {} return r; };
+
     var a0 = _evActs;
     _evActs = function (ev, star) {
       var out = a0.apply(this, arguments);
