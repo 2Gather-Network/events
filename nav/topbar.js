@@ -770,7 +770,6 @@
         '.cwtb-tab{padding:8px 12px;font-size:13.5px;letter-spacing:.4px;}' +
       '}' +
       'body{overflow-x:clip;overflow-wrap:break-word;}' +
-      'a,a:hover,a:focus,a:active{text-decoration:none !important;}' +
       '@media(max-width:768px){' +
         'input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea' +
         '{font-size:16px !important;}' +
@@ -1324,7 +1323,7 @@
         var a = d.createElement(r.link ? 'a' : 'span');
         if (r.link) { a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; }
         a.textContent = r.name || 'A new member';
-        a.style.cssText = 'font-weight:700;color:#1F699E;text-decoration:none;';
+        a.style.cssText = 'font-weight:700;color:#1F699E;text-decoration:underline;';
         var u = d.createElement('div'); u.style.cssText = 'font-size:12.5px;color:#2F3D4F;overflow-wrap:anywhere;';
         u.textContent = String(r.link || '').replace(/^https:\/\//, '');
         l.appendChild(a); l.appendChild(u);
