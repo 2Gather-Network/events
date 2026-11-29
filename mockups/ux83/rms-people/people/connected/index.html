@@ -145,10 +145,14 @@
   #cview .cv-sec h3{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);margin:0 0 8px;}
   #cview .cv-f{margin:0 0 12px;}
   #cview .cv-l{font-size:13px;font-weight:700;color:var(--soft);}
-  #cview .cv-v{font-size:15px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;}
+  #cview .cv-eh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;}
+  #cview .cv-eh h3{margin:0;}
+  #cview .cv-eng{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;}
+  #cview .cv-ei{font-size:13px;line-height:1.5;}
+  #cview .cv-v{font-size:13px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;}
   #cview .cv-v a{color:var(--brand);}
   #cview .cv-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
-  #cview .cv-added{font-size:14px;color:var(--soft);line-height:1.5;}
+  #cview .cv-added{font-size:13px;color:var(--soft);line-height:1.5;}
   @media(min-width:700px){#cview .cv-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;}}
   @media(max-width:699px){#cview .cv-head{flex-wrap:wrap;}#cview .cv-edit{width:100%;order:3;}#cview .cv-acts .btn{flex:1 1 calc(50% - 4px);padding:0 4px;}}
   #edit-added{font-size:14px;color:var(--muted);margin:0 0 10px;}
@@ -349,7 +353,7 @@
   .howedit:hover{text-decoration:underline;}
   .fabox{background:#EEF4FA;border:1.5px solid #C9DFF3;border-radius:12px;padding:10px 14px;margin:4px 0 6px;font-size:14px;line-height:1.5;color:#1A2E42;}
   .fabox[hidden]{display:none;}
-  .fabox .line{margin:4px 0 0;}
+  .fabox .fa-acts{display:flex;justify-content:flex-end;margin-top:8px;}
   .grpic{display:inline-block;width:17px;height:17px;margin-right:6px;vertical-align:-3px;}
   .grpic svg{width:100%;height:100%;fill:none;stroke:#1F699E;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
   .bubble{width:40px;height:40px;border-radius:50%;border:1.5px solid #1F699E;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;}
@@ -705,6 +709,28 @@
     if (c.sourceKind === 'message') { return fn + ' appeared when we messaged' + (c.eventTitle ? ' at ' + c.eventTitle : c.groupName ? ' in ' + c.groupName : '') + on; }
     return '';
   }
+  var CV_SORT = 'new';
+  function engagement(c) {
+    var out = [], dt = function (at) { return at ? longDate(at) : ''; }, on = function (at) { var d = dt(at); return d ? ' on ' + d : ''; };
+    var fa = firstAppeared(c);
+    if (fa) { out.push({ at: c.addedAt || '', text: fa.replace(/^\S+ appeared/, 'Appeared') }); }
+    if (!c.person) { return out; }
+    var code = String(c.person);
+    var cn = (TABS.connected || []).filter(function (r) { return String(r.person) === code; })[0];
+    if (cn && c.sourceKind !== 'connect') { out.push({ at: cn.at || '', text: 'Connected' + on(cn.at) }); }
+    (MSG_ROWS || []).forEach(function (m) {
+      if (!m || String(m.code) !== code || !m.bothWritten) { return; }
+      var where = m.groupName ? ' in ' + m.groupName : (m.eventId && CARRIED[m.eventId]) ? ' at ' + CARRIED[m.eventId] : '';
+      out.push({ at: m.lastAt || m.firstAt || '', text: 'Messaged' + where + on(m.lastAt || m.firstAt) });
+    });
+    (TABS.invited || []).forEach(function (r) {
+      if (String(r.person || '') !== code) { return; }
+      var t = r.title || (r.kind === 'group' ? 'a group' : 'an event');
+      if (r.accepted && r.kind === 'group') { out.push({ at: r.at || '', text: 'Joined group ' + t + on(r.at) }); }
+      else { out.push({ at: r.at || '', text: 'Invited to ' + (r.kind === 'group' ? 'group ' : 'event ') + t + on(r.at) }); }
+    });
+    return out;
+  }
   function howLine(c) {
     if (c.metHow) { return c.metHow; }
     if (c.sourceKind === 'bookmark') {
@@ -790,16 +816,13 @@
         who.appendChild(ib);
       }
       var fa = firstAppeared(c), how = c.metHow ? howLine(c) : '';
-      var editHow = function () { var hw = document.createElement('a'); hw.href = '#'; hw.className = 'howedit'; hw.textContent = 'Edit to show how you two met'; hw.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); openForm(c); }; var hwl = document.createElement('div'); hwl.className = 'line'; hwl.appendChild(hw); return hwl; };
-      if (fa || how) {
-        var fat = document.createElement('a'); fat.href = '#'; fat.className = 'howedit'; fat.textContent = 'First appeared'; fat.setAttribute('aria-expanded', 'false');
-        var fab = document.createElement('div'); fab.className = 'fabox'; fab.hidden = true;
-        if (fa) { var fl = document.createElement('div'); fl.textContent = fa; fab.appendChild(fl); }
-        if (how) { var hl = document.createElement('div'); hl.textContent = how; fab.appendChild(hl); }
-        else if (!c.archived) { fab.appendChild(editHow()); }
-        fat.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); fab.hidden = !fab.hidden; fat.setAttribute('aria-expanded', fab.hidden ? 'false' : 'true'); };
-        var fatl = document.createElement('div'); fatl.className = 'line'; fatl.appendChild(fat); who.appendChild(fatl); who.appendChild(fab);
-      } else if (!c.archived) { who.appendChild(editHow()); }
+      var fat = document.createElement('a'); fat.href = '#'; fat.className = 'howedit'; fat.textContent = 'First appeared'; fat.setAttribute('aria-expanded', 'false');
+      var fab = document.createElement('div'); fab.className = 'fabox'; fab.hidden = true;
+      if (fa) { var fl = document.createElement('div'); fl.textContent = fa; fab.appendChild(fl); }
+      if (how) { var hl = document.createElement('div'); hl.textContent = how; fab.appendChild(hl); }
+      if (!c.archived) { var fae = document.createElement('div'); fae.className = 'fa-acts'; var feb = document.createElement('button'); feb.type = 'button'; feb.className = 'btn ghost'; feb.textContent = 'Edit'; feb.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); openForm(c); }; fae.appendChild(feb); fab.appendChild(fae); }
+      fat.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); fab.hidden = !fab.hidden; fat.setAttribute('aria-expanded', fab.hidden ? 'false' : 'true'); };
+      var fatl = document.createElement('div'); fatl.className = 'line'; fatl.appendChild(fat); who.appendChild(fatl); who.appendChild(fab);
       var gn = []; (c.person ? (c.groupIds || []) : []).forEach(function (gid) { var g = GROUPS.filter(function (x) { return x.groupId === gid; })[0]; if (g && g.name && gn.indexOf(g.name) < 0) { gn.push(g.name); } });
       var cints = (c.person && Array.isArray(c.interests)) ? c.interests : [];
       if (gn.length) {
@@ -1765,11 +1788,24 @@
     var one = function (l, v) { return has(v) ? F(l, String(v)) : null; };
     sec('About', [one('Role', c.roleOrg), one('Organization', c.organization), has(c.email) ? F('Email', link('mailto:' + c.email, c.email)) : null, has(c.phone) ? F('Phone', link('tel:' + c.phone, c.phone)) : null,
       has(c.url) && /^https?:\/\//i.test(c.url) ? F('URL', link(c.url, c.url.replace(/^https?:\/\//i, ''))) : null], true);
-    var fa1 = firstAppeared(c), know = [fa1 ? el('div', 'cv-f', fa1) : null, c.metHow ? one('How you met', howLine(c)) : null];
+    var know = [c.metHow ? one('How we met', howLine(c)) : null];
     var gn = []; (c.person ? (c.groupIds || []) : []).forEach(function (gid) { var g = GROUPS.filter(function (x) { return x.groupId === gid; })[0]; if (g && g.name && gn.indexOf(g.name) < 0) { gn.push(g.name); } });
     var cints = (c.person && Array.isArray(c.interests)) ? c.interests : [];
-    if (gn.length || cints.length) { know.push(F('In common', bmCommon({ groups: gn, interests: cints }) + ': ' + gn.concat(cints).join(' / '))); }
-    sec('How you know them', know);
+    var eng = engagement(c);
+    if (eng.length || know.filter(Boolean).length) {
+      var es = el('div', 'cv-sec'), eh = el('div', 'cv-eh'); eh.appendChild(el('h3', '', 'First appeared'));
+      var srt = document.createElement('select'); srt.setAttribute('aria-label', 'Order'); srt.innerHTML = '<option value="new">Newest first</option><option value="old">Oldest first</option>'; srt.value = CV_SORT;
+      if (eng.length > 1) { eh.appendChild(srt); }
+      es.appendChild(eh);
+      var ul = el('div', 'cv-eng');
+      var drawEng = function () { ul.innerHTML = ''; eng.slice().sort(function (a, b) { var x = String(a.at || ''), y = String(b.at || ''); return CV_SORT === 'old' ? x.localeCompare(y) : y.localeCompare(x); }).forEach(function (it) { ul.appendChild(el('div', 'cv-ei', it.text)); }); };
+      srt.onchange = function () { CV_SORT = srt.value; drawEng(); };
+      drawEng(); es.appendChild(ul);
+      know.filter(Boolean).forEach(function (n) { es.appendChild(n); });
+      box.appendChild(es);
+      setTimeout(function () { try { ourSelect(srt); } catch (e) {} }, 0);
+    }
+    if (gn.length || cints.length) { sec('In common', [el('div', 'cv-v', bmCommon({ groups: gn, interests: cints }) + ': ' + gn.concat(cints).join(' / '))]); }
     var tg = tagsOf(c).filter(function (t) { return !/^invited as/i.test(t); });
     var tgn = null;
     if (tg.length) { tgn = el('div', 'cv-f'); tgn.appendChild(el('div', 'cv-l', 'Tags')); var tw = el('div', 'cv-tags'); tg.forEach(function (t) { tw.appendChild(el('span', 'pill', t)); }); tgn.appendChild(tw); }
