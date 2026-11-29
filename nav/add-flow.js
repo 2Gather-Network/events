@@ -55,7 +55,7 @@
     function icon(k){var sp=el('span',{cls:'ico'});sp.innerHTML='<svg width="28" height="28" viewBox="0 0 24 24">'+ICON[k]+'</svg>';return sp;}
     function listOf(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1];}
     function listAnd(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
-    function lc(x){return x.charAt(0).toLowerCase()+x.slice(1);}
+    function lc(x){x=String(x);return /^([A-Z][A-Z0-9]|I\b)/.test(x)?x:x.charAt(0).toLowerCase()+x.slice(1);}
     function plab(path,k){if(path.length===3&&(k in KE))return KE[k]+k;return path[0]==='Playing'&&path.length===1&&(k==='Analogue'||k==='Digital')?k+' style':k;}
     function nodeAt(path){var n=TREE[path[0]].k;for(var i=1;i<path.length;i++){if(!n||Array.isArray(n)||!(path[i] in n))return null;n=n[path[i]];}return n;}
     function pkey(path){return path.join('>');}
@@ -82,7 +82,7 @@
       else Object.keys(sub).forEach(function(m){var mk=g+'>'+m;if(!xt[mk])return;var kids=[];sub[m].forEach(function(c){if(xt[mk+'>'+c])kids.push(c.toLowerCase());});(xo[mk]||[]).forEach(function(w){kids.push(w.toLowerCase());});
        out.push(kids.length?m.toLowerCase()+' ('+listAnd(kids)+')':m.toLowerCase());});
       (xo[g]||[]).forEach(function(w){out.push(w.toLowerCase());});if(out.length===n0)out.push(g.toLowerCase());});
-     var xt2=(S.xtext||'').trim().replace(/^i['’]d like (it for|to)\s+/i,'').replace(/[.]+$/,'');if(xt2)out.push(xt2.charAt(0).toLowerCase()+xt2.slice(1));
+     var xt2=(S.xtext||'').trim().replace(/^i['’]d like (it for|to)\s+/i,'').replace(/[.]+$/,'');if(xt2)out.push(lc(xt2));
      return out;}
     function build(withVia){var t=LEAD[S.kind];var cat=S.path&&S.path[0];S.leafFlag=false;S.leafWords=[];
      if(cat){t+=' '+VERB[cat];var d=desc([cat]);if(d)t+=' '+d;}
