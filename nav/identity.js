@@ -279,7 +279,7 @@
     var form = w.document.createElement('form');
     form.method = 'POST';
     form.action = 'https://cw-carry.jessieupp.workers.dev/remember';
-    [['code', pending.code], ['state', pending.state], ['back', back]].forEach(function (pair) {
+    [['code', pending.code], ['state', pending.state], ['back', back], ['site', JUMP_SITE[String(w.location.hostname || '').toLowerCase()] || '']].forEach(function (pair) {
       var input = w.document.createElement('input');
       input.type = 'hidden';
       input.name = pair[0];
