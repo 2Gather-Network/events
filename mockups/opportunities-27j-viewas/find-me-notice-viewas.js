@@ -26,6 +26,8 @@
       + '.fm-cap button[aria-pressed="true"],.fm-cap button[aria-pressed="true"]:hover,.fm-cap button[aria-pressed="true"]:focus{background:#1F699E;color:#fff;}'
       + '.fm-cap button[aria-pressed="false"]:hover{background:#EEF2F7;}'
       + '.fm-cap button[disabled]{cursor:default;}'
+      + '.fm-x{flex:0 0 auto;align-self:flex-start;width:36px;height:36px;border:0;border-radius:50%;background:none;color:#1F699E;font:700 24px/1 \'Nunito Sans\',sans-serif;cursor:pointer;padding:0;}'
+      + '.fm-x:hover,.fm-x:focus-visible{background:#EEF2F7;}'
       + '@media(max-width:767px){.fm-cap button{padding:8.5px 10px;}}';
     d.head.appendChild(s);
   }
@@ -59,6 +61,9 @@
     var o = d.createElement('p'); o.textContent = 'You can turn this off anytime.';
     t.appendChild(h); t.appendChild(b); t.appendChild(o);
     box.appendChild(t); box.appendChild(capsule(id, on, head, locked));
+    var x = d.createElement('button'); x.type = 'button'; x.className = 'fm-x'; x.setAttribute('aria-label', 'Close'); x.textContent = '\u00D7';
+    x.onclick = function () { if (box.parentNode) { box.parentNode.removeChild(box); } };
+    box.appendChild(x);
     var wrap = d.querySelector('.wrap') || d.body;
     wrap.insertBefore(box, wrap.firstChild);
     return box;
