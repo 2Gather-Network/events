@@ -9690,6 +9690,7 @@ function _calSortList(list) {
 #cw-showrow button b{font:800 12px "Nunito Sans",sans-serif;background:#1F699E;color:#fff;border-radius:12px;height:22px;min-width:34px;padding:0 8px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
 #cw-showrow button.on b{background:#fff;color:#1F699E}
 #cw-rl-seg{display:none !important}
+.tw-pp .fbar-fp{display:inline-flex;align-items:center}
 .tw-pp .cw-pc{font:800 12px "Nunito Sans",sans-serif;background:#1F699E;color:#fff;border-radius:12px;height:22px;min-width:34px;padding:0 8px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;margin-left:8px;vertical-align:middle}
 .tw-pp .fbar-fp.on .cw-pc{background:#fff;color:#1F699E}
 html body .ev-pen{width:30px;height:30px;box-sizing:border-box;border:1.5px solid #1F699E;border-radius:50%;background:transparent;display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;text-decoration:none}
@@ -9740,16 +9741,38 @@ function _mineCount(k) {
 var _onAtt, _onSoc;
 function _pillTap(k) { if (k === "att") { _onAtt = !_onAtt; } else { _onSoc = !_onSoc; } _showRowDraw(); try { renderEvents(); } catch (x) {} }
 function _pillCount(b, label, n) {
-  var want = label + (n !== "" ? " " + n : "");
-  if (b.getAttribute("data-w") === want) { return; }
-  b.setAttribute("data-w", want);
+  var c = b.querySelector(".cw-pc");
+  if (c && b.firstChild && b.firstChild.nodeType === 3 && b.firstChild.nodeValue === label && c.textContent === n) { return; }
+  if (!c && n === "" && b.textContent === label) { return; }
   b.textContent = label;
-  if (n !== "") { var c = document.createElement("b"); c.className = "cw-pc"; c.textContent = n; b.appendChild(c); }
+  if (n !== "") { c = document.createElement("b"); c.className = "cw-pc"; c.textContent = n; b.appendChild(c); }
+}
+var _cnt = { sig: "", m: "", g: "" };
+function _distinctCount(test) {
+  var seen = {}, n = 0, today = new Date(); today.setHours(0, 0, 0, 0);
+  (window._calAll || []).forEach(function (e) {
+    if (!e || !e.date || e.cancelled || e.isPrivate) { return; }
+    if (new Date(e.date + "T00:00:00").getTime() < today.getTime()) { return; }
+    var k = String(e.seriesId || e.id);
+    if (seen[k]) { return; }
+    var ok = false; try { ok = test(e); } catch (x) {}
+    if (ok) { seen[k] = 1; n++; }
+  });
+  return String(n);
+}
+function _matchGroupCounts() {
+  var sig = [(window._calAll || []).length, (typeof _interestsNow === "function" ? _interestsNow().length : 0), (window._myGroups ? 1 : 0)].join("|");
+  if (_cnt.sig !== sig) {
+    _cnt.sig = sig;
+    _cnt.m = (typeof _interestsNow === "function" && _interestsNow().length) ? _distinctCount(function (e) { return _evMatches(e).any; }) : "";
+    _cnt.g = (typeof _evIsGroup === "function") ? _distinctCount(function (e) { return _evIsGroup(e); }) : "";
+  }
+  return _cnt;
 }
 function _showRowDraw() {
   var old = document.getElementById("cw-showrow"); if (old) { old.remove(); }
   var pp = document.querySelector("#show-from .tw-pp"); if (!pp) { return; }
-  [["att", "Attending", "attending"], ["soc", "Socialized", "socialized"]].forEach(function (it) {
+  [["att", "Attending", "attending"], ["soc", "Socializing", "socialized"]].forEach(function (it) {
     var id = "pill-my-" + it[0], b = document.getElementById(id);
     if (!b) {
       b = document.createElement("button"); b.type = "button"; b.className = "fbar-fp"; b.id = id;
@@ -9760,7 +9783,10 @@ function _showRowDraw() {
     b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", on ? "true" : "false");
   });
   var hb = document.getElementById("pill-host");
-  if (hb && hb.textContent.indexOf("Loading") < 0) { _pillCount(hb, "My hosted events", _mineCount("hosting")); }
+  if (hb && hb.textContent.indexOf("Loading") < 0) { _pillCount(hb, "Hosting", _mineCount("hosting")); }
+  var mc = _matchGroupCounts();
+  var mb = document.getElementById("pill-mat"); if (mb) { _pillCount(mb, "My matches", mc.m); }
+  var gb = document.getElementById("pill-grp"); if (gb) { _pillCount(gb, "My groups", mc.g); }
 }
 (function () {
   var f0 = null;
