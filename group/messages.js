@@ -142,7 +142,7 @@
       if (url.length > 8) {
         var a = document.createElement('a');
         a.href = url; a.textContent = url; a.rel = 'noopener noreferrer';
-        a.setAttribute('style', 'color:#1F699E;text-decoration:underline;');
+        a.setAttribute('style', 'color:#1F699E;text-decoration:none;');
         node.appendChild(a);
       } else node.appendChild(document.createTextNode(url));
       if (trail) node.appendChild(document.createTextNode(trail));
@@ -494,7 +494,7 @@
       var nm = (t.other && t.other.name) || 'Someone';
       var code = (t.other && t.other.code) || '';
       if (code) {
-        var a = el('a', 'font-size:12.5px;font-weight:700;color:#1F699E;text-decoration:underline;cursor:pointer;', nm);
+        var a = el('a', 'font-size:12.5px;font-weight:700;color:#1F699E;text-decoration:none;cursor:pointer;', nm);
         a.href = 'https://2gather.network/hi/?v=' + encodeURIComponent(code);
         sub.appendChild(a);
       } else sub.appendChild(el('b', 'font-size:12.5px;', nm));

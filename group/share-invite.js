@@ -101,7 +101,7 @@
       });
       if (matches.length > 10 && o.inviteHref) {
         var more = el('div', 'font-size:13px;color:#2F3D4F;margin-top:10px;', 'Showing 10 of ' + matches.length + '. For more, open your ');
-        var ml = el('a', 'color:#1F699E;font-weight:700;text-decoration:underline;', 'Group invite page'); ml.href = o.inviteHref;
+        var ml = el('a', 'color:#1F699E;font-weight:700;text-decoration:none;', 'Group invite page'); ml.href = o.inviteHref;
         more.appendChild(ml); more.appendChild(document.createTextNode('.'));
         list.appendChild(more);
       }
