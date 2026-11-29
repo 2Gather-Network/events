@@ -13,7 +13,9 @@
       return f;
     }
     function drop(f){ if(f&&f.fr&&f.fr.parentNode) f.fr.parentNode.removeChild(f.fr); }
-    function frame(page){ var pre=PRE[page]; if(pre&&Date.now()-pre.at>20000){ drop(pre); pre=PRE[page]=null; } if(!pre){ pre=PRE[page]=mk(page); var mine=pre; setTimeout(function(){ if(PRE[page]===mine){ drop(mine); PRE[page]=null; } },25000); } }
+    var PAGES={joys:1,needs:1,offers:1};
+    function allowed(page){ if(!PAGES.hasOwnProperty(page)) return false; try{ if(window.CW&&window.CW.me&&window.CW.me().viewing) return false; }catch(e){ return false; } return true; }
+    function frame(page){ if(!allowed(page)) return; var pre=PRE[page]; if(pre&&Date.now()-pre.at>20000){ drop(pre); pre=PRE[page]=null; } if(!pre){ pre=PRE[page]=mk(page); var mine=pre; setTimeout(function(){ if(PRE[page]===mine){ drop(mine); PRE[page]=null; } },25000); } }
     function take(page){ var f=PRE[page]; PRE[page]=null; if(f&&Date.now()-f.at<=20000) return f; drop(f); return mk(page); }
     function detWait(w){ return new Promise(function(res){ var t0=Date.now(); try{ if(Object.keys(w._gpDet||{}).length) w.gpDetailSend(true); }catch(e){ res(false); return; }
       (function poll(){ var left=0; try{ left=Object.keys(w._gpDet||{}).length; }catch(e){ res(false); return; } if(!w._gpDetBusy&&!left){ res(true); return; } if(Date.now()-t0>30000){ res(false); return; } try{ if(left&&!w._gpDetBusy) w.gpDetailSend(true); }catch(e){} setTimeout(poll,400); })(); }); }
@@ -33,7 +35,7 @@
         return Promise.resolve(fl).then(function(r){ if(!r){ off(w); unNote(); return 'fail'; } return detWait(w).then(function(clean){ if(!clean){ off(w); return 'notes'; } NOTES=[]; return 'ok'; }); },function(){ off(w); unNote(); return 'fail'; });
       },function(){ return 'fail'; }).then(function(r){ drop(f); return r; },function(){ drop(f); return 'fail'; });
     }
-    function run(page,fn){ var r=chain.then(function(){ return once(page,fn); }); chain=r.catch(function(){}); return r; }
+    function run(page,fn){ if(!allowed(page)) return Promise.resolve('fail'); var r=chain.then(function(){ return once(page,fn); }); chain=r.catch(function(){}); return r; }
     var KEYS=['introEnjoy','introSkills','introValues','introNeed','introOffer'];
     function inAny(w,word){ var lw=String(word).toLowerCase(); return KEYS.some(function(k){ try{ return w.gpPickedWords(k).some(function(x){ return x.split(':')[0].trim().toLowerCase()===lw; }); }catch(e){ return false; } }); }
     function detOf(w,word){ var k=String(word).toLowerCase(); try{ if(w._gpDet&&w._gpDet[k]!==undefined) return w._gpDet[k]; var t=w._gpDetSent&&w._gpDetSent[k]; return t?JSON.parse(t):null; }catch(e){ return null; } }
