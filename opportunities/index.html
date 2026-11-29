@@ -74,8 +74,9 @@ h1.t{color:#fff;font-size:28px;font-weight:800;margin:0 0 4px}
 
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
 .layout>div>.cw-card:first-child{padding:28px 28px 24px}
-@media(max-width:900px){.layout{grid-template-columns:1fr}.rail{order:2}.rail.shut .railbody{display:none}}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.rail{order:-1}.rail.shut .railbody{display:none}}
 .rail{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.rail .cwf-box .cat-row,.rail .cwf-box .fbar-panel{margin-left:0}
 .rail .rh{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-weight:800;font-size:15px}
 .fbar-btn{width:100%;display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #DDE4EE;border-radius:22px;padding:6px 12px 6px 14px;font:600 14px 'Nunito Sans',sans-serif;color:#1A2E42;cursor:pointer;margin:0 0 8px;text-align:left}
 .fbar-btn .lab{flex:1}
@@ -223,6 +224,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
 <script src="/nav/topbar.js?v=7.18"></script>
 <script src="/nav/person-menu.js?v=2"></script>
 <script src="/nav/add-flow.js?v=8"></script>
+<script src="https://2gather.network/nav/filter-panel.js?v=1"></script>
 <script>
 (function () {
   var GS_URL = 'https://cw-api-gate.jessieupp.workers.dev';
@@ -324,25 +326,44 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     }
     return h + '</div>';
   }
-  function rail() {
-    var h = '<div class="rail"><div class="rh"><span style="display:inline-flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F699E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h7M15 7h5M4 17h3M11 17h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Filters</span></div>';
-    FILT.forEach(function (f) {
-      var n = f.g && !f.o ? f.g.reduce(function (t, g) { return t + S.fs[g.k].length; }, 0) : S.fs[f.k].length + (f.g ? f.g.reduce(function (t, g) { return t + S.fs[g.k].length; }, 0) : 0);
-      var lv = f.k === 'place' ? (S.fs.state[0] || S.fs.country[0] || S.fs.region[0] || '') : '';
-      h += '<button class="fbar-btn' + (S.open[f.k] ? ' fbar-open' : '') + '" type="button" data-act="fo" data-k="' + f.k + '"><span class="lab">' + f.l + '</span>' + (lv ? '<span class="val">' + esc(lv) + '</span>' : '<span class="cnt">' + (n || 'All') + '</span>') + '<span class="fbar-car' + (S.open[f.k] ? ' up' : '') + '"></span></button>';
-      if (S.open[f.k]) {
-        h += '<div class="fbar-panel">';
-        if (f.k === 'place') h += locPath();
-        else if (f.k === 'cat') h += rows('cat', (S.cats || []).slice().sort(function (a, b) { var d = countOf('cat', b.label) - countOf('cat', a.label); return d || String(a.label).localeCompare(String(b.label)); }), 'All categories');
-        else {
-          if (f.o) h += rows(f.k, f.o);
-          (f.g || []).forEach(function (g) { if (g.when && S.fs[f.k].indexOf(g.when) < 0) return; h += '<p class="cw-fq" style="margin:12px 0 6px">' + esc(g.l) + '</p>' + rows(g.k, g.o); });
-        }
-        h += '</div>';
-      }
-    });
-    return h + '<div class="row" style="margin-top:6px"><a class="cw-btn ghost sm" data-act="reset" style="padding:5px 14px;font-size:13px">Reset</a></div></div>';
+  function panelHtml(f) {
+    var h = '';
+    if (f.k === 'place') h += locPath();
+    else if (f.k === 'cat') h += rows('cat', (S.cats || []).slice().sort(function (a, b) { var d = countOf('cat', b.label) - countOf('cat', a.label); return d || String(a.label).localeCompare(String(b.label)); }), 'All categories');
+    else {
+      if (f.o) h += rows(f.k, f.o);
+      (f.g || []).forEach(function (g) { if (g.when && S.fs[f.k].indexOf(g.when) < 0) return; h += '<p class="cw-fq" style="margin:12px 0 6px">' + esc(g.l) + '</p>' + rows(g.k, g.o); });
+    }
+    return h;
   }
+  function fval(f) {
+    if (f.k === 'place') return S.fs.state[0] || S.fs.country[0] || S.fs.region[0] || '';
+    var n = f.g && !f.o ? f.g.reduce(function (t, g) { return t + S.fs[g.k].length; }, 0) : S.fs[f.k].length + (f.g ? f.g.reduce(function (t, g) { return t + S.fs[g.k].length; }, 0) : 0);
+    return n ? (n === 1 && f.k !== 'kind' ? (S.fs[f.k][0] || n + ' on') : n + ' on') : '';
+  }
+  function rail() { return '<div class="rail" id="cwfrail"><div id="cwfhost"></div></div>'; }
+  function mountFilters() {
+    var host = document.getElementById('cwfhost');
+    if (!host || !window.cwFilters) return;
+    var narrow = window.matchMedia && window.matchMedia('(max-width:900px)').matches;
+    S.cwApi = cwFilters(host, {
+      startOpen: S.cwOpen != null ? S.cwOpen : !narrow,
+      rows: FILT.map(function (f) { return { key: f.k, label: f.l, value: function () { return fval(f); }, open: function (box) { box.innerHTML = panelHtml(f); } }; }),
+      onReset: function () { for (var k in S.fs) S.fs[k] = []; S.myOnly = false; S.dir = 'All'; S.cwRow = ''; setTimeout(draw, 0); }
+    });
+    if (S.cwRow) { var lab = (FILT.filter(function (f) { return f.k === S.cwRow; })[0] || {}).l; Array.prototype.forEach.call(host.querySelectorAll('.cwf-row'), function (b) { if (lab && b.querySelector('.cwf-l').textContent === lab) b.click(); }); }
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var tg = e.target.closest('.cwf-tog'), rw = e.target.closest('.cwf-row');
+    if (!tg && !rw) return;
+    setTimeout(function () {
+      var h = document.getElementById('cwfhost'); if (!h) return;
+      var root = h.querySelector('.cwf'); S.cwOpen = !(root && root.classList.contains('closed'));
+      var cur = h.querySelector('.cwf-row[aria-expanded="true"] .cwf-l'); S.cwRow = '';
+      if (cur) FILT.forEach(function (f) { if (f.l === cur.textContent) S.cwRow = f.k; });
+    }, 0);
+  });
   var FP_BOX = 'If you both say yes, you see each other\u2019s names and you both appear in each other\u2019s Contacted tab. If you say not now, they are never told.';
   function keep(t) { var c = kindOfLine(t); return S.kindOf === 'all' || (S.kindOf === 'match' ? c !== 'share' : c === 'share'); }
   function kindOfLine(t) { var x = String(t || ''); return /^Offers .+, which you are seeking$/.test(x) || /^Seeking .+, which you offer$/.test(x) ? 'comp' : /^You are both seeking /.test(x) ? 'coseek' : 'share'; }
@@ -572,6 +593,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     if (S.screen === 'share') { if (!document.getElementById('addroot')) { st.innerHTML = crumb('', 'Share an opportunity') + '<div class="cw-card" id="addroot"></div><div style="margin-top:16px" id="addbackw"><a class="backb" id="addback">Back</a></div>'; S.addm = CWAdd.start(document.getElementById('addroot'), { dir: S.addDir, someone: !!S.addSome, gs: GS_URL, send: send, read: readGet, group: S.group, onExit: function () { setPath('/opportunities/'); S.screen = 'list'; if (S.list === null) load(); else draw(); }, onSaved: function () { S.list = null; }, onMine: function () { setPath('/opportunities/'); S.screen = 'mine'; S.note = ''; loadMine(); }, onList: function () { setPath('/opportunities/'); S.screen = 'list'; S.note = ''; if (S.list === null) load(); else draw(); }, onChange: function (sc) { var w = document.getElementById('addbackw'); if (w) w.style.display = sc === 'done' ? 'none' : ''; } }); document.getElementById('addback').addEventListener('click', function () { if (S.addm) S.addm.back(); }); } return; }
     var body = ({ list: list, post: post, person: personView, add: addMenu, mine: mineList, manage: manage, group: groupList })[S.screen]();
     st.innerHTML = body;
+    if (S.screen === 'list') mountFilters();
   }
   function load() {
     S.list = null; S.err = ''; loadPeople(); draw();
