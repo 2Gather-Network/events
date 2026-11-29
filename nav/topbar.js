@@ -489,8 +489,7 @@
     }
     function enabledElsewhere() {
       var out = [{ key: 'gather', label: '2Gather', items: [
-        { label: 'Calendar',  url: carryLink(EVENTS + '/') },
-        { label: 'My events', url: carryLink(link(MYEVENTS, 'memberCard')) }
+        { label: 'My events', url: carryLink(EVENTS + '/') }
       ]}];
       var here = siteOf(window.location.hostname);
       if (!jumpIsOn() || (window.CW.me && window.CW.me().viewing)) {
@@ -533,9 +532,8 @@
         mine += anchor('My groups',   carryLink('https://2appear.network/mygroups/'), 'cwtb-item');
         mine += anchor('My network',  carryLink('https://2appear.network/network/contacts/'),  'cwtb-item');
         mine += anchor('My opportunities', carryLink('https://2appear.network/opportunities/'), 'cwtb-item');
-        mine += anchor('My events',   '/myevents/', 'cwtb-item');
-        var more = anchor('Calendar',    '/events/', 'cwtb-item');
-        more += anchor('Account',     '/account/', 'cwtb-item');
+        mine += anchor('My events',   '/events/', 'cwtb-item');
+        var more = anchor('Account',     '/account/', 'cwtb-item');
         more += anchor('Support',     '/support/', 'cwtb-item');
         more += superLine(); more += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
         mine += '<a role="button" tabindex="0" class="cwtb-item" data-sub="more" aria-expanded="false" aria-label="More">\u22EF</a>' +
