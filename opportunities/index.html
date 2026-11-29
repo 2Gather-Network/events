@@ -385,6 +385,25 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     if (/^https:\/\//i.test(ph)) return '<span class="mp-photo"><img src="' + esc(ph) + '" alt=""></span>';
     return '<span class="mp-photo">' + esc(String(name || '?').trim().charAt(0).toUpperCase()) + '</span>';
   }
+  function loadRef() {
+    if (S.wcat) return; S.wcat = 'loading';
+    fetch(GS_URL + '?action=getReferenceData', { referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (d) {
+      var m = {};
+      ['skills', 'recreation', 'resources'].forEach(function (k) { (d && d[k] || []).forEach(function (x) { if (!x || !x.item) return; var cs = [x.category, x.parent].map(function (v) { return String(v || ''); }).filter(String); if (!cs.length) return; var add = function (w) { w = String(w || '').toLowerCase().trim(); if (w.length < 3) return; m[w] = m[w] || {}; cs.forEach(function (c) { m[w][c] = 1; }); }; add(x.item); String(x.associations || '').split(/\s*,\s*/).forEach(add); }); });
+      S.wcat = m; draw();
+    }).catch(function () { S.wcat = {}; draw(); });
+  }
+  var WORD_RX = [/^Seeking (.+), which you offer$/, /^Offers (.+), which you are seeking$/, /^You are both seeking (.+)$/, /^You both enjoy (.+)$/, /^You both care about (.+)$/, /^You both work in (.+)$/, /^You both offer (.+)$/];
+  function cardWords(texts) {
+    var out = [];
+    (texts || []).forEach(function (t) { WORD_RX.forEach(function (rx) { var m = String(t || '').match(rx); if (m) m[1].split(/,\s*|\s+and\s+/).forEach(function (w) { w = w.toLowerCase().trim(); if (w) out.push(w); }); }); });
+    return out;
+  }
+  function cardCatOk(words) {
+    if (!S.fs.cat.length || !words) return true;
+    if (!S.wcat || S.wcat === 'loading') { loadRef(); return true; }
+    return words.some(function (w) { var c = S.wcat[w]; return c && S.fs.cat.some(function (k) { return c[k]; }); });
+  }
   function sort6(texts) {
     var g = { seek: [], offer: [], both: [], joy: [], care: [], sector: [], skill: [] }, cats = {};
     var cap = function (w) { w = String(w || ''); return w.charAt(0).toUpperCase() + w.slice(1); };
@@ -417,7 +436,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
       if (!rs.length) return;
       var name = String(k.name || '').trim() || 'Someone';
       var g6 = sort6(rs), nameHtml = k.person ? '<a href="/hi/?v=' + encodeURIComponent(k.person) + '">' + esc(name) + '</a>' : esc(name);
-      rows.push({ cats: g6.cats, hay: (name + ' ' + rs.join(' ')).toLowerCase(), html: '<div class="mp-row">' + photo(name, k.photo, false) + '<div class="mp-body"><div class="mp-name">' + nameHtml + '</div>' + g6.html + '</div><div class="mp-actions">' + (k.person ? '<button type="button" class="mp-btn dots" aria-label="More for ' + esc(name) + '"' + pm(k.person, name) + '>\u22EF</button>' : '') + '</div></div>' });
+      rows.push({ cats: g6.cats, words: cardWords(rs), hay: (name + ' ' + rs.join(' ')).toLowerCase(), html: '<div class="mp-row">' + photo(name, k.photo, false) + '<div class="mp-body"><div class="mp-name">' + nameHtml + '</div>' + g6.html + '</div><div class="mp-actions">' + (k.person ? '<button type="button" class="mp-btn dots" aria-label="More for ' + esc(name) + '"' + pm(k.person, name) + '>\u22EF</button>' : '') + '</div></div>' });
     });
     if (S.showOf !== 'known' && d.findMe === 'on') (d.anon || []).forEach(function (x) {
       var ars = (x.reasons || []).filter(keep);
@@ -427,7 +446,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
       var box = '';
       if (x.state !== 'waiting' && !boxShown) { box = '<div class="cw-status info" style="margin:6px 0 0">' + esc(FP_BOX) + '</div>'; boxShown = true; }
       var a6 = sort6(ars);
-      rows.push({ cats: a6.cats, hay: ((sv ? sv.name : 'someone on 2appear') + ' ' + (x.city || '') + ' ' + ars.join(' ')).toLowerCase(), html: '<div class="mp-row">' + (sv ? photo(sv.name, sv.photo, false) : photo('', '', true)) + '<div class="mp-body"><div class="mp-name">' + (sv ? esc(sv.name) + ' <span title="Shown to you as support" aria-label="Shown to you as support" style="font-size:12px;margin-left:4px">\u2B50</span>' : 'Someone on 2Appear') + '</div>' + (x.city ? '<div class="mp-where">' + esc(x.city) + '</div>' : '') + a6.html + box + '</div><div class="mp-actions">' + acts + '</div></div>' });
+      rows.push({ cats: a6.cats, words: cardWords(ars), hay: ((sv ? sv.name : 'someone on 2appear') + ' ' + (x.city || '') + ' ' + ars.join(' ')).toLowerCase(), html: '<div class="mp-row">' + (sv ? photo(sv.name, sv.photo, false) : photo('', '', true)) + '<div class="mp-body"><div class="mp-name">' + (sv ? esc(sv.name) + ' <span title="Shown to you as support" aria-label="Shown to you as support" style="font-size:12px;margin-left:4px">\u2B50</span>' : 'Someone on 2Appear') + '</div>' + (x.city ? '<div class="mp-where">' + esc(x.city) + '</div>' : '') + a6.html + box + '</div><div class="mp-actions">' + acts + '</div></div>' });
     });
     var hidN = 0;
     (S.list || []).forEach(function (p) {
@@ -442,15 +461,16 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
       var p6 = sort6(prs.map(function (r) { return r.text; }));
       rows.push({ cats: p6.cats, hay: (nm + ' ' + (p.title || '') + ' ' + prs.map(function (r) { return r.word; }).join(' ')).toLowerCase(), html: '<div class="mp-row">' + photo(nm, named ? p.poster.photo : '', !named) + '<div class="mp-body"><div class="mp-name">' + esc(nm) + (named && p.poster.staff ? '<span title="Shown to you as support" aria-label="Shown to you as support" style="font-size:12px;margin-left:4px">\u2B50</span>' : '') + '</div>' + (where ? '<div class="mp-where">' + esc(where) + '</div>' : '') + '<div class="mp-where">' + esc(niceTitle(p.title)) + '</div>' + (p.place ? '<div class="mp-where">' + esc(p.place) + '</div>' : '') + p6.html + '</div><div class="mp-actions"><a class="mp-btn primary" data-act="openpost" data-id="' + esc(p.postId) + '">Open</a></div></div>' });
     });
+    rows = rows.filter(function (r) { if (cardCatOk(r.words)) return true; hidN++; return false; });
     var total = rows.length, list = rows.filter(function (r) { return (!q || r.hay.indexOf(q) > -1) && (!S.statOf || (r.cats && r.cats[S.statOf])); });
-    if (!total) return out + (d.needTopics ? '' : '<p class="cw-statement">No matches or people in common yet.</p>');
+    if (!total && !hidN) return out + (d.needTopics ? '' : '<p class="cw-statement">No matches or people in common yet.</p>');
     var cnt = function (c) { return rows.filter(function (r) { return r.cats && r.cats[c]; }).length; };
     var st = [[cnt('theySeek'), 'seekme', ' person is seeking what you offer', ' people are seeking what you offer', 'theySeek'], [cnt('theyOffer'), 'comp', ' person offers what you\u2019re seeking', ' people offer what you\u2019re seeking', 'theyOffer'], [cnt('bothSeek'), 'coseek', ' person shares what you\u2019re seeking', ' people share what you\u2019re seeking', 'bothSeek'], [cnt('common'), 'share', ' person in common', ' people in common', 'common']].filter(function (x) { return x[0] > 0; });
     out += '<div class="mp-stats">' + st.map(function (x) { return '<a class="mp-stat' + (S.statOf === x[4] ? ' on' : '') + '" data-act="statof" data-v="' + x[4] + '"><span class="dot ' + x[1] + '"></span>' + x[0] + (x[0] === 1 ? x[2] : x[3]) + '</a>'; }).join('') + (q ? '<span class="mp-sub">' + list.length + ' of ' + total + ' shown</span>' : '') + '</div>';
     if (total > 5) out += '<div class="mp-search-wrap"><input type="text" class="mp-search" id="mp-search" placeholder="Search your matches" aria-label="Search your matches" value="' + esc(S.pq || '') + '"></div>';
     var shownN = Math.min(S.pageN || 12, list.length);
     out += '<div class="uc-line">Showing ' + shownN + ' of ' + list.length + (hidN ? ' <span class="uc-hid">\u00b7 Hiding ' + hidN + '</span>' : '') + (list.length > shownN ? ' <button type="button" class="uc-next" data-act="nextpage" aria-label="Show the next opportunities" title="Show the next opportunities"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' : '') + '</div>';
-    out += list.length ? list.slice(0, shownN).map(function (r) { return r.html; }).join('') : '<p class="mp-sub" style="padding:20px 0">No matches for "' + esc(q) + '".</p>';
+    out += list.length ? list.slice(0, shownN).map(function (r) { return r.html; }).join('') : q ? '<p class="mp-sub" style="padding:20px 0">No matches for "' + esc(q) + '".</p>' : '';
     if (S.showOf !== 'known' && d.findMe === 'on' && d.dayFull) out += '<p class="cw-fhelp">That\u2019s everyone for today. More people tomorrow.</p>';
     return out;
   }
