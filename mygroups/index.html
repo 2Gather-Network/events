@@ -108,6 +108,13 @@
     display:flex;flex-direction:column;gap:6px;}
   .gcard:hover{border-color:var(--brand,#1F699E);}
   .gcard{position:relative;}
+  .gcard .gdots{font-family:inherit;font-size:13px;font-weight:700;padding:6px 13px;border-radius:24px;border:1.5px solid #1F699E;background:#fff;color:#1F699E;cursor:pointer;line-height:1.3;}
+  .gcard .gact > .gmenuwrap{flex:0 0 auto;}
+  .gcard .gact{justify-content:flex-end;}
+  .gcard .gact .gdots{background:#1F699E;color:#fff;border:1.5px solid #1F699E;border-radius:24px;padding:4px 13px;font-size:15px;line-height:1.2;flex:0 0 auto;position:relative;top:-4px;}
+  .gcard .gmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:190px;background:#fff;border:1.5px solid #DDE4EE;border-radius:14px;padding:6px;box-shadow:0 6px 18px rgba(26,46,66,.12);text-align:left;}
+  .gcard .gmenu a{display:block;padding:9px 12px;border-radius:10px;font-size:14px;font-weight:600;color:#1A2E42;cursor:pointer;text-decoration:none;}
+  .gcard .gmenu a:hover,.gcard .gmenu a:focus{background:#F1F7FC;}
   .gcard .gstar{position:absolute;top:18px;right:20px;width:26px;height:26px;box-sizing:border-box;border:1.5px solid #B9D3EA;border-radius:50%;background:#fff;color:#6B7A8D;font-size:17px;line-height:22px;text-align:center;cursor:pointer;padding:0;}
   .gcard .gstar.on{color:#D99A00;}
   .gcard .gstar:focus-visible{outline:2px solid #1F699E;outline-offset:2px;}
@@ -216,6 +223,22 @@
     if (s && t && s.parentNode !== t) t.appendChild(s);
     var b = document.getElementById('gcards-bar'); if (b) b.remove();
   }
+  function gmenuItems(g) {
+    var r = String(g.role || '').toLowerCase(), host = r === 'host' || r === 'cohost';
+    var it = [['Open group', groupUrl(g, 'group')]];
+    if (host) it.push(['Edit group', groupUrl(g, 'admin')]);
+    it.push(['View members', groupUrl(g, 'members')], ['View board', groupUrl(g, 'board')], ['View matches', groupUrl(g, 'matches')]);
+    if (host) it.push(['Post an event', 'https://2appear.network/myevents/?groupId=' + encodeURIComponent(g.groupId) + '#new'], ['Invite people', groupUrl(g, 'invite')]);
+    it.push(['View events', groupUrl(g, 'events')]);
+    if (host) it.push(['Settings', groupUrl(g, 'admin')]);
+    return it;
+  }
+  function gcloseMenus(except) {
+    var m = document.querySelectorAll('.gmenu'); for (var i = 0; i < m.length; i++) { if (m[i] !== except) m[i].style.display = 'none'; }
+    var b = document.querySelectorAll('.gdots[aria-expanded="true"]'); for (var j = 0; j < b.length; j++) { if (!except || b[j].nextSibling !== except) b[j].setAttribute('aria-expanded', 'false'); }
+  }
+  document.addEventListener('click', function (e) { if (!(e.target && e.target.closest && e.target.closest('.gmenuwrap'))) gcloseMenus(null); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') gcloseMenus(null); });
   function gpaintCards(list) {
     var detail = document.getElementById('detail');
     if (!detail) return;
@@ -238,15 +261,34 @@
         + (g.adminOnly ? '<span class="gpill" style="background:#FBF1DC;color:#7A4D00;">Admin</span>' : '') + '</div>'
         + (n(g.pending) ? '<div><span class="gpill">' + n(g.pending) + ' waiting to join</span></div>' : '')
         + '<div class="gact">'
-        +   '<a class="gopen" role="link" tabindex="0" data-nav="' + esc(groupUrl(g, 'group')) + '" onclick="return _safeNavGo(this)">Open group</a>'
-        +   '<button type="button" class="gview" data-open="1">View info</button>'
+        +   '<span class="gmenuwrap" style="position:relative;display:inline-block;"><button type="button" class="gdots" aria-haspopup="true" aria-expanded="false" aria-label="More for ' + esc(g.name || 'this group') + '">\u22EF</button>'
+        +   '<div class="gmenu" role="menu" style="display:none;"></div></span>'
         + '</div>';
       var star = document.createElement('button');
       star.type = 'button'; star.className = 'gstar';
       _paintStar(star, !!g.starred);
       star.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); _toggleStar(g, star, c); });
       c.appendChild(star);
-      c.querySelector('[data-open]').addEventListener('click', function () {
+      (function () {
+        var btn = c.querySelector('.gdots'), menu = c.querySelector('.gmenu');
+        if (!btn || !menu) return;
+        gmenuItems(g).forEach(function (x) {
+          var a2 = document.createElement('a');
+          a2.setAttribute('role', 'menuitem'); a2.setAttribute('tabindex', '0');
+          a2.setAttribute('data-nav', x[1]); a2.setAttribute('onclick', 'return _safeNavGo(this)');
+          a2.textContent = x[0];
+          menu.appendChild(a2);
+        });
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          var open = menu.style.display !== 'none';
+          gcloseMenus(open ? null : menu);
+          menu.style.display = open ? 'none' : 'block';
+          btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        });
+      })();
+      var _vo = c.querySelector('[data-open]');
+      if (_vo) _vo.addEventListener('click', function () {
         var rows = document.querySelectorAll('#rail-items .item');
         for (var i = 0; i < rows.length; i++) {
           if ((rows[i].querySelector('.nm') || {}).textContent === (g.name || 'Group')) { rows[i].click(); return; }
@@ -591,9 +633,13 @@
       if (page === 'invite') return at + '/manage#invite';
       if (page === 'events') return at + '/events';
       if (page === 'board') return at + '/bulletin-board';
+      if (page === 'members') return at + '/members';
+      if (page === 'matches') return at + '/introductions';
     }
     if (page === 'group') return base + 'group/?id=' + encodeURIComponent(g.groupId);
     if (page === 'events') return base + 'group/?id=' + encodeURIComponent(g.groupId) + '&view=events';
+    if (page === 'members') return base + 'group/?id=' + encodeURIComponent(g.groupId) + '&view=members';
+    if (page === 'matches') return base + 'group/?id=' + encodeURIComponent(g.groupId) + '&view=intro';
     if (page === 'board') return base + 'attendees/?group=' + encodeURIComponent(g.groupId);
     return base + 'groups/' + page + '.html?id=' + encodeURIComponent(g.groupId) + '&name=' + encodeURIComponent(g.name || '');
   }
