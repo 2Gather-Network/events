@@ -137,7 +137,7 @@
      var spl=el('p',{cls:'fq',style:'margin-top:14px'},['What specifically '+(NOREASON?{seek:'are they seeking?',offer:'are they offering?'}:{seek:'are you seeking?',offer:'are you offering?'})[S.kind]]);if(!S.askCat)m.appendChild(spl);
      var fi=el('input',{cls:'field',type:'text',placeholder:'Add a word or a sentence'});var fl=el('div');if(!S.askCat){m.appendChild(fi);m.appendChild(fl);suggestBox(fi,fl);}else{var chip=el('span',{cls:'pill on',style:'display:inline-flex;align-items:center;gap:8px;margin-top:14px'},[String(S.pendingWord||'')]);var x=el('button',{type:'button','aria-label':'Remove',style:'background:none;border:0;color:#fff;font:700 16px Nunito Sans,sans-serif;cursor:pointer;padding:0 0 0 2px;line-height:1'},['\u00d7']);x.addEventListener('click',function(){S.askCat=false;S.pendingWord=null;S.lk=null;S.lj=null;S.lx=null;S.lkApplied={};render();});chip.appendChild(x);m.appendChild(chip);}
      var LKS=[['Experience','<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>'],['Skill or service','<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/>'],['Thing','<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/>'],['Place','<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>']];
-     m.appendChild(el('p',{cls:'fq'},[S.askCat?'Select a category for '+(S.pendingWord||'')+':':'Category:']));var kr=el('div',{cls:'pills'});
+     if(S.askCat)m.appendChild(el('p',{cls:'fq'},['Select a category for '+(S.pendingWord||'')+':']));var kr=el('div',{cls:'pills'});
      LKS.forEach(function(x){if(S.lk&&S.lk!==x[0])return;var kb=btn('','pill'+(S.lk===x[0]?' on':''),function(){if(S.askCat){S.lk=x[0];S.askCat=false;var pw=S.pendingWord;S.pendingWord=null;pick(pw);return;}S.lk=S.lk===x[0]?null:x[0];S.lj=null;S.lkApplied={};render();});kb.style.cssText='display:inline-flex;align-items:center;gap:8px';var sp=el('span',{cls:'ico'});sp.style.marginBottom='0';sp.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" style="stroke:'+(S.lk===x[0]?'#fff':'#1F699E')+'">'+x[1]+'</svg>';kb.appendChild(sp);kb.appendChild(el('span',{},[x[0]]));kr.appendChild(kb);});m.appendChild(kr);
      if(S.lk==='Experience'){var XG={'Work':['Job','Project','Volunteering'],'Events':['Gathering','Class or workshop','Performance or show'],'Adventures':['Outdoors','Trip','Retreat']};m.appendChild(el('p',{cls:'fq'},['Which kind of experience?']));var xr=el('div',{cls:'pills'});Object.keys(XG).forEach(function(g){xr.appendChild(btn(g,'pill'+(S.lx===g?' on':''),function(){S.lx=S.lx===g?null:g;S.lj=null;render();}));});m.appendChild(xr);if(S.lx){var jr=el('div',{cls:'pills',style:'margin-top:10px'});XG[S.lx].forEach(function(j){jr.appendChild(btn(j,'pill'+(S.lj===j?' on':''),function(){S.lj=S.lj===j?null:j;render();}));});m.appendChild(jr);}}
      if(S.lk){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);}
@@ -191,7 +191,7 @@
     var dk = o.dir === 'offer' ? 'offer' : 'seek';
     var someone = !!o.someone;
     var P = { screen: someone ? 'who' : 'flow', step: 0, note: '', busy: false, cats: null, savedDraft: false, flow: null, who: null, people: null, whoQ: '' };
-    P.ans = { dir: dk === 'offer' ? 'Offering it' : 'Seeking it', kind: '', sub: '', paid: 'Paid', roles: [], type: '', where: '', pay: '', how: '', time: '', cat: '', catGuess: '', detailOn: 'No', detail: '', local: false, anyWay: false, ex: 'Volunteer', needs: '', stay: 'Show my name to people who know me', kindKnown: false, subKnown: false, exAsked: false, ways: [], level: '', sentence: '', words: [], forceAnon: false };
+    P.ans = { dir: dk === 'offer' ? 'Offering it' : 'Seeking it', kind: '', sub: '', paid: 'Paid', roles: [], type: '', where: '', pay: '', how: '', time: '', cat: '', catGuess: '', detailOn: '', detail: '', local: false, anyWay: false, ex: 'Volunteer', needs: '', stay: 'Show my name to people who know me', kindKnown: false, subKnown: false, exAsked: false, ways: [], level: '', sentence: '', words: [], forceAnon: false };
     root.classList.add('cwadd');
     function top() { try { window.scrollTo(0, 0); } catch (e) {} }
     function timeAsked() { var A = P.ans; return A.kind === 'Experience' && (A.sub === 'Job' || A.sub === 'Project'); }
@@ -227,18 +227,18 @@
         }
       }
       if (timeAsked()) out.push({ q: 'How much time does it take?', help: 'Pick the one that fits best.', key: 'time', opts: TIMES });
-      if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
       out.push({ q: A.catGuess ? 'Is this the right category?' : 'Which category fits best?', help: A.catGuess ? 'Pick another if one fits better.' : 'Pick the one that fits best.', key: 'cat', search: true, opts: (P.cats || []).map(function (c) { return c.label; }) });
       if (!A.exAsked) out.push({ q: 'How is it exchanged?', help: 'Pick the one that fits best. You can add more later.', key: 'ex', opts: WAYS8 });
+      if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
       return out;
     }
     function openTo() { var A = P.ans; if (!A.exAsked || !A.ways.length) return ''; if (A.anyWay) return 'any exchange'; var r = []; A.ways.forEach(function (w) { var t = MONEY.indexOf(w) >= 0 ? 'money' : w.toLowerCase(); if (r.indexOf(t) < 0) r.push(t); }); return r.join(', '); }
     function postCard(full) {
       var A = P.ans, ls = [esc(String(A.sentence || '').replace(/^I'm (offering|seeking): /, function (m, v) { return someone ? 'I know someone ' + v + ': ' : v.charAt(0).toUpperCase() + v.slice(1) + ': '; }))];
-      if (someone && P.who) ls.push('<span class="cw-fhelp" style="margin:0">About ' + esc(P.who.name) + '. Only you see this.</span>');
+      var whoLine = ''; if (someone && P.who) { var ph = /^https:\/\//i.test(String(P.who.photo || '')) ? '<img src="' + esc(P.who.photo) + '" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">' : '<span aria-hidden="true" style="display:inline-flex;width:28px;height:28px;border-radius:50%;background:#E8F2F9;color:#1F699E;font-weight:700;font-size:14px;align-items:center;justify-content:center;vertical-align:middle;margin-right:8px">' + esc(String(P.who.name || '?').trim().charAt(0).toUpperCase()) + '</span>'; var whoLine = '<p style="margin:0 0 10px;font-size:14px;color:var(--ink)">' + ph + esc(P.who.name) + ' (private to you)</p>'; }
       if (A.detailOn === 'Yes' && String(A.detail || '').trim()) ls.push(esc(String(A.detail).trim()));
       if (full) { if (openTo()) ls.push('Open to: ' + esc(openTo())); if (A.cat) ls.push('Category: ' + esc(A.cat) + '.'); if (A.local && A.detailOn === 'Yes') ls.push(PIN + ' Local'); }
-      return '<div class="aof"><div class="scard" style="margin:0 0 18px"><span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">' + (A.dir === 'Offering it' ? IC.offer : IC.need) + '</svg></span><p>' + ls.join('<br>') + '</p></div></div>';
+      return whoLine + '<div class="aof"><div class="scard" style="margin:0 0 18px"><span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">' + (A.dir === 'Offering it' ? IC.offer : IC.need) + '</svg></span><p>' + ls.join('<br>') + '</p></div></div>';
     }
     function loadCats() {
       if (P.cats) return; P.cats = [];
@@ -270,7 +270,7 @@
       if (P.people !== null) return;
       Promise.resolve((o.read || o.send)('getContacts', {})).then(function (j) {
         var seen = {}, out = [];
-        [].concat((j && j.contacts) || [], (j && j.fpMatched) || []).forEach(function (c) { var code = String((c && (c.person || c.code)) || '').toLowerCase(), nm = String((c && c.name) || '').trim(); if (/^[0-9a-z]{6}$/.test(code) && nm && !seen[code]) { seen[code] = 1; out.push({ code: code, name: nm }); } });
+        [].concat((j && j.contacts) || [], (j && j.fpMatched) || []).forEach(function (c) { var code = String((c && (c.person || c.code)) || '').toLowerCase(), nm = String((c && c.name) || '').trim(); if (/^[0-9a-z]{6}$/.test(code) && nm && !seen[code]) { seen[code] = 1; out.push({ code: code, name: nm, photo: String((c && c.photo) || '') }); } });
         out.sort(function (a, b) { return a.name.localeCompare(b.name); });
         P.peopleFail = !!(j && j.status === 'error'); P.people = out; if (P.screen === 'who') draw();
       }).catch(function () { P.peopleFail = true; P.people = []; if (P.screen === 'who') draw(); });
@@ -280,7 +280,9 @@
       var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
       if (P.screen === 'done') {
         if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My opportunities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my opportunities</a>';
-        return '<p class="cw-pq">Your opportunity is live</p><p class="cw-statement">We are looking for who matches. You will get an email when someone is interested. ' + (someone || A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><a class="cw-btn solid sm" data-cwa="list">See opportunities</a>';
+        if (P.mailOff === undefined) { P.mailOff = null; try { o.send('getMyOpportunities', {}).then(function (j) { P.mailOff = !!(j && j.ok && j.mailOff); draw(); }).catch(function () { P.mailOff = false; draw(); }); } catch (e) { P.mailOff = false; } }
+        var mailSw = P.mailOff === null ? '' : '<div class="sw"><span class="tg' + (P.mailOff ? '' : ' on') + '" role="switch" aria-checked="' + (P.mailOff ? 'false' : 'true') + '" tabindex="0" data-cwa="mailsw"></span><span>' + (P.mailOff ? 'Don\'t notify me' : 'Notify via email') + '</span></div>';
+        return '<p class="cw-pq">Your opportunity is being shared with people you know.</p><p class="cw-statement">Find people interested in your opportunity in <a data-cwa="mine" style="color:#1F699E;font-weight:700;cursor:pointer;text-decoration:none">My opportunities</a>.</p><p class="cw-statement">If someone is interested, you\'ll be notified via email.</p>' + mailSw + '<p class="cw-statement">' + (someone || A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><a class="cw-btn solid sm" data-cwa="list">See opportunities</a>';
       }
       h += '<p class="cw-fhelp" style="margin:0 0 8px;font-weight:700">Step ' + (Math.min(s, N) + 1) + (A.kind && (A.kind !== 'Experience' || A.sub) ? ' of ' + (N + 1) : '') + '</p>';
       if (s < N) {
@@ -299,7 +301,7 @@
         if (!A.exAsked) parts.push('Exchange: ' + A.ex.toLowerCase());
         if (timeAsked()) parts.push('Time: ' + A.time.toLowerCase());
         if (A.forceAnon) parts.push('This post stays private because of the reason you picked. It is not matched with anyone');
-        h += '<p class="cw-pq">Here is your post</p>' + postCard(true) + '<p class="cw-statement">' + esc(parts.concat(['Matching starts as soon as you publish']).join('. ')) + '.</p>';
+        h += (someone ? '<p class="cw-pq">Here is your share</p><p class="cw-fhelp" style="margin:-6px 0 12px">(it will only show to people you know)</p>' : '<p class="cw-pq">Here is your post</p>') + postCard(true) + '<p class="cw-statement">' + esc(parts.concat(['Matching starts as soon as you publish']).join('. ')) + '.</p>';
       }
       if (P.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>';
       return h + '<div class="cw-foot" style="margin-top:44px;justify-content:flex-end">' + (s === N ? '<a class="cw-btn ghost form" data-cwa="savenow">' + (P.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-cwa="next">' + (s === N ? (P.busy === true ? 'Saving...' : 'Publish and match') : 'Continue') + '</a></div>';
@@ -327,6 +329,7 @@
       else if (a === 'mine') { if (o.onMine) o.onMine(); return; }
       else if (a === 'list') { if (o.onList) o.onList(); return; }
       else if (a === 'savenow') { save(true); return; }
+      else if (a === 'mailsw') { if (P.mailOff === null || P.mailBusy) return; var want = !P.mailOff; P.mailBusy = true; o.send('setOpportunityMail', { off: want ? '1' : '0' }).then(function (j) { P.mailBusy = false; if (j && j.ok) P.mailOff = want; draw(); }).catch(function () { P.mailBusy = false; draw(); }); return; }
       else if (a === 'pickwho') { var hit = (P.people || []).filter(function (x) { return x.code === v; })[0]; if (hit) { P.who = hit; P.screen = 'flow'; top(); } }
       else if (a === 'next') {
         var ST = steps(), q = ST[P.step] || {};
