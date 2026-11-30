@@ -456,6 +456,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     if (d === null) return '<p style="margin:0 0 12px"><span class="cw-inload">Loading information...</span></p>';
     if (!d) return '<div class="cw-status info" style="margin:0 0 12px">That did not load. Try again in a moment.</div>';
     var out = '', rows = [], boxShown = false, q = S.pq || '';
+    if (S.mmStale) out += '<p style="margin:0 0 12px"><span class="cw-inload">Loading updates...</span></p>';
     if (d.needTopics) out += '<div class="cw-status info" style="margin:0 0 12px">Add a topic first so we can find your matches. <a href="/dashboard/" style="color:#1F699E;font-weight:700">Add a topic</a></div>';
     var seenP = {}, knownAll = (d.known || []).concat(S.showOf === 'all' && !S.grpHide && S.mmg && S.mmg.known ? S.mmg.known : []);
     if (S.showOf === 'all' && !S.grpHide && S.mmg === null) out += '<p style="margin:0 0 12px"><span class="cw-inload">Looking in your groups...</span></p>';
@@ -504,9 +505,31 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     if (S.showOf !== 'known' && d.findMe === 'on' && d.dayFull) out += '<p class="cw-fhelp">That\u2019s everyone for today. More people tomorrow.</p>';
     return out;
   }
+  var MMK = 'ao-mm1:';
+  function mmKey() { return MMK + ME; }
+  function mmDrop() { try { localStorage.removeItem(mmKey()); } catch (e) {} try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf(MMK) === 0 && k !== mmKey()) localStorage.removeItem(k); } } catch (e) {} }
+  function viewingNow() { try { return !!(window.CW && CW.me() && CW.me().viewing); } catch (e) { return true; } }
+  function mmRead() {
+    if (viewingNow()) { mmDrop(); return null; }
+    try {
+      var t = localStorage.getItem(mmKey()); if (!t || t.length > 90000) { mmDrop(); return null; }
+      var o = JSON.parse(t); if (!o || o.id !== ME || !Array.isArray(o.known) || !o.at || Date.now() - o.at > 86400000) { mmDrop(); return null; }
+      return o;
+    } catch (e) { return null; }
+  }
+  function mmWrite(known) {
+    if (viewingNow()) { mmDrop(); return; }
+    try { var t = JSON.stringify({ id: ME, at: Date.now(), known: known.map(function (k) { return { person: k.person, name: k.name, photo: k.photo, reasons: k.reasons }; }) }); if (t.length > 90000 || !known.length) { localStorage.removeItem(mmKey()); return; } localStorage.setItem(mmKey(), t); } catch (e) {}
+  }
   function loadPeople() {
-    S.mm = null; S.mmg = null;
-    ask('myMatches57b', { part: 'mine' }).then(function (d) { S.mm = d && d.status === 'ok' ? d : false; draw(); }).catch(function () { S.mm = false; draw(); });
+    S.mm = null; S.mmg = null; S.mmStale = false;
+    var old = mmRead();
+    if (old) { S.mm = { status: 'ok', known: old.known, anon: [], findMe: '', needTopics: false }; S.mmStale = true; }
+    ask('myMatches57b', { part: 'mine' }).then(function (d) {
+      S.mmStale = false;
+      if (d && d.status === 'ok') { S.mm = d; if (!viewingNow() && d.findMe !== undefined) { if ((d.known || []).length) mmWrite(d.known); else mmDrop(); } } else { S.mm = false; mmDrop(); }
+      draw();
+    }).catch(function () { S.mmStale = false; S.mm = false; mmDrop(); draw(); });
     ask('myMatches57b', { part: 'groups' }).then(function (d) { S.mmg = d && d.status === 'ok' ? d : false; if (!S.boot) draw(); }).catch(function () { S.mmg = false; if (!S.boot) draw(); });
   }
   function list() {
@@ -655,7 +678,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     ask('getOpportunityResponses', { postId: id }).then(function (j) { S.resp = j && j.ok ? j.responses : []; draw(); }).catch(function () { S.resp = []; draw(); });
     ask('getOpportunityQuestions', { postId: id }).then(function (j) { S.qs = j && j.ok ? j.questions : []; draw(); }).catch(function () { S.qs = []; draw(); });
   }
-  function endBoot() { if (S.boot && S.list !== null && S.mm !== null) { S.boot = false; } }
+  function endBoot() { if (S.boot && S.mm !== null) { S.boot = false; } }
   function draw() {
     var st = document.getElementById('stage');
     if (!ME) { st.innerHTML = signedOut(); return; }
