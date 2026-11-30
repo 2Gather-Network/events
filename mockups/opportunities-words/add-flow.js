@@ -227,9 +227,9 @@
         }
       }
       if (timeAsked()) out.push({ q: 'How much time does it take?', help: 'Pick the one that fits best.', key: 'time', opts: TIMES });
-      if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
       out.push({ q: A.catGuess ? 'Is this the right category?' : 'Which category fits best?', help: A.catGuess ? 'Pick another if one fits better.' : 'Pick the one that fits best.', key: 'cat', search: true, opts: (P.cats || []).map(function (c) { return c.label; }) });
       if (!A.exAsked) out.push({ q: 'How is it exchanged?', help: 'Pick the one that fits best. You can add more later.', key: 'ex', opts: WAYS8 });
+      if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
       return out;
     }
     function openTo() { var A = P.ans; if (!A.exAsked || !A.ways.length) return ''; if (A.anyWay) return 'any exchange'; var r = []; A.ways.forEach(function (w) { var t = MONEY.indexOf(w) >= 0 ? 'money' : w.toLowerCase(); if (r.indexOf(t) < 0) r.push(t); }); return r.join(', '); }
