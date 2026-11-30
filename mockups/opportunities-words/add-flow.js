@@ -280,7 +280,9 @@
       var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
       if (P.screen === 'done') {
         if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My opportunities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my opportunities</a>';
-        return '<p class="cw-pq">Your opportunity is live</p><p class="cw-statement">We are looking for who matches. You will get an email when someone is interested. ' + (someone || A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><a class="cw-btn solid sm" data-cwa="list">See opportunities</a>';
+        if (P.mailOff === undefined) { P.mailOff = null; try { o.send('getMyOpportunities', {}).then(function (j) { P.mailOff = !!(j && j.ok && j.mailOff); draw(); }).catch(function () { P.mailOff = false; draw(); }); } catch (e) { P.mailOff = false; } }
+        var mailSw = P.mailOff === null ? '' : '<div class="sw"><span class="tg' + (P.mailOff ? '' : ' on') + '" role="switch" aria-checked="' + (P.mailOff ? 'false' : 'true') + '" tabindex="0" data-cwa="mailsw"></span><span>' + (P.mailOff ? 'Don\'t notify me' : 'Notify via email') + '</span></div>';
+        return '<p class="cw-pq">Your opportunity is being shared with people you know.</p><p class="cw-statement">Find people interested in your opportunity in <a data-cwa="mine" style="color:#1F699E;font-weight:700;cursor:pointer;text-decoration:none">My opportunities</a>.</p><p class="cw-statement">If someone is interested, you\'ll be notified via email.</p>' + mailSw + '<p class="cw-statement">' + (someone || A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><a class="cw-btn solid sm" data-cwa="list">See opportunities</a>';
       }
       h += '<p class="cw-fhelp" style="margin:0 0 8px;font-weight:700">Step ' + (Math.min(s, N) + 1) + (A.kind && (A.kind !== 'Experience' || A.sub) ? ' of ' + (N + 1) : '') + '</p>';
       if (s < N) {
@@ -327,6 +329,7 @@
       else if (a === 'mine') { if (o.onMine) o.onMine(); return; }
       else if (a === 'list') { if (o.onList) o.onList(); return; }
       else if (a === 'savenow') { save(true); return; }
+      else if (a === 'mailsw') { if (P.mailOff === null || P.mailBusy) return; var want = !P.mailOff; P.mailBusy = true; o.send('setOpportunityMail', { off: want ? '1' : '0' }).then(function (j) { P.mailBusy = false; if (j && j.ok) P.mailOff = want; draw(); }).catch(function () { P.mailBusy = false; draw(); }); return; }
       else if (a === 'pickwho') { var hit = (P.people || []).filter(function (x) { return x.code === v; })[0]; if (hit) { P.who = hit; P.screen = 'flow'; top(); } }
       else if (a === 'next') {
         var ST = steps(), q = ST[P.step] || {};
