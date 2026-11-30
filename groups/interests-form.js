@@ -958,6 +958,12 @@
         n = all[i];
         if (root.contains(n) || !(root.compareDocumentPosition(n) & 4) || !n.offsetParent) continue;
         showTop(n);
+        try {
+          var box = n.closest('.card, .gi-box, section') || n.parentElement;
+          var f = box && box.querySelector('input:not([type=hidden]), textarea, select, button, [tabindex]');
+          if (f && f.focus) f.focus({ preventScroll: true });
+          if (box) { var was = box.style.boxShadow; box.style.transition = 'box-shadow .3s'; box.style.boxShadow = '0 0 0 3px rgba(31,105,158,.35)'; setTimeout(function(){ box.style.boxShadow = was; }, 1400); }
+        } catch (e) {}
         return;
       }
     }
@@ -990,7 +996,7 @@
         foot.appendChild(stepBtn('Continue', true, !n, function(){ goStage(0); }));
       } else {
         foot.style.justifyContent = 'space-between';
-        foot.appendChild(stepBtn('Back', false, false, function(){ goStage(isRev ? n - 1 : (stepStage > 0 ? stepStage - 1 : 'pick')); }));
+        foot.appendChild(stepBtn('Back', false, false, function(){ goStage(isRev ? (n > 0 ? n - 1 : 'pick') : (stepStage > 0 ? stepStage - 1 : 'pick')); }));
         foot.appendChild(stepBtn('Continue', true, false, function(){ if (isRev) nextQ(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
       }
     }
