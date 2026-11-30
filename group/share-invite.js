@@ -57,7 +57,7 @@
           else if (p.done) { b.disabled = true; b.style.cursor = 'default'; }
           if (!isInv && !p.done) b.addEventListener('click', function(){
             b.disabled = true; netSay.textContent = 'Sending…';
-            fetch(o.GS_URL + '?action=inviteToGroup&groupId=' + encodeURIComponent(o.groupId) + '&invitedById=' + encodeURIComponent(o.meId) + '&appearIds=' + encodeURIComponent(p.appearId))
+            fetch(o.GS_URL + '?action=inviteToGroup&groupId=' + encodeURIComponent(o.groupId) + '&invitedById=' + encodeURIComponent(o.meId) + (p.code ? '&toCode=' + encodeURIComponent(p.code) : '&appearIds=' + encodeURIComponent(p.appearId)) + (p.code && o.token ? '&meToken=' + encodeURIComponent(o.token() || '') : ''))
               .then(function(r){ return r.json(); })
               .then(function(d){
                 if (d && d.status === 'ok') {
@@ -106,16 +106,23 @@
         more.appendChild(ml); more.appendChild(document.createTextNode('.'));
         list.appendChild(more);
       }
-      if (!list.firstChild) netSay.textContent = ALL.length ? '' : 'You have not bookmarked anyone yet. Open somebody’s profile and press Bookmark, and they will show up here.';
+      if (!list.firstChild) netSay.textContent = (ALL.length || o.peopleOnly) ? '' : 'You have not bookmarked anyone yet. Open somebody’s profile and press Bookmark, and they will show up here.';
     }
     find.addEventListener('input', draw);
     function loadNet(){
       if (ALL || loading) return;
       loading = true; netSay.textContent = 'Loading information...';
-      fetch(o.GS_URL + '?action=getBookmarks&appearId=' + encodeURIComponent(o.meId))
+      var _people = !!o.peopleOnly;
+      fetch(_people
+          ? o.GS_URL + '?action=getContacts&namesOnly=1&appearId=' + encodeURIComponent(o.meId) + '&meToken=' + encodeURIComponent((o.token && o.token()) || '') + '&groupId=' + encodeURIComponent(o.groupId || '') + '&t=' + Date.now()
+          : o.GS_URL + '?action=getBookmarks&appearId=' + encodeURIComponent(o.meId), _people ? { cache: 'no-store', referrerPolicy: 'no-referrer' } : undefined)
         .then(function(r){ return r.json(); })
         .then(function(d){
           loading = false;
+          if (_people) {
+            ALL = ((d && d.people) || []).map(function(p){ return { code: p.person, name: p.name || 'Someone' }; });
+            netSay.textContent = ''; draw(); return;
+          }
           var arr = (d && d.bookmarks) || [];
           ALL = arr.filter(function(p){ return norm(p.appearId) !== norm(o.meId); }).map(function(p){ return { appearId: p.appearId, name: p.name || p.first || 'Someone' }; });
           netSay.textContent = ''; draw();
