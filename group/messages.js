@@ -62,6 +62,9 @@
     b.style.height = '26px'; b.style.boxSizing = 'border-box'; b.style.display = 'inline-flex'; b.style.alignItems = 'center';
     return b;
   }
+  function commonsOn(c) {
+    try { var g = ((c || ctx) && (c || ctx).group && (c || ctx).group()) || {}; return g.virtualCommons === true; } catch (e) { return false; }
+  }
   function gatherLink() {
     var a = el('a', 'display:inline-flex;align-items:center;gap:7px;background:#1F699E;color:#fff;font-size:14px;font-weight:700;padding:9px 18px;border-radius:22px;text-decoration:none;margin-left:auto;flex-shrink:0;white-space:nowrap;order:99;', '');
     var ic = el('span', 'font-size:14px;line-height:1;', '\u2600\uFE0E');
@@ -241,7 +244,7 @@
     var head = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;');
     if (title === 'Messages') {
       head.appendChild(el('div', 'font-size:17px;font-weight:800;color:#1A2E42;', title));
-      head.appendChild(gatherLink());
+      if (commonsOn(ctx)) head.appendChild(gatherLink());
     } else head.appendChild(el('div', 'font-size:17px;font-weight:800;color:#1A2E42;', title));
     box.appendChild(head);
     return head;
@@ -794,7 +797,7 @@
     head.appendChild(titleBox);
     var headBtns = el('div', 'display:flex;gap:8px;flex-wrap:wrap;');
     head.appendChild(headBtns);
-    head.appendChild(gatherLink());
+    if (commonsOn(chat.ctx)) head.appendChild(gatherLink());
     box.appendChild(head);
     var moon = muteMoon(askBox(head), 'You will stop receiving email notifications of this group\u2019s chat messages. You can still open the chat and read everything. Tap the moon again any time to unmute.', function (want) {
       return api('/chat/prefs', { body: { groupId: chatGroupId(), muted: want, id: chat.ctx.meId, token: token() } }).then(function (d) { return d && d.status === 'ok' ? !!d.muted : null; });
