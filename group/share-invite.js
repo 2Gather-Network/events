@@ -41,6 +41,7 @@
       list.innerHTML = '';
       if (!ALL) return;
       var q = String(find.value || '').trim().toLowerCase();
+      if (o.peopleOnly && !q) { netSay.textContent = ''; return; }
       var matches = ALL.filter(function(p){ return !q || String(p.name || '').toLowerCase().indexOf(q) > -1; });
       matches.slice(0, 10).forEach(function(p){
         var row = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #DDE4EE;');
