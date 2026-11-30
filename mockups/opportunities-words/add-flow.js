@@ -191,7 +191,7 @@
     var dk = o.dir === 'offer' ? 'offer' : 'seek';
     var someone = !!o.someone;
     var P = { screen: someone ? 'who' : 'flow', step: 0, note: '', busy: false, cats: null, savedDraft: false, flow: null, who: null, people: null, whoQ: '' };
-    P.ans = { dir: dk === 'offer' ? 'Offering it' : 'Seeking it', kind: '', sub: '', paid: 'Paid', roles: [], type: '', where: '', pay: '', how: '', time: '', cat: '', catGuess: '', detailOn: 'No', detail: '', local: false, anyWay: false, ex: 'Volunteer', needs: '', stay: 'Show my name to people who know me', kindKnown: false, subKnown: false, exAsked: false, ways: [], level: '', sentence: '', words: [], forceAnon: false };
+    P.ans = { dir: dk === 'offer' ? 'Offering it' : 'Seeking it', kind: '', sub: '', paid: 'Paid', roles: [], type: '', where: '', pay: '', how: '', time: '', cat: '', catGuess: '', detailOn: '', detail: '', local: false, anyWay: false, ex: 'Volunteer', needs: '', stay: 'Show my name to people who know me', kindKnown: false, subKnown: false, exAsked: false, ways: [], level: '', sentence: '', words: [], forceAnon: false };
     root.classList.add('cwadd');
     function top() { try { window.scrollTo(0, 0); } catch (e) {} }
     function timeAsked() { var A = P.ans; return A.kind === 'Experience' && (A.sub === 'Job' || A.sub === 'Project'); }
