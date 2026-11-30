@@ -57,7 +57,10 @@
           else if (p.done) { b.disabled = true; b.style.cursor = 'default'; }
           if (!isInv && !p.done) b.addEventListener('click', function(){
             b.disabled = true; netSay.textContent = 'Sending…';
-            fetch(o.GS_URL + '?action=inviteToGroup&groupId=' + encodeURIComponent(o.groupId) + '&invitedById=' + encodeURIComponent(o.meId) + (p.code ? '&toCode=' + encodeURIComponent(p.code) : '&appearIds=' + encodeURIComponent(p.appearId)) + (p.code && o.token ? '&meToken=' + encodeURIComponent(o.token() || '') : ''))
+            fetch(p.code
+              ? o.GS_URL + '?action=inviteToGroup&t=' + Date.now()
+              : o.GS_URL + '?action=inviteToGroup&groupId=' + encodeURIComponent(o.groupId) + '&invitedById=' + encodeURIComponent(o.meId) + '&appearIds=' + encodeURIComponent(p.appearId),
+              p.code ? { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'inviteToGroup', groupId: o.groupId, invitedById: o.meId, appearId: o.meId, toCode: p.code, meToken: (o.token && o.token()) || '' }) } : undefined)
               .then(function(r){ return r.json(); })
               .then(function(d){
                 if (d && d.status === 'ok') {
@@ -114,8 +117,8 @@
       loading = true; netSay.textContent = 'Loading information...';
       var _people = !!o.peopleOnly;
       fetch(_people
-          ? o.GS_URL + '?action=getContacts&namesOnly=1&appearId=' + encodeURIComponent(o.meId) + '&meToken=' + encodeURIComponent((o.token && o.token()) || '') + '&groupId=' + encodeURIComponent(o.groupId || '') + '&t=' + Date.now()
-          : o.GS_URL + '?action=getBookmarks&appearId=' + encodeURIComponent(o.meId), _people ? { cache: 'no-store', referrerPolicy: 'no-referrer' } : undefined)
+          ? o.GS_URL + '?action=getContacts&namesOnly=1&t=' + Date.now()
+          : o.GS_URL + '?action=getBookmarks&appearId=' + encodeURIComponent(o.meId), _people ? { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getContacts', namesOnly: '1', appearId: o.meId, meToken: (o.token && o.token()) || '', groupId: o.groupId || '' }) } : undefined)
         .then(function(r){ return r.json(); })
         .then(function(d){
           loading = false;
