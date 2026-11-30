@@ -2983,14 +2983,33 @@ function gpRuleLine(gr){
             sub.style.cssText = 'font-size:14px;color:#2F3D4F;margin-bottom:12px;';
             sub.textContent = 'Pick one or more.';
             box.appendChild(sub);
+            var _mineSet = {}, _mineAny = false;
+            try {
+              var _me = (typeof d !== 'undefined' && d && d.me) || {};
+              ['interests', 'skills', 'cares', 'values', 'hobbies', 'domains', 'needs', 'advocating', 'professionalServices'].forEach(function(f){
+                String(_me[f] || '').split(/[|;,]/).forEach(function(w){
+                  var last = String(w || '').split(/\s*\u203a\s*/).pop().replace(/^\s+|\s+$/g, '').toLowerCase();
+                  if (last) { _mineSet[last] = 1; _mineAny = true; }
+                });
+              });
+            } catch (e) {}
+            function _inMine(w){ return !!_mineSet[String(w || '').replace(/^\s+|\s+$/g, '').toLowerCase()]; }
+            if (_mineAny) {
+              var _mn = document.createElement('div');
+              _mn.style.cssText = 'font-size:13.5px;color:#2F3D4F;margin:-6px 0 12px;';
+              _mn.textContent = 'Topics already in your profile are picked for you.';
+              box.appendChild(_mn);
+            }
             var wrap = null, ownWrap = null;
             var order = [], on = {}, btns = [];
             function pill(name, under, isOn, prefix){
               var key = (prefix ? prefix + ':' : '') + (under ? under + SEP + name : name);
               if (on.hasOwnProperty(key)) return;
-              order.push(key); on[key] = !!isOn;
+              var _locked = _inMine(name);
+              order.push(key); on[key] = !!isOn || _locked;
               var c = document.createElement('button');
               c.type = 'button';
+              if (_locked) { c.setAttribute('aria-disabled', 'true'); c.title = 'In your profile'; }
               function paint(){
                 c.style.cssText = 'display:inline-flex;align-items:center;line-height:1.2;cursor:pointer;'
                   + 'border-radius:999px;padding:5px 12px;font:inherit;font-size:13.5px;font-weight:700;'
@@ -2999,6 +3018,7 @@ function gpRuleLine(gr){
                 var t = document.createElement('span'); t.textContent = (on[key] ? '\u2713 ' : '') + name; c.appendChild(t);
               }
               c.addEventListener('click', function(){
+                if (_locked) return;
                 on[key] = !on[key]; paint(); err.textContent = '';
                 try { if (inp && inp.value) { inp.value = ''; inp.dispatchEvent(new Event('input')); } } catch (e) {}
               });
@@ -3017,12 +3037,26 @@ function gpRuleLine(gr){
               lab.style.cssText = 'font-size:13px;font-weight:700;color:#5A6473;margin:4px 0 6px;';
               lab.textContent = sx[1];
               if (_nSecs > 1) { box.appendChild(lab); }
-              wrap = document.createElement('div');
-              wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;';
-              box.appendChild(wrap);
+              var _groups = {}, _gOrder = [];
               items.forEach(function(k){
                 var seg = k.split(/\s*\u203a\s*/).map(function(x){ return x.trim(); }).filter(Boolean);
-                if (seg.length) pill(seg[seg.length - 1], seg.slice(0, -1).join(SEP), false, sx[0]);
+                if (!seg.length) return;
+                var top = seg.length > 1 ? seg[0] : '';
+                if (!_groups.hasOwnProperty(top)) { _groups[top] = []; _gOrder.push(top); }
+                _groups[top].push(seg);
+              });
+              var _named = _gOrder.filter(function(t){ return t; }).length;
+              _gOrder.forEach(function(top){
+                if (top && _named > 0) {
+                  var sh = document.createElement('div');
+                  sh.style.cssText = 'font-size:12.5px;font-weight:700;color:#2F3D4F;margin:2px 0 6px;';
+                  sh.textContent = top;
+                  box.appendChild(sh);
+                }
+                wrap = document.createElement('div');
+                wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;';
+                box.appendChild(wrap);
+                _groups[top].forEach(function(seg){ pill(seg[seg.length - 1], seg.slice(0, -1).join(SEP), false, sx[0]); });
               });
             });
             ownWrap = document.createElement('div');
@@ -3041,12 +3075,14 @@ function gpRuleLine(gr){
             add.textContent = 'Add';
             add.setAttribute('style', 'background:#fff;color:#1F699E;border:1.5px solid #1F699E;');
             function addOwn(){
+              var _dupe = false;
               String(inp.value || '').split(',').forEach(function(w){
                 w = w.trim().replace(/[|;]/g, '');
                 if (window.CW && CW.sentence) { w = CW.sentence(w); }
+                if (w && _inMine(w)) { _dupe = true; return; }
                 if (w) pill(w, '', true, '');
               });
-              inp.value = ''; err.textContent = '';
+              inp.value = ''; err.textContent = _dupe ? 'That is already in your profile.' : '';
               try { inp.dispatchEvent(new Event('input')); } catch (e) {}
             }
             add.addEventListener('click', addOwn);
@@ -3085,7 +3121,7 @@ function gpRuleLine(gr){
                 if (String(inp.value || '').trim().toLowerCase() !== q) { return; }
                 var have = {};
                 btns.forEach(function(b){ have[b.n] = 1; });
-                var hits = _words.filter(function(w){ var l = w.toLowerCase(); return l.indexOf(q) > -1 && !have[l]; }).slice(0, 8);
+                var hits = _words.filter(function(w){ var l = w.toLowerCase(); return l.indexOf(q) > -1 && !have[l] && !_mineSet[l]; }).slice(0, 8);
                 hits.forEach(function(w){
                   var s = document.createElement('button');
                   s.type = 'button';
@@ -3109,7 +3145,10 @@ function gpRuleLine(gr){
             go.type = 'button';
             go.className = 'btn';
             go.textContent = 'Join ' + gname;
-            box.appendChild(go);
+            var _goRow = document.createElement('div');
+            _goRow.style.cssText = 'display:flex;justify-content:flex-end;';
+            _goRow.appendChild(go);
+            box.appendChild(_goRow);
             go.addEventListener('click', function(){
               if (String(inp.value || '').trim()) addOwn();
               var chosen = order.filter(function(k){ return on[k]; });
