@@ -531,7 +531,7 @@
         mine += anchor('My profile', myProfileUrl(), 'cwtb-item');
         mine += anchor('My groups',   carryLink('https://2appear.network/mygroups/'), 'cwtb-item');
         mine += anchor('My people',  carryLink('https://2appear.network/network/contacts/'),  'cwtb-item');
-        mine += anchor('My opportunities', carryLink('https://2appear.network/opportunities/'), 'cwtb-item');
+        mine += anchor('My possibilities', carryLink('https://2appear.network/opportunities/'), 'cwtb-item');
         mine += anchor('My events',   '/events/', 'cwtb-item');
         var more = anchor('Account',     '/account/', 'cwtb-item');
         more += anchor('Support',     '/support/', 'cwtb-item');
