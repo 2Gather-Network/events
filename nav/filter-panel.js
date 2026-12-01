@@ -48,7 +48,7 @@
     opts = opts || {};
     var rows = opts.rows || [];
     var sws = opts.switches || [];
-    var st = { open: opts.startOpen !== false, row: null };
+    var st = { open: opts.startOpen !== false, row: opts.startRow || null };
     var root = el('div', 'cwf');
     host.innerHTML = '';
     host.appendChild(root);
