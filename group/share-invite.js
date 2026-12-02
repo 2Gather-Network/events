@@ -158,7 +158,7 @@
         .then(function(d){
           send.disabled = false;
           if (d && d.status === 'ok' && d.already && d.message) { newSay.textContent = d.message; mail.value = ''; first.value = ''; last.value = ''; }
-          else if (d && d.status === 'ok') { newSay.textContent = 'Invited ' + (String(first.value || '').trim() || to) + '. Invitation sent to ' + to + '. Pending until they answer.'; mail.value = ''; first.value = ''; last.value = ''; }
+          else if (d && d.status === 'ok') { newSay.textContent = 'If they accept invitations, yours is on its way.'; mail.value = ''; first.value = ''; last.value = ''; }
           else { newSay.textContent = (d && d.message) ? d.message : 'That did not go through. Try again.'; }
         })
         .catch(function(){ send.disabled = false; newSay.textContent = 'Could not reach the server. Try again in a moment.'; });
