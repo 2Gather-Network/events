@@ -498,7 +498,7 @@
       var code = (t.other && t.other.code) || '';
       if (code) {
         var a = el('a', 'font-size:12.5px;font-weight:700;color:#1F699E;text-decoration:none;cursor:pointer;', nm);
-        a.href = 'https://2gather.network/hi/?v=' + encodeURIComponent(code);
+        a.href = /^[0-9a-z]{6}$/i.test(code) ? 'https://2appear.network/people/' + code.toLowerCase() + '/view' : 'https://2gather.network/hi/?v=' + encodeURIComponent(code);
         sub.appendChild(a);
       } else sub.appendChild(el('b', 'font-size:12.5px;', nm));
       if (code) {
@@ -526,6 +526,7 @@
         };
         sub.appendChild(gp);
       }
+      if (window.matchMedia && window.matchMedia('(max-width:600px)').matches) sub.appendChild(back);
     }
     var asks = el('div', '');
     box.appendChild(asks);
