@@ -376,6 +376,9 @@
   #pane .row.ct .stat-w,#cview .stat-w,.stat-w,#cview .cv-name .stat,#cview .cv-name .stat *,#pane .row .name .stat,#pane .row .name .stat *{font-weight:400 !important;}
   #cview .cv-name .stat-w,#pane .row .stat-w{font-size:14px !important;}
   .stat-link{cursor:pointer;}
+  .row .ibtn{position:relative;z-index:2;}
+  #veil .sheet.reading > *:not(.sh):not(#form-say){display:none !important;}
+  #veil .sheet.reading > #form-say{animation:bm-breathe 1.6s ease-in-out infinite;}
   .row.ct{flex-wrap:wrap;}
   .row.ct > .who{flex:1;min-width:0;}
   #pane .row.ct .name .stat-w{display:inline;margin-top:0;}
@@ -690,6 +693,7 @@
     syncBack();
     var pn = document.getElementById('pane'); if (pn) { pn.classList.toggle('inview', id === 'cview'); }
     if (id) { window.scrollTo(0, 0); }
+    if (EARLY_VIEW && id !== 'cview') { ACT_PATH = ''; EARLY_VIEW = false; }
     try {
       var np = String(location.pathname), onNew = /\/people\/new\/?$/.test(np);
       if (id === 'addveil' && !onNew) { history.replaceState(null, '', np.replace(/\/people\/.*$/, '') + '/people/new/' + location.search); }
@@ -1471,7 +1475,7 @@
     if (t.length < 80) { return true; }
     return t.length < 2000 && /just a moment|enable javascript and cookies|checking your browser|verify you are human|attention required|are you a robot|access denied|captcha|sign in to linkedin|join linkedin|log in or sign up/i.test(t);
   }
-  function readBusy(on) { $('fill-fetch').disabled = on; $('fill-card').disabled = on; $('save').disabled = on || SENDING > 0; }
+  function readBusy(on) { if (!on) { var rsh = document.querySelector('#veil .sheet'); if (rsh) { rsh.classList.remove('reading'); } } $('fill-fetch').disabled = on; $('fill-card').disabled = on; $('save').disabled = on || SENDING > 0; }
 
   function askRead(body) {
     return fetch(READER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ model: 'claude-haiku-4-5-20251001', ai: 'contacts', appearId: realId(), meToken: token() }, body)) })
@@ -1540,6 +1544,7 @@
     try { var tl = $('fill-tile'), pv = tl.querySelector('img') || document.createElement('img'); pv.alt = 'Their card'; pv.src = URL.createObjectURL(file); if (!pv.parentNode) { tl.appendChild(pv); } var sv = tl.querySelector('svg'); if (sv) { sv.hidden = true; } } catch (e) {}
     shrink(file).then(function (blob) { sendPic('card', blob); }).catch(function () {});
     readBusy(true); fillSay('Reading the card');
+    var csh = document.querySelector('#veil .sheet'); if (csh) { csh.classList.add('reading'); }
     var reader = new FileReader();
     reader.onerror = function () { readBusy(false); fillSay('That picture could not be read. Try another one.', true); };
     reader.onload = function () {
@@ -2157,6 +2162,8 @@
       addMessaged();
       closeForm(); $('tools').hidden = !ALL.length; draw();
       say(okText);
+      var saved = d.contactId ? ALL.filter(function (x) { return x.contactId === d.contactId; })[0] : null;
+      if (saved) { openView(saved); }
       return;
     }
     if (d && d.code === 'signin') { msg('Sign in again, then press Submit. Nothing was lost on this screen.', true); return; }
@@ -2376,7 +2383,7 @@
   }
   function showTab(k) {
     CUR_TAB = k;
-    try { var q = new URLSearchParams(location.search); q.delete('tab'); var qs = q.toString(); if (!$('cview') || $('cview').hidden) { history.replaceState(null, '', tabHref(k) + (qs ? '?' + qs : '') + location.hash); } } catch (e) {}
+    try { var q = new URLSearchParams(location.search); q.delete('tab'); var qs = q.toString(); if ((!$('cview') || $('cview').hidden) && !/\/people\/[0-9a-z]{6}\/(note|view|edit|introduce|invite)/i.test(ACT_PATH)) { history.replaceState(null, '', tabHref(k) + (qs ? '?' + qs : '') + location.hash); } } catch (e) {}
     Array.prototype.forEach.call(document.querySelectorAll('#ctabs .tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === k); });
     var rb = $('rq-btn'); if (rb) { rb.classList.toggle('on', k === 'requests'); }
     Array.prototype.forEach.call(document.querySelectorAll('[data-cp]'), function (p) { p.hidden = p.getAttribute('data-cp') !== k; });
@@ -2782,7 +2789,7 @@
       BM_LOADED = true; draw();
     }).catch(function () { BM_LOADED = true; draw(); });
   }
-  var CONTACTS_LOADED = false, BM_EARLY = false, T_START = Date.now();
+  var EARLY_VIEW = false, CONTACTS_LOADED = false, BM_EARLY = false, T_START = Date.now();
   var BM_KEY = 'cw-rms-bm-last';
   function bmViewing() { try { var m = CW.me(); return !!(m && m.viewing); } catch (e) { return true; } }
   function bmSave() {
@@ -2871,6 +2878,8 @@
       if (!BM_LOADED) { bmLast(); }
       if (!$('ctabs')) { buildTabs(); var tl0 = tabFromPath(); showTab((tl0 === 'requests' || TAB_NAMES.some(function (t) { return t[0] === tl0; })) ? tl0 : 'contacts'); if (/\/people\/new\/?$/.test(String(ACT_PATH))) { onlyPanel('addveil'); } }
       $('body').hidden = panelOpen(); $('tools').hidden = !ALL.length; draw();
+      var vm = ACT_PATH.match(/\/people\/([0-9a-z]{6})\/view\/?$/i), early = vm ? personByCode(vm[1].toLowerCase()) : null;
+      if (early) { EARLY_VIEW = true; openView(early); }
     }
     ask('getContacts', {}).then(function (d) {
       $('pane').classList.remove('stale'); $('ct-refresh').hidden = true;
