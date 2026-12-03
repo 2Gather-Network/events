@@ -1,4 +1,17 @@
 (function () {
+  var START_MENU_ON = false;
+  window.CW = window.CW || {};
+  window.CW.menuOpen = function (key) {
+    try {
+      if (['messages', 'profile', 'groups', 'people', 'possibilities'].indexOf(key) < 0) { return; }
+      var who = String(localStorage.getItem('cw-id') || localStorage.getItem('appear-id') || '').split('.').join('').toLowerCase();
+      if (!who) { return; }
+      var got = JSON.parse(localStorage.getItem('cw-menu-open') || 'null');
+      if (!got || got.who !== who || !got.keys) { got = { who: who, keys: {} }; }
+      got.keys[key] = true;
+      localStorage.setItem('cw-menu-open', JSON.stringify(got));
+    } catch (e) {}
+  };
   'use strict';
 
   var SHOW_EVERYWHERE   = true;   
@@ -513,6 +526,21 @@
       });
       return out;
     }
+    function startMenuOn() {
+      try {
+        var mq = new URLSearchParams(location.search).get('menustart');
+        if (mq === '1') { localStorage.setItem('cw-menu-start-test', '1'); }
+        if (mq === '0') { localStorage.removeItem('cw-menu-start-test'); }
+      } catch (e) {}
+      try { return START_MENU_ON || localStorage.getItem('cw-menu-start-test') === '1'; } catch (e) { return START_MENU_ON; }
+    }
+    function menuOpened(key) {
+      try {
+        var who = String(localStorage.getItem('cw-id') || localStorage.getItem('appear-id') || '').split('.').join('').toLowerCase();
+        var got = JSON.parse(localStorage.getItem('cw-menu-open') || 'null');
+        return !!(who && got && got.who === who && got.keys && got.keys[key] === true);
+      } catch (e) { return false; }
+    }
     function superLine() {
       return (onAppear() && window.CW_SUPER_OK === true) ? anchor('All pages', '/all/', 'cwtb-item') : '';
     }
@@ -522,6 +550,22 @@
         if (firstMinDone()) { mine += anchor('My profile', myProfileUrl(), 'cwtb-item'); }
         mine += otherSitesHtml();
         mine += anchor('My account', '/account/', 'cwtb-item');
+        mine += anchor('Support', '/support/', 'cwtb-item');
+        mine += superLine(); mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
+        return mine;
+      }
+      if (onAppear() && startMenuOn()) {
+        mine += anchor('My dashboard', '/', 'cwtb-item');
+        mine += anchor('My events', '/events/', 'cwtb-item');
+        var opens = [
+          ['messages', 'My messages', '/messages/'],
+          ['profile', 'My profile', myProfileUrl()],
+          ['groups', 'My groups', carryLink('https://2appear.network/mygroups/')],
+          ['people', 'My people', carryLink('https://2appear.network/network/contacts/')],
+          ['possibilities', 'My possibilities', carryLink('https://2appear.network/possibilities/')]
+        ];
+        for (var oi = 0; oi < opens.length; oi++) { if (menuOpened(opens[oi][0])) { mine += anchor(opens[oi][1], opens[oi][2], 'cwtb-item'); } }
+        mine += anchor('Account', '/account/', 'cwtb-item');
         mine += anchor('Support', '/support/', 'cwtb-item');
         mine += superLine(); mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
         return mine;
