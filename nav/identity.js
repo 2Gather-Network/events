@@ -505,7 +505,7 @@
       });
   }
 
-  var PROFILE_HOME_ON = true;
+  var PROFILE_HOME_ON = false;
   w.cwProfileHome = function (old) {
     return ls(function () {
       if (!(PROFILE_HOME_ON || w.localStorage.getItem('cw-profile-home-test') === '1')) { return old; }
