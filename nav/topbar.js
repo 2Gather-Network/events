@@ -533,11 +533,9 @@
         mine += anchor('My people',  carryLink('https://2appear.network/network/contacts/'),  'cwtb-item');
         mine += anchor('My possibilities', carryLink('https://2appear.network/possibilities/'), 'cwtb-item');
         mine += anchor('My events',   '/events/', 'cwtb-item');
-        var more = anchor('Account',     '/account/', 'cwtb-item');
-        more += anchor('Support',     '/support/', 'cwtb-item');
-        more += superLine(); more += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
-        mine += '<a role="button" tabindex="0" class="cwtb-item" data-sub="more" aria-expanded="false" aria-label="More">\u22EF</a>' +
-                '<div class="cwtb-sub" data-subof="more" hidden>' + more + '</div>';
+        mine += anchor('Account',     '/account/', 'cwtb-item');
+        mine += anchor('Support',     '/support/', 'cwtb-item');
+        mine += superLine(); mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
         return mine;
       }
       if ((window.location.hostname || '').toLowerCase().indexOf('2gather.network') > -1) {
@@ -597,9 +595,19 @@
         if (r) {
           if (on && k === 'me') { r.innerHTML = fillMine(); wireSignOut(r); wireSub(r); }
           r.className = 'cwtb-row' + (k === 'me' ? ' cwtb-row-me' : '') + (on ? ' cwtb-open' : '');
-          if (on) { place(t, r); }
+          if (on) { place(t, r); fitRow(r); }
         }
       }
+    }
+    function fitRow(r) {
+      try {
+        var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
+        var top = r.getBoundingClientRect().top;
+        r.style.maxHeight = Math.max(160, Math.floor(vh - Math.max(0, top) - 8)) + 'px';
+        r.style.overflowY = 'auto';
+        r.style.overscrollBehavior = 'contain';
+        r.style.webkitOverflowScrolling = 'touch';
+      } catch (e) {}
     }
     function wireSub(root) {
       var subs = root.querySelectorAll('[data-sub]');
