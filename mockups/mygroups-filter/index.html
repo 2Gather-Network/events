@@ -169,7 +169,9 @@
   .oopt{display:flex;align-items:center;width:100%;height:44px;padding:0 12px;border:0;border-radius:10px;background:#fff;font:600 14px 'Nunito Sans','DM Sans',sans-serif;color:#1A2E42;cursor:pointer;white-space:nowrap;text-align:left;}
   .oopt[aria-selected="true"]{background:#EEF2F7;color:#1F699E;}
   .fbtn{flex:none;background:#fff;color:#1F699E;border:1.5px solid #1F699E;border-radius:24px;height:38px;padding:0 18px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;}
-  .fpanel{border:1.5px solid #DDE4EE;border-radius:14px;padding:2px 14px 14px;margin-top:10px;}
+  .fpanel{border:1.5px solid #DDE4EE;border-radius:14px;padding:12px 14px;margin-top:10px;}
+  .freset{margin-left:auto;background:#fff;color:#4A5668;border:1.5px solid #DDE4EE;border-radius:10px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .freset:focus-visible{outline:2px solid #1F699E;outline-offset:2px;}
   .flabel{font-size:13px;font-weight:700;color:var(--soft);margin:12px 0 6px;}
   .frow{display:flex;flex-wrap:wrap;gap:8px;}
   .chip{background:#fff;color:#1A2E42;border:1.5px solid #DDE4EE;border-radius:24px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
@@ -218,16 +220,14 @@
         <button type="button" id="filter-btn" class="ficon" aria-label="Filter" aria-expanded="false" aria-controls="filter-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M15 7h5M4 17h3M11 17h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
       </div>
       <div id="filter-panel" class="fpanel" style="display:none;">
-        <div class="flabel">Show</div>
         <div class="frow" id="rail-seg">
           <button type="button" class="chip on" id="seg-all">All my groups</button>
           <button type="button" class="chip" id="seg-member">Groups joined</button>
           <button type="button" class="chip" id="seg-hosted">Groups hosted</button>
+          <button type="button" class="chip" id="seg-starred">Starred groups</button>
           <button type="button" class="chip" id="seg-invites" style="display:none;">Invites</button>
-          <button type="button" class="chip" id="seg-admin" style="display:none;">Admin-only groups</button>
+          <button type="button" class="freset" id="filter-reset">Reset</button>
         </div>
-        <div class="flabel">Stars</div>
-        <div class="frow"><button type="button" class="chip" id="rail-star" aria-pressed="false">&#9734; Starred only</button></div>
       </div>
       <div id="rail-items" style="display:none;"></div>
     </div>
@@ -454,7 +454,7 @@
     if (ly) ly.classList.toggle('inv-on', !!on);
     if (on) {
       _pane = 'invites';
-      ['all','member','hosted','admin'].forEach(function(k){ var c = document.getElementById('seg-' + k); if (c) c.classList.remove('on'); });
+      ['all','member','hosted','starred'].forEach(function(k){ var c = document.getElementById('seg-' + k); if (c) c.classList.remove('on'); });
     }
     invTab();
   }
@@ -807,13 +807,11 @@
   var _PANE_KEY = 'cw-mygroups-pane-2';
   var _hadSaved = false;
   var _SORT_KEY = 'cw-mygroups-sort-2';
-  var _STAR_KEY = 'cw-mygroups-star-2', _starOnly = false;
   try { var _so = JSON.parse(window.localStorage.getItem(_SORT_KEY) || 'null'); if (_so && typeof _so.key === 'string' && /^[a-z]+$/.test(_so.key)) { _sort = _so.key; _sortChosen = true; } } catch (e) {}
-  try { var _ss = JSON.parse(window.localStorage.getItem(_STAR_KEY) || '{}') || {}; _starOnly = _ss.on === true; } catch (e) {}
   try {
     var _savedPane = window.localStorage.getItem(_PANE_KEY);
-    if (/^(all|member|hosted|admin)$/.test(_savedPane || '')) { _pane = _savedPane; }
-    if (/^(all|member|hosted|admin|invites)$/.test(_savedPane || '')) { _hadSaved = _savedPane; }
+    if (/^(all|member|hosted|starred)$/.test(_savedPane || '')) { _pane = _savedPane; }
+    if (/^(all|member|hosted|starred|invites)$/.test(_savedPane || '')) { _hadSaved = _savedPane; }
   } catch (e) {}
   var _paneBefore = _pane;
   if (_invAsked || _hadSaved === 'invites' || (!_hadSaved && _invWas() > 0)) { showInvites(true); }
@@ -864,7 +862,7 @@
     g.starred = on;
     _paintStar(btn, on);
     try { _writeCachedList(_groups); } catch (e) {}
-    if (_starOnly || _sort === 'starfirst') renderRail();
+    if (_pane === 'starred' || _sort === 'starfirst') renderRail();
     fetch(GS_URL + '?action=setGroupStar&appearId=' + encodeURIComponent(meId) + '&groupId=' + encodeURIComponent(g.groupId) + '&on=' + (on ? 'true' : 'false') + '&nocache=1&t=' + Date.now())
       .then(function(r){ return r.json(); })
       .then(function(d){ if (!d || d.status !== 'ok') throw new Error((d && d.message) || 'not saved'); })
@@ -873,7 +871,7 @@
         _paintStar(btn, !on);
         _starSay(card, 'That star did not save. Try again in a moment.');
         try { _writeCachedList(_groups); } catch (e) {}
-        if (_starOnly || _sort === 'starfirst') renderRail();
+        if (_pane === 'starred' || _sort === 'starfirst') renderRail();
       });
   }
   function renderRailStars(){
@@ -928,21 +926,17 @@
   document.addEventListener('click', function(e){ if (!(e.target && e.target.closest && e.target.closest('.swrap'))) _sortMenu(false); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') _sortMenu(false); });
   function _isHosted(g){ var r = String(g.role || '').toLowerCase(); return r === 'host' || r === 'cohost'; }
-  function _inPane(g){ return _pane === 'hosted' ? _isHosted(g) : (_pane === 'member' ? !_isHosted(g) : (_pane === 'admin' ? !!g.adminOnly : true)); }
+  function _inPane(g){ return _pane === 'hosted' ? _isHosted(g) : (_pane === 'member' ? !_isHosted(g) : (_pane === 'starred' ? !!g.starred : true)); }
   function _paintShow(){
-    var fb = document.getElementById('filter-btn'); if (fb) fb.setAttribute('data-n', String((_pane !== 'all' && _pane !== 'invites' ? 1 : 0) + (_starOnly ? 1 : 0)));
-    ['all','member','hosted','admin'].forEach(function(k){ var c = document.getElementById('seg-' + k); if (c) c.classList.toggle('on', _pane === k); });
-    var ad = document.getElementById('seg-admin'); if (ad) ad.style.display = _groups.some(function(g){ return g.adminOnly; }) ? '' : 'none';
-    var st = document.getElementById('rail-star'); if (st) { st.classList.toggle('on', _starOnly); st.setAttribute('aria-pressed', _starOnly ? 'true' : 'false'); st.innerHTML = (_starOnly ? '&#9733;' : '&#9734;') + ' Starred only'; }
+    var fb = document.getElementById('filter-btn'); if (fb) fb.setAttribute('data-n', String(_pane !== 'all' && _pane !== 'invites' ? 1 : 0));
+    ['all','member','hosted','starred'].forEach(function(k){ var c = document.getElementById('seg-' + k); if (c) c.classList.toggle('on', _pane === k); });
   }
   function renderRail(){
     var q = (filterInput.value || '').trim().toLowerCase();
-    if (_pane === 'admin' && _groups.length && !_groups.some(function(g){ return g.adminOnly; })) _pane = 'all';
     _paintShow();
     rail.innerHTML = '';
     var shown = _groups.filter(function(g){
       if (!_inPane(g)) return false;
-      if (_starOnly && !g.starred) return false;
       return !q || String(g.name||'').toLowerCase().indexOf(q) !== -1;
     });
     renderSort();
@@ -951,7 +945,7 @@
     if (!shown.length) {
       if (!_groups.length && _pane === 'hosted') { _pane = 'all'; _paintShow(); }
       var _msg = q ? 'No groups match.'
-        : _starOnly ? 'No starred groups here yet. Tap the \u2606 on a card to star it.'
+        : _pane === 'starred' ? 'No starred groups here yet. Tap the \u2606 on a card to star it.'
         : (_pane !== 'hosted'
              ? "You aren't part of any groups yet. Join one and it will show up here."
              : "You don't host any groups yet. Start one and it'll show up here.");
@@ -1017,15 +1011,7 @@
   })();
 
   filterInput.addEventListener('input', renderRail);
-  (function(){
-    var b = document.getElementById('rail-star');
-    if (b) b.addEventListener('click', function(){
-      _starOnly = !_starOnly;
-      try { window.localStorage.setItem(_STAR_KEY, JSON.stringify({ on: _starOnly })); } catch (e) {}
-      if (_pane === 'invites') { _paintShow(); return; }
-      renderRail();
-    });
-  })();
+  document.getElementById('filter-reset').addEventListener('click', function(){ document.getElementById('seg-all').click(); });
   (function(){
     var b = document.getElementById('filter-btn'), p = document.getElementById('filter-panel');
     if (b && p) b.addEventListener('click', function(){
@@ -1035,7 +1021,7 @@
     });
   })();
   renderSort();
-  ['all','hosted','member','admin'].forEach(function(pane){
+  ['all','hosted','member','starred'].forEach(function(pane){
     var b = document.getElementById('seg-' + pane);
     if (b) b.addEventListener('click', function(){
       _pane = pane; _invTouched = true;
