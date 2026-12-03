@@ -294,6 +294,10 @@ html .cw-back:hover,html .cw-back:focus{background:#EEF2F7;}
 .gr-foot{display:flex;gap:12px;align-items:center;margin-top:16px}.gr-lk{font:inherit;font-size:14px;font-weight:700;color:#1F699E;background:none;border:0;cursor:pointer;text-decoration:none;padding:0}
 .gr-t .gr-lk{font-size:13px;margin-top:8px}
 .gr-msg{margin:10px 0 0;font-size:14px}
+.sp-word{margin-top:14px;}
+.sp-whos{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+.sp-who{background:#fff;color:#1A2E42;border:1.5px solid #DDE4EE;border-radius:24px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+.sp-who:focus-visible{outline:2px solid #1F699E;outline-offset:2px;}
 </style>
   <script src="/nav/identity.js?v=84"></script>
   <script src="/nav/cw-post.js?v=1"></script>
@@ -2361,6 +2365,30 @@ html .sp-box .mp-actions .mp-btn.bm-on svg{width:16px;height:16px;}
     Object.keys(rows).forEach(function(i){out[i]=rows[i].sort(function(a,b){return a.r-b.r;}).map(function(x){return x.h;}).join('');});
     return out;
   }
+  function sharedList(ppl){
+    var set={};ppl.forEach(function(p){set[nid(p.appearId)]=p;});
+    function cap(x){return x.charAt(0).toUpperCase()+x.slice(1);}
+    function has(field){var by={};(_chips[field]||[]).forEach(function(en){var id=nid(en.member&&en.member.appearId);if(!set[id])return;var k=String(en.item||'').toLowerCase();if(!k)return;if(!_mOn(who(en.member.appearId),k))return;(by[k]=by[k]||{item:en.item,ids:{}}).ids[id]=1;});return by;}
+    function join(into,from){Object.keys(from).forEach(function(k){if(!into[k])into[k]={item:from[k].item,ids:{}};Object.keys(from[k].ids).forEach(function(i){into[k].ids[i]=1;});});}
+    var off={};['skills','interests','values'].forEach(function(f){join(off,has(f));});
+    var need=has('needs'),sk=has('skills');join(sk,has('haves'));
+    var words={};
+    function put(k,item,ids,cls,rank){var w=words[k]=words[k]||{item:item,ids:{},cls:cls,rank:rank,notes:[]};ids.forEach(function(i){w.ids[i]=1;});if(rank<w.rank){w.rank=rank;w.cls=cls;}return w;}
+    function says(ids,one,many,you){if(ids.length===1&&isMe(ids[0]))return you;var l=ids.map(function(i){return set[i].name;});var t=l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];return cap(t+' '+(l.length===1?one:many)+' this');}
+    Object.keys(need).forEach(function(k){var s=sk[k];if(!s)return;
+      var seek=Object.keys(need[k].ids).filter(function(i){return Object.keys(s.ids).some(function(j){return j!==i;});});
+      var give=Object.keys(s.ids).filter(function(i){return Object.keys(need[k].ids).some(function(j){return j!==i;});});
+      if(!seek.length||!give.length)return;
+      var w=put(k,need[k].item,seek.concat(give),'comp',0);
+      w.notes.push(says(give,'offers','offer','You offer this'),says(seek,'is looking for','are looking for','You are looking for this'));});
+    Object.keys(need).forEach(function(k){var ids=Object.keys(need[k].ids);if(ids.length>1)put(k,need[k].item,ids,'coseek',1);});
+    Object.keys(off).forEach(function(k){var ids=Object.keys(off[k].ids);if(ids.length>1)put(k,off[k].item,ids,'share',2);});
+    var list=Object.keys(words).map(function(k){return words[k];}).sort(function(a,b){return a.rank-b.rank||Object.keys(b.ids).length-Object.keys(a.ids).length||String(a.item).localeCompare(String(b.item));});
+    return list.map(function(w){
+      var chips=Object.keys(w.ids).sort(function(a,b){return (isMe(set[a].appearId)?1:0)-(isMe(set[b].appearId)?1:0)||String(set[a].name).localeCompare(String(set[b].name));}).map(function(i){var p=set[i];return '<button type="button" class="sp-who" data-sp="open" data-id="'+escHTML(p.appearId)+'" data-link="'+escHTML(p.pageLink||'')+'">'+escHTML(isMe(p.appearId)?'You':p.name)+'</button>';}).join('');
+      return '<div class="sp-word">'+dot(w.cls,titleCase(w.item),w.notes.join('. '))+'<div class="sp-whos">'+chips+'</div></div>';
+    }).join('');
+  }
   var KEY='<div class="mp-key"><span class="mp-key-item"><span class="mp-key-dot comp"></span>You both match on a need/offer</span><span class="mp-key-item"><span class="mp-key-dot coseek"></span>You both seek this</span><span class="mp-key-item"><span class="mp-key-dot share"></span>You both have in common</span></div>';
   function evWhen(ev){var d=String(ev.date||'').trim(),t='';try{if(d&&d.toUpperCase()!=='TBD'){var x=new Date(d.length>10?d:d+'T00:00:00');if(!isNaN(x))t=x.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});}}catch(e){}return [t,String(ev.time||'').trim(),String(ev.location||ev.venue||'').trim()].filter(Boolean).join(' \u00b7 ');}
   function evUpcoming(ev){var d=String(ev.date||'').trim();if(!d||d.toUpperCase()==='TBD'||ev.recurFreq)return true;var t=new Date();t.setHours(0,0,0,0);return new Date(d.length>10?d:d+'T00:00:00')>=t;}
@@ -2436,9 +2464,8 @@ html .sp-box .mp-actions .mp-btn.bm-on svg{width:16px;height:16px;}
       if(state.note)h+='<p class="sp-note">'+(state.note==='chat'?'A chat with a few people is not built yet. For now, message each person.':'Picking one of the events you host to invite them to is not built yet.')+'</p>';
       if(_groupId&&others.length>=2)h+='<button type="button" class="sp-lk" data-sp="all">Show everything we have in common</button>';}
     }else{
-      var r=shared(ppl);
-      h+=KEY;
-      h+=others.concat(ppl.filter(function(p){return isMe(p.appearId);})).map(function(p){var items=r[nid(p.appearId)]||'';return row(p,items||'<div class="mp-note">Nothing else in common yet.</div>');}).join('');
+
+      h+=sharedList(ppl)||'<div class="mp-note">Nothing else in common yet.</div>';
       h+='<button type="button" class="sp-lk" data-sp="back">Back to '+escHTML(titleCase(item))+'</button>';
       if(_groupId)h+='<div style="text-align:center;margin-top:12px"><button type="button" class="mp-btn primary" data-sp="gm">Group matches</button></div>';
     }
