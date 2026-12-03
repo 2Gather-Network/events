@@ -84,9 +84,10 @@
   .hacts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
   @media(max-width:600px){.hrow .hacts{margin-left:auto;justify-content:flex-end;}}
   .rqn[hidden]{display:none;}
-  #pane.stale .row .actions-row,#pane.stale .row .ibtn,#pane.stale #rq-btn .rqn{visibility:hidden;}
+  #pane.stale .row .actions-row,#pane.stale .row .ibtn{visibility:hidden;}
+  #pane.stale #rq-btn{display:none;}
   #pane.stale .row.ct{position:relative;}
-  #pane.stale .row.ct::after{content:'Loading...';display:block;flex-basis:100%;width:100%;grid-column:1 / -1;text-align:right;color:#1F699E;font-size:14px;animation:bm-breathe 1.6s ease-in-out infinite;}
+  #pane.stale .row.ct::after{content:'Updating...';display:block;flex-basis:100%;width:100%;grid-column:1 / -1;text-align:right;color:#1F699E;font-size:14px;animation:bm-breathe 1.6s ease-in-out infinite;}
   #ct-refresh[hidden]{display:none;}
   @media(max-width:600px){
     .row.ct{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:12px;row-gap:4px;align-items:start;}
@@ -469,7 +470,7 @@
     <div id="head" hidden>
     <div class="hrow"><h2>My people</h2><div class="hacts"><button class="btn ghost" type="button" id="rq-btn" hidden><span class="rqn" id="rq-n" hidden></span></button><button class="btn" type="button" id="add"><span class="plus">+</span>Add person</button></div></div>
     <p class="sub" id="sub"></p>
-    <p class="bm-wait" id="ct-refresh" hidden>Loading information...</p>
+    <p class="bm-wait" id="ct-refresh" hidden>Updating...</p>
     </div>
     <div id="body" hidden>
       <div class="tools" id="tools" hidden>
@@ -2626,7 +2627,7 @@
     var live = ALL.filter(function (c) { return !c.archived && bmPass(c); });
     $('tn-contacts').textContent = CONTACTS_LOADED ? live.length : '';
     var bk = $('bm-list'); bk.innerHTML = '';
-    if (!BM_LOADED) { var lw = document.createElement('p'); lw.className = 'bm-wait'; lw.textContent = 'Loading information...'; bk.appendChild(lw); }
+    if (!BM_LOADED) { var lw = document.createElement('p'); lw.className = 'bm-wait'; lw.textContent = BMARKS.length ? 'Updating...' : 'Loading information...'; bk.appendChild(lw); }
     var bq =String($('bm-find').value || '').trim().toLowerCase(), bg = $('bm-filter').value || 'all', bo = $('bm-sort').value || 'at';
     var bsel = $('bm-filter'), seen = {}, names = [], without = false;
     BMARKS.forEach(function (p) { var g = p.groups || []; if (!g.length) { without = true; return; } g.forEach(function (n) { if (!seen[n]) { seen[n] = 1; names.push(n); } }); });
@@ -2835,22 +2836,29 @@
     lastPut('list', keep);
   }
   function lastGet() { try { var s = JSON.parse(localStorage.getItem(BM_KEY) || 'null'); if (s && s.who === ME) { return s; } localStorage.removeItem(BM_KEY); } catch (e) {} return null; }
-  function lastPut(k, v) { if (bmViewing()) { return; } try { var s = lastGet() || { who: ME }; s.who = ME; s[k] = v; localStorage.setItem(BM_KEY, JSON.stringify(s)); } catch (e) {} }
-  function ctSave(d) {
-    var keep = (d.contacts || []).filter(function (c) { return !c.archived; }).map(function (c) {
-      return { name: c.name || '', photo: /^https:\/\//i.test(String(c.photo || '')) ? c.photo : '', person: c.person || '', addedAt: c.addedAt || '', sourceKind: c.sourceKind || '',
-               groupIds: c.groupIds || [], interests: [], tag: tagsOf(c).filter(function (t) { return /^invited as/i.test(t); }).join(', ') };
-    });
-    var t = d.tabs || {};
-    lastPut('ct', { contacts: keep, groups: (d.groups || []).map(function (g) { return { groupId: g.groupId, name: g.name }; }),
-      connected: (t.connected || []).map(function (r) { return { person: r.person || '', name: r.name || '', at: r.at || '' }; }),
-      invited: (t.invited || []).map(function (r) { return { kind: r.kind, person: r.person || '', first: r.first || '', title: r.title || '', at: r.at || '' }; }) });
+  function lastPut(k, v) { if (bmViewing()) { return false; } try { var s = lastGet() || { who: ME }; s.who = ME; s[k] = v; localStorage.setItem(BM_KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
+  function ctSave() {
+    if (bmViewing() || !CONTACTS_LOADED) { return; }
+    var safePhoto = function (x) { return /^https:\/\//i.test(String(x || '')) ? x : ''; };
+    var plain = function (c) { var o = {}; Object.keys(c || {}).forEach(function (k) { if (k.charAt(0) !== '_' && typeof c[k] !== 'function') { o[k] = c[k]; } }); o.photo = safePhoto(c && c.photo); return o; };
+    var keep = ALL.map(plain), car = Object.keys(CARRIED).map(function (k) { return { eventId: k, title: CARRIED[k] }; });
+    var full = { v: 2, contacts: keep, groups: GROUPS, events: EVENTS, pastEvents: PASTEV, eventNotes: EVNOTES, tabs: TABS, sharedDetails: SHARED, carriedEvents: car,
+                 bookmarkedPeople: Object.keys(BMCODE), hostsEvents: HOSTS, hostsGroups: HOSTS_G };
+    if (lastPut('ct', full)) { return; }
+    lastPut('ct', { v: 2, contacts: keep.filter(function (c) { return !c.archived; }).map(function (c) { return { name: c.name || '', photo: c.photo, person: c.person || '', contactId: c.contactId || '', addedAt: c.addedAt || '', sourceKind: c.sourceKind || '', groupIds: c.groupIds || [], events: c.events || [], tag: c.tag || '' }; }),
+      groups: GROUPS.map(function (g) { return { groupId: g.groupId, name: g.name }; }), tabs: { connected: TABS.connected || [], requests: TABS.requests || [], invited: TABS.invited || [], asked: TABS.asked || [], fpAsked: TABS.fpAsked || [], fpMatched: TABS.fpMatched || [] } });
   }
   function ctLast() {
     if (bmViewing()) { return false; }
     var s = lastGet(), c = s && s.ct;
     if (!c || !Array.isArray(c.contacts)) { return false; }
-    ALL = c.contacts; GROUPS = c.groups || []; TABS = { connected: c.connected || [], requests: [], invited: c.invited || [] };
+    var tb = c.tabs || { connected: c.connected || [], invited: c.invited || [] };
+    ['connected', 'requests', 'invited'].forEach(function (k) { if (!Array.isArray(tb[k])) { tb[k] = []; } });
+    ALL = c.contacts; GROUPS = c.groups || []; EVENTS = c.events || []; PASTEV = c.pastEvents || []; EVNOTES = c.eventNotes || []; TABS = tb; SHARED = c.sharedDetails || [];
+    ASKED = {}; (tb.asked || []).forEach(function (a) { if (a && a.person) { ASKED[String(a.person)] = a; } });
+    CARRIED = {}; (c.carriedEvents || []).forEach(function (e) { if (e && e.eventId) { CARRIED[e.eventId] = String(e.title || ''); } });
+    BMCODE = {}; (c.bookmarkedPeople || []).forEach(function (x) { BMCODE[String(x)] = 1; });
+    if (typeof c.hostsEvents === 'boolean') { HOSTS = c.hostsEvents; } if (typeof c.hostsGroups === 'boolean') { HOSTS_G = c.hostsGroups; }
     return true;
   }
   function bmLast() {
@@ -2918,12 +2926,14 @@
       var vm = ACT_PATH.match(/\/people\/([0-9a-z]{6})\/view\/?$/i), early = vm ? personByCode(vm[1].toLowerCase()) : null;
       if (early) { EARLY_VIEW = true; openView(early); }
     }
+    var doneUpdating = function () { $('pane').classList.remove('stale'); $('ct-refresh').hidden = true; };
     ask('getContacts', {}).then(function (d) {
-      $('pane').classList.remove('stale'); $('ct-refresh').hidden = true;
+      $('pane').classList.remove('stale');
+      if (!d || d.status !== 'ok') { $('ct-refresh').hidden = true; }
       if (d && d.code === 'signin') { say('Sign in again to see your contacts.', ['Sign in', '/signin/']); return; }
       if (!d || d.status !== 'ok') { say((d && d.message) || 'Your contacts did not load. Reload the page and it will try again.'); return; }
       HOSTS = d.hostsEvents !== false; HOSTS_G = d.hostsGroups !== false; clUse(d.choiceLists); AIOK = d.aiConsent === true || AIOK; aiDraw(); BMCODE = {}; (d.bookmarkedPeople || []).forEach(function (x) { BMCODE[String(x)] = 1; }); ALL = d.contacts || []; GROUPS = d.groups || []; EVENTS = d.events || []; PASTEV = d.pastEvents || []; EVNOTES = d.eventNotes || []; TABS = d.tabs || TABS; ASKED = {}; ((d.tabs && d.tabs.asked) || []).forEach(function (a) { if (a && a.person) { ASKED[String(a.person)] = a; } }); SHARED = d.sharedDetails || []; CARRIED = {}; (d.carriedEvents || []).forEach(function (e) { if (e && e.eventId) { CARRIED[e.eventId] = String(e.title || ''); } });
-      say(''); CONTACTS_LOADED = true; ctSave(d);
+      say(''); CONTACTS_LOADED = true; ctSave();
       if (/[?&]timing=1/.test(location.search) && d.ms) { try { var tl = document.createElement('p'); tl.className = 'sub'; tl.textContent = 'Load time in milliseconds: ' + JSON.stringify(d.ms) + ', page total ' + (Date.now() - T_START); $('head').appendChild(tl); } catch (e) {} }
       if (!BM_LOADED) { bmLast(); }
       if (!$('ctabs')) { buildTabs(); var t0 = tabFromPath(); showTab((t0 === 'requests' || TAB_NAMES.some(function (t) { return t[0] === t0; })) ? t0 : 'contacts'); if (/\/people\/new\/?$/.test(String(ACT_PATH))) { onlyPanel('addveil'); } }
@@ -2932,9 +2942,9 @@
       draw();
       introFromLink();
       actFromLink('early');
-      loadMessaged().then(function () { $('tools').hidden = !ALL.length; draw(); actFromLink(); }, function () { actFromLink(); });
+      loadMessaged().then(function () { $('tools').hidden = !ALL.length; draw(); doneUpdating(); ctSave(); actFromLink(); }, function () { doneUpdating(); actFromLink(); });
       if (!BM_EARLY) { loadBookmarks(); }
-    }).catch(function () { $('pane').classList.remove('stale'); $('ct-refresh').hidden = true; say('Your contacts did not load. Reload the page and it will try again.'); });
+    }).catch(function () { doneUpdating(); say('Your contacts did not load. Reload the page and it will try again.'); });
   })();
 </script>
 
