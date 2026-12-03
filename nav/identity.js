@@ -186,6 +186,11 @@
       var out = input, carries = false;
       try {
         var url = (typeof input === 'string') ? input : (input && input.url) || '';
+        var siteNow = /(^|\.)2appear\.network$/i.test(String(w.location.hostname || '')) ? '2appear' : (/(^|\.)2balance\.network$/i.test(String(w.location.hostname || '')) ? '2balance' : '');
+        if (siteNow && typeof input === 'string' && url.indexOf('https://' + GATE) === 0 && /[?&]action=(saveIntake|saveIntro)(&|$)/.test(url) && url.indexOf('fromSite=') === -1) {
+          url = url + '&fromSite=' + siteNow;
+          input = out = url;
+        }
         if (url.indexOf(GATE) > -1 && url.indexOf('action=') > -1) {
           carries = url.indexOf('meToken=') > -1;
           if (!carries && url.length < 6000) {
