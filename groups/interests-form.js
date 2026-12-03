@@ -75,10 +75,11 @@
   ];
   var KIND_TOPS = {
     Recreational: ['Play', 'Outdoors', 'Movement', 'Arts & Expression', 'Food & Drink', 'Travel'],
-    Personal: ['Home Life', 'Animals', 'Rest & Recovery', 'Personal Care', 'Medical', 'Personal security', 'Belief & Meaning']
+    Personal: ['Home Life', 'Animals', 'Rest & Recovery', 'Personal Care & Beauty', 'Medical', 'Personal security', 'Belief & Meaning']
   };
   function kindOfTop(name){
     name = String(name || '').trim();
+    if (name === 'Personal Care') name = 'Personal Care & Beauty';
     if (KINDS.some(function(k){ return k.label === name; })) return name;
     if (KIND_TOPS.Recreational.indexOf(name) > -1) return 'Recreational';
     if (KIND_TOPS.Personal.indexOf(name) > -1) return 'Personal';
@@ -647,7 +648,7 @@
         ['Part of life', 'Categories'],
         ['Things you do for the joy of it', 'Play, Outdoors, Movement, Arts & Expression, Food & Drink, Travel'],
         ['Things you build, tend, and take care of', 'Building & Repurposing, Home Life, Animals, Technology, Transportation, Communications, Community & Culture'],
-        ['Looking after yourself', 'Rest & Recovery, Personal Care, Medical'],
+        ['Looking after yourself', 'Rest & Recovery, Personal Care & Beauty, Medical'],
         ['What you believe, know, and how you work', 'Belief & Meaning, Science, Professional, Finance']
       ].forEach(function(r, ri){
         var tr = document.createElement('tr');
