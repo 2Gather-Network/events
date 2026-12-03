@@ -178,6 +178,7 @@
   function top_(){if(!_sp)return;var o=90,hs=document.querySelector(".header-stack");if(hs){var r=hs.getBoundingClientRect();if(r.height)o=r.height+16;}window.scrollTo(0,Math.max(0,_sp.getBoundingClientRect().top+window.pageYOffset-o));}
   function onKey(e){if(e.key==='Escape')close();}
   window.spBackTo=function(e){if(e)e.preventDefault();var f=window._spFrom;if(_matchMode)toggleMatches();if(f)openSharePop(f.key,f.item);return false;};
+  window.closeSharePop=close;
   window.openSharePop=function(key,item){
     var k=String(item||'').toLowerCase(),ppl=peopleFor(key,k);if(ppl.length<2&&!(ppl.length===1&&(key==='haves'||(key==='skills'&&_skMode==='offerings'&&!isMe(ppl[0].appearId)))))return;
     close();
