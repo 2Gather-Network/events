@@ -13,6 +13,9 @@
     } catch (e) { return ''; }
   }
   var G_CRED = 'cw-g-cred', G_NONCE = 'cw-g-nonce', G_BACK = 'cw-g-back';
+  function outPending() {
+    try { return localStorage.getItem('cw-out-pending') === '1'; } catch (e) { return false; }
+  }
   function sameTab() {
     try { return window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 768; } catch (e) { return false; }
   }
@@ -105,6 +108,7 @@
         .then(function (r) { return r.json(); });
     }
     function handle(resp) {
+      if (outPending() && String((resp && resp.select_by) || '').indexOf('auto') === 0) { return; }
       credential = String((resp && resp.credential) || '');
       if (!credential) { say('Google did not answer. Try again.'); return; }
       say('');
@@ -206,7 +210,7 @@
     s.async = true;
     s.onload = function () {
       try {
-        var setup = { client_id: CLIENT_ID, callback: handle, ux_mode: 'popup', auto_select: true, cancel_on_tap_outside: true };
+        var setup = { client_id: CLIENT_ID, callback: handle, ux_mode: 'popup', auto_select: !outPending(), cancel_on_tap_outside: true };
         var nonce = sameTab() ? newNonce() : '';
         if (nonce) {
           try {
@@ -221,7 +225,7 @@
         var w = Math.min(400, Math.max(200, Math.round(slot.getBoundingClientRect().width || 320)));
         google.accounts.id.renderButton(slot.querySelector('.cw-g-btn'),
           { theme: 'outline', size: 'large', shape: 'pill', text: opts.mode === 'signup' ? 'signup_with' : 'continue_with', width: w });
-        if (justOut) { try { google.accounts.id.disableAutoSelect(); } catch (e) {} }
+        if (justOut || outPending()) { try { google.accounts.id.disableAutoSelect(); } catch (e) {} }
         else if (opts.mode === 'signin') { try { google.accounts.id.prompt(); } catch (e) {} }
       } catch (e) { say('Google sign-in did not load. Use the emailed code.'); }
     };
