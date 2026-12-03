@@ -569,16 +569,16 @@
         return mine;
       }
       if (onAppear() && startMenuOn()) {
-        mine += anchor('My dashboard', '/', 'cwtb-item');
-        mine += anchor('My events', '/events/', 'cwtb-item');
-        var opens = [
-          ['messages', 'My messages', '/messages/'],
+        var pages = [
+          ['', 'My dashboard', '/'],
           ['profile', 'My profile', myProfileUrl()],
-          ['groups', 'My groups', carryLink('https://2appear.network/mygroups/')],
           ['people', 'My people', carryLink('https://2appear.network/network/contacts/')],
+          ['messages', 'My messages', '/messages/'],
+          ['', 'My events', '/events/'],
+          ['groups', 'My groups', carryLink('https://2appear.network/mygroups/')],
           ['possibilities', 'My possibilities', carryLink('https://2appear.network/possibilities/')]
         ];
-        for (var oi = 0; oi < opens.length; oi++) { if (menuOpened(opens[oi][0])) { mine += anchor(opens[oi][1], opens[oi][2], 'cwtb-item'); } }
+        for (var oi = 0; oi < pages.length; oi++) { if (!pages[oi][0] || menuOpened(pages[oi][0])) { mine += anchor(pages[oi][1], pages[oi][2], 'cwtb-item'); } }
         mine += anchor('Account', '/account/', 'cwtb-item');
         mine += anchor('Support', '/support/', 'cwtb-item');
         mine += superLine(); mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
