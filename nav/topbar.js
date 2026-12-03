@@ -12,6 +12,20 @@
       localStorage.setItem('cw-menu-open', JSON.stringify(got));
     } catch (e) {}
   };
+  (function markVisited() {
+    try {
+      var path = String(location.pathname || '/');
+      var who = String(localStorage.getItem('cw-id') || localStorage.getItem('appear-id') || '');
+      if (!who) { return; }
+      var map = [[/^\/messages(\/|$)/, 'messages'], [/^\/(me|hi)(\/|$)/, 'profile'], [/^\/mygroups(\/|$)/, 'groups'], [/^\/(network|people)(\/|$)/, 'people'], [/^\/(possibilities|opportunities)(\/|$)/, 'possibilities']];
+      for (var i = 0; i < map.length; i++) { if (map[i][0].test(path)) { window.CW.menuOpen(map[i][1]); } }
+      var mark = 'cw-menu-seeded';
+      if (localStorage.getItem(mark) !== who && (localStorage.getItem('cw-vanity-for') || localStorage.getItem('cw-photo-for') || localStorage.getItem('cw-name-for'))) {
+        ['messages', 'profile', 'groups', 'people', 'possibilities'].forEach(function (k) { window.CW.menuOpen(k); });
+        localStorage.setItem(mark, who);
+      }
+    } catch (e) {}
+  })();
   'use strict';
 
   var SHOW_EVERYWHERE   = true;   
