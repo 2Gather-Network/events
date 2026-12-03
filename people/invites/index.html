@@ -86,6 +86,7 @@
   .rqn[hidden]{display:none;}
   #pane.stale .row .actions-row,#pane.stale .row .ibtn{visibility:hidden;}
   #pane.stale #rq-btn{display:none;}
+  #pane.stale.failed .row.ct::after{content:none;}
   #pane.stale .row.ct{position:relative;}
   #pane.stale .row.ct::after{content:'Updating...';display:block;flex-basis:100%;width:100%;grid-column:1 / -1;text-align:right;color:#1F699E;font-size:14px;animation:bm-breathe 1.6s ease-in-out infinite;}
   #ct-refresh[hidden]{display:none;}
@@ -2842,19 +2843,23 @@
     var safePhoto = function (x) { return /^https:\/\//i.test(String(x || '')) ? x : ''; };
     var plain = function (c) { var o = {}; Object.keys(c || {}).forEach(function (k) { if (k.charAt(0) !== '_' && typeof c[k] !== 'function') { o[k] = c[k]; } }); o.photo = safePhoto(c && c.photo); return o; };
     var keep = ALL.map(plain), car = Object.keys(CARRIED).map(function (k) { return { eventId: k, title: CARRIED[k] }; });
-    var full = { v: 2, contacts: keep, groups: GROUPS, events: EVENTS, pastEvents: PASTEV, eventNotes: EVNOTES, tabs: TABS, sharedDetails: SHARED, carriedEvents: car,
+    var full = { v: 2, at: Date.now(), contacts: keep, groups: GROUPS, events: EVENTS, pastEvents: PASTEV, eventNotes: EVNOTES, tabs: TABS, carriedEvents: car,
                  bookmarkedPeople: Object.keys(BMCODE), hostsEvents: HOSTS, hostsGroups: HOSTS_G };
     if (lastPut('ct', full)) { return; }
-    lastPut('ct', { v: 2, contacts: keep.filter(function (c) { return !c.archived; }).map(function (c) { return { name: c.name || '', photo: c.photo, person: c.person || '', contactId: c.contactId || '', addedAt: c.addedAt || '', sourceKind: c.sourceKind || '', groupIds: c.groupIds || [], events: c.events || [], tag: c.tag || '' }; }),
+    lastPut('ct', { v: 2, at: Date.now(), contacts: keep.filter(function (c) { return !c.archived; }).map(function (c) { return { name: c.name || '', photo: c.photo, person: c.person || '', contactId: c.contactId || '', addedAt: c.addedAt || '', sourceKind: c.sourceKind || '', groupIds: c.groupIds || [], events: c.events || [], tag: c.tag || '' }; }),
       groups: GROUPS.map(function (g) { return { groupId: g.groupId, name: g.name }; }), tabs: { connected: TABS.connected || [], requests: TABS.requests || [], invited: TABS.invited || [], asked: TABS.asked || [], fpAsked: TABS.fpAsked || [], fpMatched: TABS.fpMatched || [] } });
   }
+  var CT_MAX_AGE = 24 * 60 * 60 * 1000;
+  function ctDrop() { try { var s = lastGet(); if (s && s.ct) { delete s.ct; localStorage.setItem(BM_KEY, JSON.stringify(s)); } } catch (e) {} }
   function ctLast() {
     if (bmViewing()) { return false; }
     var s = lastGet(), c = s && s.ct;
-    if (!c || !Array.isArray(c.contacts)) { return false; }
+    if (!c) { return false; }
+    var age = Date.now() - Number(c.at || 0);
+    if (!Array.isArray(c.contacts) || !c.at || !(age >= 0) || age > CT_MAX_AGE) { ctDrop(); return false; }
     var tb = c.tabs || { connected: c.connected || [], invited: c.invited || [] };
     ['connected', 'requests', 'invited'].forEach(function (k) { if (!Array.isArray(tb[k])) { tb[k] = []; } });
-    ALL = c.contacts; GROUPS = c.groups || []; EVENTS = c.events || []; PASTEV = c.pastEvents || []; EVNOTES = c.eventNotes || []; TABS = tb; SHARED = c.sharedDetails || [];
+    ALL = c.contacts; GROUPS = c.groups || []; EVENTS = c.events || []; PASTEV = c.pastEvents || []; EVNOTES = c.eventNotes || []; TABS = tb; SHARED = [];
     ASKED = {}; (tb.asked || []).forEach(function (a) { if (a && a.person) { ASKED[String(a.person)] = a; } });
     CARRIED = {}; (c.carriedEvents || []).forEach(function (e) { if (e && e.eventId) { CARRIED[e.eventId] = String(e.title || ''); } });
     BMCODE = {}; (c.bookmarkedPeople || []).forEach(function (x) { BMCODE[String(x)] = 1; });
@@ -2927,9 +2932,14 @@
       if (early) { EARLY_VIEW = true; openView(early); }
     }
     var doneUpdating = function () { $('pane').classList.remove('stale'); $('ct-refresh').hidden = true; };
+    var ctGone = function () {
+      ctDrop(); ALL = []; GROUPS = []; EVENTS = []; PASTEV = []; EVNOTES = []; SHARED = []; CARRIED = {}; BMCODE = {}; ASKED = {}; TABS = { connected: [], requests: [], invited: [] };
+      $('pane').classList.remove('stale'); $('ct-refresh').hidden = true; $('body').hidden = true;
+      if ($('ctabs')) { try { draw(); } catch (e) {} }
+    };
     ask('getContacts', {}).then(function (d) {
-      $('pane').classList.remove('stale');
-      if (!d || d.status !== 'ok') { $('ct-refresh').hidden = true; }
+      if (!d || d.status !== 'ok') { ctGone(); }
+      else { $('pane').classList.remove('stale'); }
       if (d && d.code === 'signin') { say('Sign in again to see your contacts.', ['Sign in', '/signin/']); return; }
       if (!d || d.status !== 'ok') { say((d && d.message) || 'Your contacts did not load. Reload the page and it will try again.'); return; }
       HOSTS = d.hostsEvents !== false; HOSTS_G = d.hostsGroups !== false; clUse(d.choiceLists); AIOK = d.aiConsent === true || AIOK; aiDraw(); BMCODE = {}; (d.bookmarkedPeople || []).forEach(function (x) { BMCODE[String(x)] = 1; }); ALL = d.contacts || []; GROUPS = d.groups || []; EVENTS = d.events || []; PASTEV = d.pastEvents || []; EVNOTES = d.eventNotes || []; TABS = d.tabs || TABS; ASKED = {}; ((d.tabs && d.tabs.asked) || []).forEach(function (a) { if (a && a.person) { ASKED[String(a.person)] = a; } }); SHARED = d.sharedDetails || []; CARRIED = {}; (d.carriedEvents || []).forEach(function (e) { if (e && e.eventId) { CARRIED[e.eventId] = String(e.title || ''); } });
@@ -2944,7 +2954,7 @@
       actFromLink('early');
       loadMessaged().then(function () { $('tools').hidden = !ALL.length; draw(); doneUpdating(); ctSave(); actFromLink(); }, function () { doneUpdating(); actFromLink(); });
       if (!BM_EARLY) { loadBookmarks(); }
-    }).catch(function () { doneUpdating(); say('Your contacts did not load. Reload the page and it will try again.'); });
+    }).catch(function () { $('pane').classList.add('failed'); $('ct-refresh').hidden = true; say('Your contacts did not load. Reload the page and it will try again.'); });
   })();
 </script>
 
