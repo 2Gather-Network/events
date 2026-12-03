@@ -175,7 +175,7 @@
   var _sp=null;
   var _hid=null,_was='',_y=0;
   function close(){if(_sp){_sp.remove();_sp=null;if(_hid){_hid.style.display=_was;_hid=null;}document.removeEventListener('keydown',onKey);window.scrollTo(0,_y);}}
-  function top_(){if(_sp)window.scrollTo(0,Math.max(0,_sp.getBoundingClientRect().top+window.pageYOffset-90));}
+  function top_(){if(!_sp)return;var o=90,hs=document.querySelector(".header-stack");if(hs){var r=hs.getBoundingClientRect();if(r.height)o=r.height+16;}window.scrollTo(0,Math.max(0,_sp.getBoundingClientRect().top+window.pageYOffset-o));}
   function onKey(e){if(e.key==='Escape')close();}
   window.spBackTo=function(e){if(e)e.preventDefault();var f=window._spFrom;if(_matchMode)toggleMatches();if(f)openSharePop(f.key,f.item);return false;};
   window.openSharePop=function(key,item){
