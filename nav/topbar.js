@@ -1,5 +1,5 @@
 (function () {
-  var START_MENU_ON = false;
+  var START_MENU_ON = true;
   window.CW = window.CW || {};
   window.CW.menuOpen = function (key) {
     try {
