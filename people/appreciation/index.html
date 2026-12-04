@@ -40,6 +40,29 @@
   .gr-msg{margin:10px 0 0;font-size:14px}
   [hidden]{display:none !important}
   .wait{color:#fff;font-size:14px}
+  .gr-sending,.ap-upd{color:#1F699E;font-size:14px;animation:ap-breathe 1.6s ease-in-out infinite}
+  .gr-sending{font-weight:700;margin:10px 0 0;text-align:right}
+  .ap-upd{margin:0 0 10px}
+  @keyframes ap-breathe{0%,100%{opacity:1}50%{opacity:.62}}
+  .ap-tabs{display:inline-flex;border:1.5px solid #1F699E;border-radius:99px;overflow:hidden;background:#fff;margin:8px 0 6px}
+  .ap-tab{font:inherit;font-size:13px;font-weight:700;padding:8.5px 16px;border:0;border-radius:24px;background:#fff;color:#1F699E;cursor:pointer}
+  .ap-tab[aria-selected=true]{background:#1F699E;color:#fff}
+  .ap-row{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid #DDE4EE}
+  .ap-row:first-child{border-top:0}
+  .ap-av{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;background:#1F699E;color:#fff;font-weight:800;font-size:18px}
+  .ap-body{flex:1;min-width:0;overflow-wrap:anywhere}
+  .ap-name{font-size:15px;font-weight:700;margin:0}
+  .ap-date{font-size:13px;color:#4B5A6D;margin:2px 0 6px}
+  .ap-line{font-size:14px;line-height:1.45;margin:2px 0 0;white-space:pre-line}
+  .ap-on{font-size:13px;font-weight:700;color:#1F699E;margin:8px 0 0}
+  .ap-sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:4px;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:#1A2E42;cursor:pointer}
+  .ap-sw[disabled]{cursor:default;opacity:.6}
+  .ap-track{position:relative;display:inline-block;width:38px;height:22px;border-radius:11px;background:#C9D3DE;flex:none}
+  .ap-track::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .ap-sw[aria-checked=true] .ap-track{background:#1F699E}
+  .ap-sw[aria-checked=true] .ap-track::after{left:19px}
+  .ap-note{font-size:14px;margin:12px 0 0}
+  .ap-note a{color:#1F699E;font-weight:700}
 </style>
 <script src="/nav/identity.js?v=84"></script>
 </head>
@@ -65,7 +88,15 @@
     <p class="gr-q" id="notelbl">Private message - visible only to them:</p>
     <textarea id="note" maxlength="1000" aria-labelledby="notelbl"></textarea>
     <div class="gr-foot"><button class="gr-lk" type="button" id="cancel">Cancel</button><button class="gr-btn" type="button" id="send" style="margin-left:auto">Send</button></div>
+    <p class="gr-sending" id="sending" role="status" hidden>Sending...</p>
     <p class="gr-msg" id="msg" role="status" hidden></p>
+  </div>
+  <div class="gr-card" id="list" hidden>
+    <h3>Appreciations</h3>
+    <p class="ap-upd" id="upd" role="status" hidden>Updating...</p>
+    <div class="ap-tabs" role="tablist"><button class="ap-tab" type="button" role="tab" id="tab-received">Received</button><button class="ap-tab" type="button" role="tab" id="tab-sent">Sent</button></div>
+    <p class="ap-note" id="lmsg" role="status" hidden></p>
+    <div id="rows"></div>
   </div>
 </div>
 <script>
@@ -114,9 +145,88 @@
     var sp = document.createElement('span'); sp.textContent = name || 'This person'; ch.appendChild(sp);
     paintPills();
   }
+  var DATA = null, TAB = 'received', FRESH = false, STORE = 'cw-rms-bm-last', DAY = 24 * 60 * 60 * 1000;
+  function stored() { try { var s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && s.who === ME) { return s; } localStorage.removeItem(STORE); } catch (e) {} return null; }
+  function keep(d) {
+    if (viewing()) { return; }
+    try {
+      var s = stored() || { who: ME };
+      if (d) { s.appr = { at: Date.now(), received: d.received, given: d.given }; } else { delete s.appr; }
+      localStorage.setItem(STORE, JSON.stringify(s));
+    } catch (e) {}
+  }
+  function saved() {
+    var s = stored(), c = s && s.appr, age = c ? Date.now() - Number(c.at || 0) : -1;
+    if (c && Array.isArray(c.received) && Array.isArray(c.given) && age >= 0 && age <= DAY) { return c; }
+    if (c) { keep(null); }
+    return null;
+  }
+  function listSay(t, link) {
+    var p = $('lmsg'); p.textContent = t; p.hidden = !t;
+    if (link) { var a = document.createElement('a'); a.href = '/signin/'; a.textContent = 'Sign in'; p.appendChild(document.createTextNode(' ')); p.appendChild(a); }
+  }
+  function el(tag, cls, text) { var n = document.createElement(tag); n.className = cls; if (text) { n.textContent = text; } return n; }
+  function day(v) { var m = String(v || '').split('-'); return m.length === 3 ? new Date(+m[0], +m[1] - 1, +m[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+  function avatar(it) {
+    var first = el('span', 'ap-av', String(it.name || '?').charAt(0).toUpperCase());
+    if (!/^https:\/\//i.test(String(it.photo || ''))) { return first; }
+    var im = el('img', 'ap-av'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = it.photo; im.onerror = function () { im.replaceWith(first); };
+    return im;
+  }
+  function drawList() {
+    ['received', 'sent'].forEach(function (t) { $('tab-' + t).setAttribute('aria-selected', t === TAB ? 'true' : 'false'); });
+    var box = $('rows'); box.textContent = '';
+    if (!DATA) { return; }
+    var items = TAB === 'sent' ? DATA.given : DATA.received;
+    if (!items.length) { box.appendChild(el('p', 'ap-note', TAB === 'sent' ? 'You have not sent an appreciation yet.' : 'You have not received an appreciation yet.')); return; }
+    items.forEach(function (it) {
+      var row = el('div', 'ap-row'), body = el('div', 'ap-body');
+      row.appendChild(avatar(it)); row.appendChild(body);
+      body.appendChild(el('p', 'ap-name', (TAB === 'sent' ? 'To ' : '') + (it.name || 'Someone')));
+      body.appendChild(el('p', 'ap-date', day(it.at)));
+      [it.showedUpAs, it.resultsCreated, it.roleThisTime].forEach(function (a) { if (a && a.length) { body.appendChild(el('p', 'ap-line', a.join(', '))); } });
+      if (it.note) { body.appendChild(el('p', 'ap-line', '\u201C' + it.note + '\u201D')); }
+      if (TAB === 'sent') { if (it.published) { body.appendChild(el('p', 'ap-on', 'On their profile')); } }
+      else if (it.key) { body.appendChild(toggle(it)); }
+      box.appendChild(row);
+    });
+  }
+  function toggle(it) {
+    var b = el('button', 'ap-sw'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', it.published ? 'true' : 'false');
+    b.disabled = !FRESH || !!it.saving;
+    b.appendChild(el('span', 'ap-track')); b.appendChild(el('span', '', 'Show on my profile'));
+    b.onclick = function () {
+      if (viewing()) { return; }
+      var on = !it.published; it.published = on; it.saving = true; listSay(''); drawList();
+      var done = function (ok) { it.saving = false; if (!ok) { it.published = !on; listSay('That did not save. Try again.'); } else { keep(DATA); } drawList(); };
+      fetch(GS_URL + '?action=showGratitude&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token()) + '&key=' + encodeURIComponent(it.key) + '&show=' + (on ? '1' : '0') + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+        .then(function (r) { return r.json(); }).then(function (d) { done(!!d && d.status === 'ok'); }).catch(function () { done(false); });
+    };
+    return b;
+  }
+  function openList(tab) {
+    TAB = tab; FRESH = false; document.title = 'Appreciations · 2Appear';
+    var c = $('crumb'); c.innerHTML = '<a href="' + backHref() + '">My people</a> / <span class="now">Appreciations</span>';
+    $('form').hidden = true;
+    if (!ME) { $('wait').hidden = true; $('list').hidden = false; document.querySelector('.ap-tabs').hidden = true; listSay('Sign in to see your appreciations.', true); return; }
+    if (viewing()) { $('wait').textContent = 'Appreciation can only be seen as yourself.'; return; }
+    DATA = saved();
+    if (DATA) { $('wait').hidden = true; $('list').hidden = false; $('upd').hidden = false; drawList(); }
+    else { $('wait').hidden = false; }
+    fetch(GS_URL + '?action=getMyAppreciations&all=1&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token()) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        $('wait').hidden = true; $('list').hidden = false; $('upd').hidden = true;
+        if (d && d.status === 'ok' && Array.isArray(d.received) && Array.isArray(d.given)) { DATA = { received: d.received, given: d.given }; FRESH = true; keep(DATA); }
+        else { DATA = null; keep(null); listSay('Sign in again to see your appreciations.', true); }
+        drawList();
+      }).catch(function () { $('wait').hidden = true; $('list').hidden = false; $('upd').hidden = true; listSay('That did not load. Try again.'); drawList(); });
+  }
+  $('tab-received').onclick = function () { TAB = 'received'; drawList(); };
+  $('tab-sent').onclick = function () { TAB = 'sent'; drawList(); };
   function start() {
     crumb('');
-    if (!ME || !CODE) { $('wait').textContent = 'Open this from a person in your Contacts.'; return; }
+    if (!CODE) { openList(qp.get('tab') === 'sent' ? 'sent' : 'received'); return; }
+    if (!ME) { $('wait').textContent = 'Open this from a person in your Contacts.'; return; }
     if (viewing()) { $('wait').textContent = 'Appreciation can only be sent as yourself.'; return; }
     fetch(GS_URL + '?action=getContacts&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token()) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
       .then(function (r) { return r.json(); }).then(function (d) {
@@ -130,20 +240,20 @@
   $('send').onclick = function () {
     if (BUSY || viewing()) { return; }
     if (!pick('showedUpAs')) { say('Pick how they showed up for you.'); return; }
-    BUSY = true; $('send').disabled = true; say('Sending your thanks…');
+    BUSY = true; $('send').disabled = true; $('cancel').hidden = true; say(''); $('sending').hidden = false;
     fetch(GS_URL + '?action=giveGratitude&t=' + Date.now(), {
       method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'giveGratitude', appearId: ME, meToken: token(), receiverId: 'c:' + CODE, showedUpAs: pick('showedUpAs'), resultsCreated: pick('resultsCreated'), roleThisTime: pick('roleThisTime'), expertiseShared: '', privateNote: $('note').value })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.status === 'ok') {
-        say('Sent. They get an email. It shows on their profile only after they say yes.'); $('send').hidden = true;
         if (d.key) { fetch(GS_URL + '?action=mailGratitude&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token()) + '&receiverId=' + encodeURIComponent('c:' + CODE) + '&key=' + encodeURIComponent(d.key) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' }).catch(function () {}); }
+        history.replaceState(null, '', '/people/appreciation/?tab=sent'); openList('sent'); window.scrollTo(0, 0);
       } else {
         var code = String((d && (d.code || (d.status === 'error' ? (d.error || d.reason) : d.status))) || '');
         var words = { viewing: 'Appreciation can only be sent as yourself.', self: 'You can not send appreciation to yourself.', notFound: 'I could not find that person.', empty: 'Pick how they showed up for you.', limit: 'You have sent the most you can today. Try again tomorrow.', reload: 'Reload this page and try again.' };
-        say(words[code] || (d && d.message) || 'That did not send. Try again.'); $('send').disabled = false;
+        say(words[code] || (d && d.message) || 'That did not send. Try again.'); $('send').disabled = false; $('sending').hidden = true; $('cancel').hidden = false;
       }
-    }).catch(function () { say('That did not send. Try again.'); $('send').disabled = false; })
+    }).catch(function () { say('That did not send. Try again.'); $('send').disabled = false; $('sending').hidden = true; $('cancel').hidden = false; })
       .then(function () { BUSY = false; });
   };
   start();
