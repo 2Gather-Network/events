@@ -24,7 +24,7 @@ B = io.open('myevents/index.html', encoding='utf-8').read()
 CHECKS = [
     ('start time default 09:00',      'type="time" value="09:00"'),
     ('Clear on the time boxes',       'clearTime('),
-    ('Community selected by default', 'new Set(["community"])'),
+    ('nobody chosen by default',      'selectedLifeStages = new Set();'),
     ('chip width capped',             'max-width:200px'),
     ('info buttons right',            '.field-label { display:flex'),
     ('Group link deleted',            'GROUP LINK IS GONE'),
