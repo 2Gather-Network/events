@@ -3731,6 +3731,7 @@
         card.querySelectorAll('.pv-section').forEach(function(sec){ var lb=sec.querySelector('.pv-section-label'); if(!lb) return; var sl=SECSLUG[String(lb.textContent||'').trim()]; if(!sl||sec.querySelector('.v2-pen')) return; var hd=sec.querySelector('.pv-section-header')||lb.parentNode; var a=pen('/ikigai/'+sl,'Edit '+String(lb.textContent||'').trim()+', in a new tab'); a.classList.add('v2-secpen'); hd.appendChild(a); });
         var QK={'What I enjoy':'introEnjoy','What I care about':'introValues','What I can do':'introSkills','My skills':'introSkills'};
         card.querySelectorAll('.pv-section').forEach(function(sec){ var lb=sec.querySelector('.pv-section-label'); var k=lb&&QK[String(lb.textContent||'').trim()]; if(k){ window.cwQuick(sec,k); var pn=sec.querySelector('.v2-secpen'), ad=sec.querySelector('.v2-qe-add'); if(pn&&ad){ pn.removeAttribute('target'); var nm=String(lb.textContent||'').trim(); pn.setAttribute('aria-label','Edit '+nm); pn.title='Edit '+nm; pn.addEventListener('click',function(e){ e.preventDefault(); ad.click(); }); } } });
+        try{ if(window.cwOldSkills) window.cwOldSkills(card); }catch(e){}
         (function(){
           var IE={"What I'm seeking":'needs',"What I'm offering":'offers','Open to opportunities':'work'};
           var curIe=null;
@@ -3842,4 +3843,95 @@
 })();
 </script>
 <style>.v2card .v2-qe-open{width:100% !important;max-width:360px !important;justify-self:start;box-sizing:border-box;}.v2card .v2-qe-open .v2-qe-nrow{flex-wrap:wrap;}.v2card .v2-qe-open .v2-qe-nrow .v2-qe-in{flex:1 0 100%;}.v2card .v2-qe-open .v2-qe-nrow .v2-qe-heart{margin-left:0;}</style>
+<style>.v2-ok{display:flex;flex-direction:column;gap:10px;margin:0 0 12px;padding:12px 14px;background:#fff;border:1.5px solid #DDE3EA;border-radius:12px;}.v2-ok[hidden]{display:none;}.v2-ok-sub{font-size:13px;color:#5B6B7D;line-height:1.45;margin:0;}.v2-ok-chips{display:flex;flex-wrap:wrap;gap:6px;}.v2-ok-c{display:inline-flex;align-items:center;gap:2px;}.v2-ok-c .v2-qe-chip[aria-pressed=true]{background:#fff;color:#1F699E;border-color:#1F699E;}.v2-ok-c .v2-qe-chip[aria-pressed=true]::before{content:"\2713\00a0";}.v2-ok-pen{font:inherit;background:none;border:0;color:#1F699E;cursor:pointer;padding:4px;line-height:0;}.v2-ok-pen svg{width:13px;height:13px;}.v2-ok-ed{display:inline-flex;gap:6px;align-items:center;}.v2-ok-ed .v2-qe-in{width:auto;min-width:0;padding:5px 10px;font-size:13px;}</style>
+<script>
+(function(){
+  var GS='https://cw-api-gate.jessieupp.workers.dev';
+  var PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>';
+  var DEMO=['Project management','Grant writing','Public speaking','Event planning','Data analysis','Community outreach'];
+  var demo=false; try{ demo=new URLSearchParams(location.search).get('oldskills')==='demo'; }catch(e){}
+  var LATER='cw-oldskills-later';
+  function tok(){ try{ return localStorage.getItem('cw-token')||''; }catch(e){ return ''; } }
+  function ids(){ try{ var m=CW.me(), r=CW.realMe(); if(!m||!r||m.viewing) return null; var a=String(m.id||''), b=String(r.id||''); if(!a||!b||a.replace(/\./g,'').toLowerCase()!==b.replace(/\./g,'').toLowerCase()) return null; return {me:a,real:b}; }catch(e){ return null; } }
+  function send(action,extra){
+    var i=ids(); if(!i) return Promise.resolve(null);
+    var body={action:action,appearId:i.me,meToken:tok(),realMe:i.real}; Object.keys(extra||{}).forEach(function(k){ body[k]=String(extra[k]); });
+    return fetch(GS+'?action='+action+'&t='+Date.now(),{method:'POST',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){ return r.json(); }).catch(function(){ return null; });
+  }
+  function el(tag,cls,txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
+  function clean(w){ return String(w||'').replace(/[:|,+~]/g,' ').replace(/\s+/g,' ').trim().slice(0,60); }
+  function skillSec(card){ var hit=null; card.querySelectorAll('.pv-section').forEach(function(sec){ if(hit) return; var lb=sec.querySelector('.pv-section-label'); var t=lb&&String(lb.textContent||'').trim(); if((t==='My skills'||t==='What I can do')&&sec.querySelector('.v2-qe-add')) hit=sec; }); return hit; }
+  function onPage(sec){ var h={}; sec.querySelectorAll('.pv-tag .v2-pw, .pv-tag .pv-t > b, .pv-sk-chip .pv-sk-cl').forEach(function(b){ h[String(b.textContent||'').trim().toLowerCase()]=1; }); return h; }
+  window.cwOldSkills=function(card){
+    if(!card||card._oldSk) return; card._oldSk=1;
+    if(!ids()||(!tok()&&!demo)) return;
+    try{ if(sessionStorage.getItem(LATER)==='1'&&!demo) return; }catch(e){}
+    var sec=skillSec(card); if(!sec) return;
+    (demo?Promise.resolve({status:'ok',words:DEMO.slice()}):send('legacyKeywordsGet',{})).then(function(d){
+      if(!d||d.status!=='ok'||!Array.isArray(d.words)) return;
+      var have=onPage(sec), words=[], seen={};
+      d.words.forEach(function(w){ var c=clean(w), k=c.toLowerCase(); if(!c||seen[k]||have[k]) return; seen[k]=1; words.push(c); });
+      if(!words.length) return;
+      draw(card,sec,words);
+    });
+  };
+  function draw(card,sec,words){
+    var pick={}, box=el('div','v2-ok'); box.setAttribute('role','group'); box.setAttribute('aria-label','Skills from your earlier Appear profile');
+    box.appendChild(el('div','v2-qe-lab','Skills from your earlier Appear profile'));
+    box.appendChild(el('p','v2-ok-sub','Only you can see these. Pick the ones to add to your skills. The ones you leave unpicked are removed when you add.'));
+    var chips=el('div','v2-ok-chips'); box.appendChild(chips);
+    var say=el('div','v2-qe-note'); say.setAttribute('role','status');
+    var acts=el('div','v2-qe-acts'), left=el('div','v2-qe-l');
+    var later=el('button','v2-qe-btn','Not now'); later.type='button';
+    var drop=el('button','v2-qe-btn','Remove these'); drop.type='button';
+    var add=el('button','v2-qe-btn solid',''); add.type='button';
+    left.appendChild(later); left.appendChild(drop); acts.appendChild(left); acts.appendChild(add);
+    box.appendChild(say); box.appendChild(acts);
+    function count(){ return words.filter(function(w){ return pick[w.toLowerCase()]; }).length; }
+    function paintAdd(){ var n=count(); add.hidden=!n; add.textContent=n===1?'Add 1 to my skills':'Add '+n+' to my skills'; }
+    function chip(i){
+      var w=words[i], wrap=el('span','v2-ok-c'), b=el('button','v2-qe-chip',w); b.type='button';
+      var paint=function(){ b.setAttribute('aria-pressed',pick[words[i].toLowerCase()]?'true':'false'); };
+      b.onclick=function(){ var k=words[i].toLowerCase(); if(pick[k]) delete pick[k]; else pick[k]=1; paint(); paintAdd(); say.textContent=''; };
+      var pen=el('button','v2-ok-pen'); pen.type='button'; pen.innerHTML=PEN; pen.setAttribute('aria-label','Change '+w); pen.title='Change '+w;
+      pen.onclick=function(){
+        var ed=el('span','v2-ok-ed'), inp=el('input','v2-qe-in'); inp.type='text'; inp.value=words[i]; inp.maxLength=60; inp.setAttribute('aria-label','Change '+words[i]);
+        var ok=el('button','v2-qe-btn','Done'); ok.type='button'; ed.appendChild(inp); ed.appendChild(ok);
+        var done=function(){ var nw=clean(inp.value); if(!nw){ inp.focus(); return; } var ok2=words.every(function(x,j){ return j===i||x.toLowerCase()!==nw.toLowerCase(); }); if(!ok2){ say.textContent='That one is already in the list.'; inp.focus(); return; } delete pick[words[i].toLowerCase()]; words[i]=nw; pick[nw.toLowerCase()]=1; var nc=chip(i); wrap.parentNode.replaceChild(nc,wrap); ed.parentNode&&ed.parentNode.removeChild(ed); paintAdd(); say.textContent=''; };
+        ok.onclick=done; inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); done(); } });
+        wrap.style.display='none'; wrap.parentNode.insertBefore(ed,wrap.nextSibling); inp.focus();
+      };
+      paint(); wrap.appendChild(b); wrap.appendChild(pen); return wrap;
+    }
+    words.forEach(function(w,i){ chips.appendChild(chip(i)); });
+    paintAdd();
+    function busy(on){ [later,drop,add].forEach(function(b){ b.disabled=on; }); }
+    later.onclick=function(){ try{ sessionStorage.setItem(LATER,'1'); }catch(e){} box.parentNode&&box.parentNode.removeChild(box); };
+    drop.onclick=function(){
+      acts.hidden=true; chips.hidden=true;
+      var c=el('div','v2-qe'), q=el('div','v2-qe-q','Remove these words? They will not be offered again.'), a2=el('div','v2-qe-acts'), l2=el('div','v2-qe-l');
+      var keep=el('button','v2-qe-btn','Keep'); keep.type='button'; var yes=el('button','v2-qe-btn solid','Remove'); yes.type='button';
+      l2.appendChild(keep); a2.appendChild(l2); a2.appendChild(yes); c.appendChild(q); c.appendChild(a2); box.insertBefore(c,say);
+      keep.onclick=function(){ c.parentNode.removeChild(c); acts.hidden=false; chips.hidden=false; };
+      yes.onclick=function(){ yes.disabled=keep.disabled=true; say.className='v2-qe-note'; say.textContent='Removing…';
+        if(demo){ say.textContent='This is a sample, so nothing was removed.'; yes.disabled=keep.disabled=false; return; }
+        send('legacyKeywordsAnswer',{choice:'remove',added:0}).then(function(d){ if(d&&d.status==='ok'){ box.parentNode&&box.parentNode.removeChild(box); return; } yes.disabled=keep.disabled=false; say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not remove these just now. Try again.'; });
+      };
+      keep.focus();
+    };
+    add.onclick=function(){
+      var picks=words.filter(function(w){ return pick[w.toLowerCase()]; }); if(!picks.length) return;
+      busy(true); say.className='v2-qe-note'; say.textContent='Adding…';
+      if(demo){ say.textContent='This is a sample, so nothing was added.'; busy(false); return; }
+      var QS=window.CWQuickSave; if(!QS){ busy(false); say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; return; }
+      QS.run('joys',function(w){ var tx=w.document.getElementById('gp-intro-introSkills'); if(!tx) throw new Error('x'); var h={}; w.gpPickedWords('introSkills').forEach(function(x){ h[String(x).split(':')[0].trim().toLowerCase()]=1; }); var n=0; picks.forEach(function(p){ if(h[p.toLowerCase()]) return; w.gpAddWord('introSkills',p,'',tx); h[p.toLowerCase()]=1; n++; }); return n?true:false; })
+      .then(function(r){
+        if(r!=='ok'&&r!=='notes'&&r!=='dup'){ busy(false); say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; return; }
+        return send('legacyKeywordsAnswer',{choice:'add',added:picks.length}).then(function(){ try{ localStorage.setItem('cw-prof-fresh','1'); }catch(e){} window.location.reload(); });
+      });
+    };
+    var hd=sec.querySelector('.pv-section-header'); var at=hd?hd.nextSibling:sec.firstChild; sec.insertBefore(box,at);
+  }
+})();
+</script>
 <script src="https://2gather.network/nav/topbar.js?v=8.29" defer></script>
