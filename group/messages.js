@@ -789,7 +789,7 @@
     b.textContent = (n && !muted) ? String(n > 99 ? '99+' : n) : '';
     b.style.display = (n && !muted) ? 'inline-flex' : 'none';
   }
-  function chatDraw() {
+  function chatDraw(ready) {
     var box = chat.box;
     box.innerHTML = '';
     var gname = chat.ctx.groupName() || 'This group';
@@ -932,17 +932,35 @@
         ta.value = ''; say(note, ''); add([d.message]); ta.focus();
       }).catch(function () { send.disabled = false; ta.readOnly = false; say(note, 'That did not reach the server. Try again in a moment.', true); });
     };
-    api('/chat/open', { body: { groupId: chatGroupId(), id: chat.ctx.meId, token: token() } }).then(function (d) {
-      if (again(d)) return start().then(chatDraw);
-      say(note, '');
-      if (!d || d.status !== 'ok') { empty.textContent = (d && d.message) || 'The chat did not open. Reload the page to try again.'; return; }
-      if (!d.allowed) { empty.textContent = d.reason === 'chat-off' ? 'The host has turned the group chat off.' : ''; bar.style.display = 'none'; muteBtn.style.display = 'none'; return; }
+    var _cName = 'gp-chat-' + chatGroupId();
+    var _cSaved = window.cwSaved ? cwSaved.get(_cName) : null;
+    var _cMarked = false;
+    var _cUnmark = function () { if (_cMarked) { _cMarked = false; cwSaved.mark(box, false); } };
+    function paintOpen(d) {
+      if (!d.allowed) { empty.textContent = d.reason === 'chat-off' ? 'The host has turned the group chat off.' : ''; bar.style.display = 'none'; muteBtn.style.display = 'none'; return false; }
+      bar.style.display = ''; muteBtn.style.display = '';
       chat.role = d.role || '';
       moon.paint(d.muted); paintPin(d.pin); paintWelcome(d.welcome);
-      if (!d.messages.length) empty.textContent = 'No messages yet. Say hello.';
+      Array.prototype.slice.call(feed.querySelectorAll('[data-mid]')).forEach(function (r) { r.remove(); });
+      chat.first = 0; chat.last = 0;
+      if (!d.messages.length) { if (!empty.parentNode) feed.appendChild(empty); empty.textContent = 'No messages yet. Say hello.'; }
       else add(d.messages);
       feed.scrollTop = feed.scrollHeight;
       older.style.display = d.more ? '' : 'none';
+      return true;
+    }
+    if (_cSaved) {
+      try { paintOpen(_cSaved); cwSaved.mark(box, true); _cMarked = true; } catch (e) { _cSaved = null; }
+    }
+    var openNow = function () {
+    api('/chat/open', { body: { groupId: chatGroupId(), id: chat.ctx.meId, token: token() } }).then(function (d) {
+      if (again(d)) { _cUnmark(); return start().then(function () { chatDraw(); }); }
+      say(note, '');
+      if (!d || d.status !== 'ok') { _cUnmark(); if (!_cSaved) empty.textContent = (d && d.message) || 'The chat did not open. Reload the page to try again.'; return; }
+      if (window.cwSaved) cwSaved.put(_cName, { allowed: d.allowed, reason: d.reason, role: d.role, muted: d.muted, pin: d.pin, welcome: d.welcome, messages: d.messages || [], more: d.more });
+      var shown = paintOpen(d);
+      _cUnmark();
+      if (!shown) return;
       chatBadge(0, true);
       chatStop(); chat.open = true;
       chat.poll = setInterval(function () {
@@ -954,7 +972,10 @@
             if (x && x.status === 'ok') { if (x.messages.length) add(x.messages); paintPin(x.pin); }
           }).catch(function () {});
       }, 20000);
-    }).catch(function () { say(note, ''); empty.textContent = 'The chat did not open. Reload the page to try again.'; });
+    }).catch(function () { say(note, ''); _cUnmark(); if (!_cSaved) empty.textContent = 'The chat did not open. Reload the page to try again.'; });
+    };
+    if (ready && ready.then) ready.then(function (ok) { if (ok === false) { _cUnmark(); return; } openNow(); }, function () { _cUnmark(); });
+    else openNow();
   }
   window.cwGroupWelcome = {
     call: function (meId, tok, path, body) {
@@ -975,12 +996,29 @@
     save: function (meId, tok, groupId, note) { return this.call(meId, tok, '/chat/welcome', { groupId: groupId, note: note, id: meId, token: devAs || tok }); }
   };
 
+  var peekMarked = {}, tileMarked = {};
+  function peekBox() { return document.getElementById('gp-rs-chat'); }
+  function tileBox() { var n = document.getElementById('gp-tile-gmsg-n'); return n ? n.parentNode.parentNode : null; }
+  function peekDone(gid) { if (peekMarked[gid]) { peekMarked[gid] = false; cwSaved.mark(peekBox(), false); } }
+  function tileDone(gid) { if (tileMarked[gid]) { tileMarked[gid] = false; cwSaved.mark(tileBox(), false); } }
+  function savedPeeks(gid) {
+    if (!window.cwSaved) return;
+    var p = cwSaved.get('gp-peek-' + gid), t = cwSaved.get('gp-threads-' + gid);
+    if (p && !peekMarked[gid]) { try { drawPeek(gid, p); if (peekBox()) { cwSaved.mark(peekBox(), true); peekMarked[gid] = true; } } catch (e) {} }
+    if (t && !tileMarked[gid]) { try { drawTile(t); if (tileBox()) { cwSaved.mark(tileBox(), true); tileMarked[gid] = true; } } catch (e) {} }
+  }
   function railPeek(gid, tries) {
     fetch(API + '/chat/peek?group=' + encodeURIComponent(gid), { headers: { 'x-msg-session': session } })
       .then(function (r) { return r.json().then(function (x) { x._http = r.status; return x; }); })
       .then(function (d) {
         if (d && d._http === 409 && tries > 0) { setTimeout(function () { railPeek(gid, tries - 1); }, 4000); return; }
-        if (!d || d.status !== 'ok') return;
+        if (!d || d.status !== 'ok') { peekDone(gid); return; }
+        if (window.cwSaved) cwSaved.put('gp-peek-' + gid, { unread: d.unread, muted: d.muted, welcome: d.welcome, pin: d.pin, recent: d.recent });
+        drawPeek(gid, d);
+        peekDone(gid);
+      }).catch(function () { peekDone(gid); });
+  }
+  function drawPeek(gid, d) {
         chatBadge(d.unread, d.muted);
         var body = document.getElementById('gp-rs-chat-body');
         if (!body) return;
@@ -1021,20 +1059,26 @@
         if (d.pin) line({ name: d.pin.from, body: d.pin.body }, true);
         (d.recent || []).forEach(function (m) { if (!d.pin || m.id !== d.pin.messageId) line(m, false); });
         if (!body.children.length) body.appendChild(el('div', 'font-size:13.5px;color:#2F3D4F;', 'No messages yet.'));
-      }).catch(function () {});
   }
   function tilePeek(gid) {
     fetch(API + '/threads?group=' + encodeURIComponent(gid), { headers: { 'x-msg-session': session } })
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        if (!d || d.status !== 'ok') { tileDone(gid); return; }
+        var slim = { threads: (d.threads || []).map(function (t) { return { unread: t.unread || 0 }; }) };
+        if (window.cwSaved) cwSaved.put('gp-threads-' + gid, slim);
+        drawTile(slim);
+        tileDone(gid);
+      }).catch(function () { tileDone(gid); });
+  }
+  function drawTile(d) {
         var n = document.getElementById('gp-tile-gmsg-n'), sub = document.getElementById('gp-tile-gmsg-sub');
-        if (!n || !d || d.status !== 'ok') return;
+        if (!n || !d) return;
         var ts = d.threads || [];
         var un = ts.reduce(function (a, t) { return a + (t.unread || 0); }, 0);
         if (!ts.length) { n.textContent = ''; if (sub) sub.style.display = ''; return; }
         if (sub) sub.style.display = 'none';
         n.textContent = un ? (un + (un === 1 ? ' unread message' : ' unread messages')) : 'No unread messages';
-      }).catch(function () {});
   }
   window.cwGroupChat = {
     init: function (c) {
@@ -1046,9 +1090,10 @@
         railPeek(gid, 3);
         tilePeek(gid);
       };
+      savedPeeks(gid);
       var k = keptSession();
       if (k) { session = session || k; me = me || k.split('.')[0]; warmAndPeek(); }
-      else start().then(function (ok) { if (ok) warmAndPeek(); }).catch(function () {});
+      else start().then(function (ok) { if (ok) warmAndPeek(); else { peekDone(gid); tileDone(gid); } }).catch(function () { peekDone(gid); tileDone(gid); });
       if (window._gpView === 'chat' && !chat.box) this.open();
     },
     open: function () {
@@ -1057,12 +1102,17 @@
       chat.box = document.getElementById(chat.ctx.chatBoxId || 'gp-chat');
       if (!chat.box) return;
       chat.box.innerHTML = '';
+      var ready = start().then(function (ok) {
+        if (!ok) return false;
+        return api('/prefs').then(function (d) { if (d && d.status === 'ok') enterSends = d.enterSends === false ? false : true; }).catch(function () {}).then(function () { return true; });
+      });
+      if (window.cwSaved && cwSaved.get('gp-chat-' + chatGroupId())) { chatDraw(ready); return; }
       var w = el('div', 'font-size:14px;color:#2F3D4F;', '');
       w.appendChild(waitPill('Opening the chat…'));
       chat.box.appendChild(w);
-      start().then(function (ok) {
+      ready.then(function (ok) {
         if (!ok) { say(w, 'Sign in again to see the chat.', true); return; }
-        return api('/prefs').then(function (d) { if (d && d.status === 'ok') enterSends = d.enterSends === false ? false : true; }).catch(function () {}).then(chatDraw);
+        chatDraw();
       }).catch(function () { say(w, 'The chat did not open. Reload the page to try again.', true); });
     },
     close: chatStop

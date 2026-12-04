@@ -68,7 +68,8 @@
 input[type="checkbox"]{accent-color:#1F699E !important;width:18px !important;height:18px !important;}
 label:has(> input[type="checkbox"]){min-height:44px;}
 </style>
-  <script src="/nav/identity.js?v=84"></script>
+  <script src="/nav/identity.js?v=85"></script>
+  <script src="/nav/saved-copy.js?v=1"></script>
   <script src="/group/address.js?v=3"></script>
   <script src="/nav/share-panel.js?v=7"></script>
 </head>
@@ -201,10 +202,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
     var card = document.getElementById('sent-card');
     var list = document.getElementById('sent-list');
     if (!card || !list) return;
-    fetch(GS_URL + '?action=getGroupInvites&groupId=' + encodeURIComponent(groupId)
-      + '&hostAppearId=' + encodeURIComponent(meId))
-      .then(function(r){ return r.json(); })
-      .then(function(d){
+    var _sN = 'gi-sent-' + groupId, _sH = function(d){
         var arr = (d && d.invites) || [];
         if (!Array.isArray(arr) || !arr.length) { card.style.display = 'none'; return; }
         list.innerHTML = '';
@@ -229,8 +227,15 @@ label:has(> input[type="checkbox"]){min-height:44px;}
           list.appendChild(row);
         });
         card.style.display = '';
-      })
-      .catch(function(){});
+      };
+    var _sS = window.cwSaved ? cwSaved.get(_sN) : null, _sM = false;
+    var _sDone = function(){ if (_sM) { _sM = false; cwSaved.mark(card, false); } };
+    if (_sS) { try { _sH(_sS); cwSaved.mark(card, true); _sM = true; } catch (e) { _sS = null; } }
+    fetch(GS_URL + '?action=getGroupInvites&groupId=' + encodeURIComponent(groupId)
+      + '&hostAppearId=' + encodeURIComponent(meId))
+      .then(function(r){ return r.json(); })
+      .then(function(d){ _sDone(); var ok = !!(d && Array.isArray(d.invites)); if (_sS && !d) return; if (window.cwSaved) { if (ok) cwSaved.put(_sN, d); else cwSaved.drop(_sN); } return _sH(d); })
+      .catch(function(){ _sDone(); if (_sS) return; });
   }
   loadSent();
 
@@ -273,15 +278,27 @@ label:has(> input[type="checkbox"]){min-height:44px;}
   }
   function evLoad(){
     if (!meId) return;
+    var _eN = 'gi-ev-' + groupId, _eS = window.cwSaved ? cwSaved.get(_eN) : null, _eB = document.getElementById('ev-card'), _eM = false;
+    var _eDone = function(){ if (_eM) { _eM = false; cwSaved.mark(_eB, false); } };
+    var _eDraw = function(d){
+        evPeople = Array.isArray(d.people) ? d.people : []; evLeft = Number(d.left || 0); evHost = d.eventHost === true; evTitle = String(d.eventTitle || ''); evEnded = d.ended !== false;
+        _eB.style.display = '';
+        evPaint();
+    };
+    if (_eS) { try { _eDraw(_eS); cwSaved.mark(_eB, true); _eM = true; } catch (e) { _eS = null; } }
     return fetch(GS_URL + '?action=getEventSeen&groupInvitees=1&appearId=' + encodeURIComponent(meId) + '&groupId=' + encodeURIComponent(groupId))
       .then(function(r){ return r.json(); })
       .then(function(d){
-        if (!d || d.status !== 'ok' || !d.fromEvent) return;
+        _eDone();
+        if (_eS && !(d && d.status)) return;
+        if (!d || d.status !== 'ok' || !d.fromEvent) { if (window.cwSaved) cwSaved.drop(_eN); if (_eS) _eB.style.display = 'none'; return; }
+        if (window.cwSaved) cwSaved.put(_eN, { people: d.people, left: d.left, eventHost: d.eventHost, eventTitle: d.eventTitle, ended: d.ended });
+        if (_eS && JSON.stringify(_eS.people) === JSON.stringify(d.people)) return;
         evPeople = Array.isArray(d.people) ? d.people : []; evLeft = Number(d.left || 0); evHost = d.eventHost === true; evTitle = String(d.eventTitle || ''); evEnded = d.ended !== false;
         document.getElementById('ev-card').style.display = '';
         evPaint();
       })
-      .catch(function(){});
+      .catch(function(){ _eDone(); });
   }
   if (isNew) { var sk = document.getElementById('ev-skip'); sk.setAttribute('data-nav', groupHref); sk.style.display = ''; }
   evLoad();

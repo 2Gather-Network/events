@@ -137,7 +137,8 @@ label:has(> input[type="checkbox"]){min-height:44px;}
 .cw-cancel{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 8px;box-sizing:border-box;background:none;border:0;color:#1F699E;font:700 14px 'Nunito Sans','DM Sans',sans-serif;cursor:pointer;text-decoration:none;}
 .cw-cancel:hover,.cw-cancel:focus{text-decoration:none;}
 </style>
-  <script src="/nav/identity.js?v=84"></script>
+  <script src="/nav/identity.js?v=85"></script>
+  <script src="/nav/saved-copy.js?v=1"></script>
 <script src="/nav/loadlog.js?v=2"></script>
   <script src="/group/address.js?v=3"></script>
   <script src="/group/share-invite.js?v=13"></script>
@@ -749,7 +750,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
     function _readGroupCache(){
       try {
         var k = JSON.parse(localStorage.getItem(_gcKey) || 'null');
-        if (k && k.g && (Date.now() - Number(k.at || 0)) < 7 * 24 * 60 * 60 * 1000) return k.g;
+        if (k && k.g && (Date.now() - Number(k.at || 0)) < 24 * 60 * 60 * 1000) return k.g;
       } catch (e) {}
       return null;
     }
@@ -782,7 +783,8 @@ label:has(> input[type="checkbox"]){min-height:44px;}
         if (k.name) { _panelTitle = 'Manage ' + k.name; _refreshPanelHeader(); }
       } catch (e) {}
     })();
-    var _shownFromCache = false;
+    var _shownFromCache = false, _gaMemBox = null;
+    var _gaMemDone = function(){ if (_gaMemBox) { cwSaved.mark(_gaMemBox, false); _gaMemBox = null; } };
     (function(){
       var k = _readGroupCache();
       if (!k || k.role !== 'host' || _cwViewing || !(getToken() || _signinToken())) return;
@@ -792,6 +794,14 @@ label:has(> input[type="checkbox"]){min-height:44px;}
         document.getElementById('stage-dashboard').classList.remove('hidden');
         var dh0 = document.getElementById('dash-head'); if (dh0) dh0.style.display = 'block';
         _shownFromCache = true;
+        var _sm = window.cwSaved ? cwSaved.get('ga-members-' + groupId) : null;
+        if (_sm && _sm.length) {
+          var _dw = document.getElementById('dash-waiting'); if (_dw) _dw.style.display = 'none';
+          document.getElementById('tab-mem-count').textContent = ' (' + _sm.length + ')';
+          renderMembers(_sm);
+          _gaMemBox = document.getElementById('tab-members');
+          if (_gaMemBox) cwSaved.mark(_gaMemBox, true);
+        }
       } catch (e) {}
     })();
     var _ask = function(){
@@ -811,6 +821,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
     return _askUntil()
       .then(keepFreshToken)
       .then(function(d){
+        if (!(d && d.group && d.attendees)) _gaMemDone();
         if (!d || typeof d !== 'object' || !('group' in d)) { throw new Error('no answer'); }
         if (!d.group) { try { document.getElementById('stage-dashboard').classList.add('hidden'); } catch (e) {} _groupFailed('We could not find this group.'); return; }
         var _sf = document.getElementById('stage-failed');
@@ -1016,6 +1027,8 @@ label:has(> input[type="checkbox"]){min-height:44px;}
         })();
         document.getElementById('tab-mem-count').textContent = ' (' + _mem.length + ')';
         renderMembers(_mem);
+        if (window.cwSaved) cwSaved.put('ga-members-' + groupId, _mem);
+        _gaMemDone();
         loadWhoLeft();
         (function(){
           var _seenNow = _mem.map(function(p){ return String(p.appearId || ''); }).sort().join('|');
@@ -1032,6 +1045,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
         })();
       })
       .catch(function(err){
+        _gaMemDone();
         var net = !err || err.name === 'TypeError' && /fetch|network|load/i.test(String(err.message || ''))
                || err.name === 'SyntaxError' || String(err.message || '') === 'no answer';
         try { console.error('manage load', err); } catch (e) {}
@@ -1075,13 +1089,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
   function loadWhoLeft(){
     var tok = getToken() || '';
     if (!tok) return;
-    fetch(GS_URL + '?action=getWhoLeft'
-          + '&groupId=' + encodeURIComponent(groupId)
-          + '&hostAppearId=' + encodeURIComponent(meId)
-          + '&sessionToken=' + encodeURIComponent(tok)
-          + '&nocache=1')
-      .then(function(r){ return r.json(); }).then(keepFreshToken)
-      .then(function(d){
+    var _scN = 'ga-left-' + groupId, _scB = document.getElementById('left-wrap'), _scH = function(d){
         if (!d || d.status !== 'ok' || !d.left || !d.left.length) return;
         var list = document.getElementById('left-list');
         list.innerHTML = '';
@@ -1100,8 +1108,18 @@ label:has(> input[type="checkbox"]){min-height:44px;}
           row.appendChild(who); row.appendChild(on); list.appendChild(row);
         });
         document.getElementById('left-wrap').classList.remove('hidden');
-      })
-      .catch(function(){});
+      };
+    var _scS = (window.cwSaved && (getToken() || _signinToken())) ? cwSaved.get(_scN) : null, _scM = false;
+    var _scDone = function(){ if (_scM) { _scM = false; cwSaved.mark(_scB, false); } };
+    if (_scS) { try { _scH(_scS); if (_scB) { cwSaved.mark(_scB, true); _scM = true; } } catch (e) { _scS = null; } }
+    fetch(GS_URL + '?action=getWhoLeft'
+          + '&groupId=' + encodeURIComponent(groupId)
+          + '&hostAppearId=' + encodeURIComponent(meId)
+          + '&sessionToken=' + encodeURIComponent(tok)
+          + '&nocache=1')
+      .then(function(r){ return r.json(); }).then(keepFreshToken)
+      .then(function(d){ _scDone(); if (_scS && !(d && d.status)) return; if (window.cwSaved) { if (d && d.status === "ok") cwSaved.put(_scN, d); else cwSaved.drop(_scN); } return _scH(d); })
+      .catch(function(){ _scDone(); if (_scS) return;});
   }
 
   function showStatus(elId, kind, msg){
@@ -1832,11 +1850,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
   function loadRequests(){
     var list = document.getElementById('req-list');
     var tok0 = getToken() || '';
-    fetch(GS_URL + '?action=getGroupPasscodeRequests&groupId=' + encodeURIComponent(groupId)
-          + '&hostAppearId=' + encodeURIComponent(meId) + '&sessionToken=' + encodeURIComponent(tok0)
-          + '&nocache=1')
-      .then(function(r){ return r.json(); }).then(keepFreshToken)
-      .then(function(d){
+    var _scN = 'ga-req-' + groupId, _scB = document.getElementById('tab-requests'), _scH = function(d){
         var reqs = (d && d.requests) || [];
         var asks = (d && d.joinRequests) || [];
         document.getElementById('tab-req-count').textContent = ' (' + (reqs.length + asks.length) + ')';
@@ -1862,8 +1876,16 @@ label:has(> input[type="checkbox"]){min-height:44px;}
         ((d && d.joinAnswers) || []).forEach(function(x){ var k = _nrmId(x.appearId); if (k) _joinAnswers[k] = String(x.joinInterests || ''); });
         _paintJoinedCount();
         try { if (typeof filterMembers === 'function' && _members && _members.length) filterMembers((document.getElementById('mem-search') || {}).value || ''); } catch (e) {}
-      })
-      .catch(function(){
+      };
+    var _scS = (window.cwSaved && (getToken() || _signinToken())) ? cwSaved.get(_scN) : null, _scM = false;
+    var _scDone = function(){ if (_scM) { _scM = false; cwSaved.mark(_scB, false); } };
+    if (_scS) { try { _scH(_scS); if (_scB) { cwSaved.mark(_scB, true); _scM = true; } } catch (e) { _scS = null; } }
+    fetch(GS_URL + '?action=getGroupPasscodeRequests&groupId=' + encodeURIComponent(groupId)
+          + '&hostAppearId=' + encodeURIComponent(meId) + '&sessionToken=' + encodeURIComponent(tok0)
+          + '&nocache=1')
+      .then(function(r){ return r.json(); }).then(keepFreshToken)
+      .then(function(d){ _scDone(); if (_scS && !(d && d.status)) return; if (window.cwSaved) { if (d && d.status === "ok") cwSaved.put(_scN, d); else cwSaved.drop(_scN); } return _scH(d); })
+      .catch(function(){ _scDone(); if (_scS) return;
         var _rw2 = document.getElementById('req-waiting');
         if (_rw2) _rw2.style.display = 'none';
         document.getElementById('req-heading').textContent = 'Could not load this just now';
@@ -2805,10 +2827,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
     } catch (e) {}
     list.textContent = '';
     var wait = document.createElement('div'); wait.className = 'status ok'; wait.textContent = 'Looking up your invitations…'; list.appendChild(wait);
-    fetch(GS_URL + '?action=getInvitesSent&groupId=' + encodeURIComponent(groupId) + '&hostAppearId=' + encodeURIComponent(meId)
-          + '&editToken=' + encodeURIComponent(pt) + '&nocache=1')
-      .then(function(r){ return r.json(); })
-      .then(function(d){
+    var _scN = 'ga-sent-' + groupId, _scB = document.getElementById('invite-sent-wrap'), _scH = function(d){
         list.textContent = '';
         var rows = (d && d.invites) || [];
         if (!rows.length) { lede.textContent = 'Nobody yet. Invitations you send from here are listed with Pending, then Joined once they come in.'; return; }
@@ -2854,8 +2873,15 @@ label:has(> input[type="checkbox"]){min-height:44px;}
           row.appendChild(rm);
           list.appendChild(row);
         });
-      })
-      .catch(function(){ list.textContent = ''; lede.textContent = 'The list could not load. Try again in a moment.'; });
+      };
+    var _scS = (window.cwSaved && (getToken() || _signinToken())) ? cwSaved.get(_scN) : null, _scM = false;
+    var _scDone = function(){ if (_scM) { _scM = false; cwSaved.mark(_scB, false); } };
+    if (_scS) { try { _scH(_scS); if (_scB) { cwSaved.mark(_scB, true); _scM = true; } } catch (e) { _scS = null; } }
+    fetch(GS_URL + '?action=getInvitesSent&groupId=' + encodeURIComponent(groupId) + '&hostAppearId=' + encodeURIComponent(meId)
+          + '&editToken=' + encodeURIComponent(pt) + '&nocache=1')
+      .then(function(r){ return r.json(); })
+      .then(function(d){ _scDone(); if (_scS && !(d && d.status)) return; if (window.cwSaved) { if (d && d.status === "ok") cwSaved.put(_scN, d); else cwSaved.drop(_scN); } return _scH(d); })
+      .catch(function(){ _scDone(); if (_scS) return; list.textContent = ''; lede.textContent = 'The list could not load. Try again in a moment.'; });
   }
 
   document.getElementById('invite-send').addEventListener('click', function(){

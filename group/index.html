@@ -254,7 +254,8 @@ label:has(> input[type="checkbox"]){min-height:44px;}
 </style>
   <script src="/nav/share-panel.js?v=8"></script>
   <script src="/group/share-invite.js?v=13"></script>
-<script src="/nav/identity.js?v=84"></script>
+<script src="/nav/identity.js?v=85"></script>
+  <script src="/nav/saved-copy.js?v=1"></script>
   <script src="/group/address.js?v=3"></script>
   <script src="/nav/firststop.js?v=11"></script>
   <script src="/group/offer-count.js?v=1"></script>
@@ -817,6 +818,23 @@ function pick(el, key){
       return String(ev.groupId || '').split('|').map(function(x){ return x.trim(); }).indexOf(groupId) > -1;
     };
     var _forGroup = [], _have = {}, _feedIn = false, _privRows = [], _privDone = !meId;
+    var _evName = 'gp-events-' + groupId;
+    var _evSaved = window.cwSaved ? cwSaved.get(_evName) : null;
+    var _evBoxes = [];
+    if (_evSaved) {
+      try { _gpEventsDraw(_evSaved); } catch (e) { _evSaved = null; }
+      if (_evSaved) {
+        _evBoxes = [document.getElementById('gp-events'), document.getElementById('gp-rs-event'), document.querySelector('#gp-tiles > div:nth-child(3)')].filter(Boolean);
+        _evBoxes.forEach(function(b){ cwSaved.mark(b, true); });
+      }
+    }
+    var _evDone = function(){ _evBoxes.forEach(function(b){ cwSaved.mark(b, false); }); _evBoxes = []; };
+    var _evDraw = function(list){
+      if (!(_feedIn && _privDone)) { if (!_evSaved) _gpEventsDraw(list); return; }
+      if (window.cwSaved) cwSaved.put(_evName, list);
+      if (!_evSaved || JSON.stringify(_evSaved) !== JSON.stringify(list)) _gpEventsDraw(list);
+      _evDone();
+    };
     var _merge = function(rows){
       rows.forEach(function(ev){
         var k = String(ev.id || ev.eventId || '');
@@ -834,14 +852,14 @@ function pick(el, key){
           _privRows = ((p && p.events) || []).filter(function(ev){ return String(ev.isPrivate).toLowerCase() === 'true' && _inThis(ev); });
           _privRows.forEach(function(ev){ ev._groupsOnly = true; });
           _privDone = true;
-          if (_feedIn) { _merge(_privRows); _gpEventsDraw(_forGroup); }
+          if (_feedIn) { _merge(_privRows); _evDraw(_forGroup); }
         })
-        .catch(function(){ _privDone = true; if (_feedIn) _gpEventsDraw(_forGroup); });
+        .catch(function(){ _privDone = true; if (_feedIn) _evDraw(_forGroup); });
     }
     var _feedAsk = function(tries){
       var ctl = window.AbortController ? new AbortController() : null;
       var slow = setTimeout(function(){
-        if (!_feedIn && sub) { sub.textContent = 'Still looking. The server is slow right now\u2026'; sub.style.color = '#1F699E'; }
+        if (!_feedIn && sub && !_evSaved) { sub.textContent = 'Still looking. The server is slow right now\u2026'; sub.style.color = '#1F699E'; }
       }, 12000);
       var stop = setTimeout(function(){ if (ctl) ctl.abort(); }, 40000);
       return fetch(GS_URL + '?action=groupEvents&groupId=' + encodeURIComponent(groupId), ctl ? { signal: ctl.signal } : undefined)
@@ -858,10 +876,11 @@ function pick(el, key){
         _merge(((d && d.events) || []).filter(_inThis));
         _merge(_privRows);
         _feedIn = true;
-        if (_forGroup.length || _privDone) { _gpEventsDraw(_forGroup); }
-        else if (sub) { sub.textContent = 'Looking for private group events\u2026'; sub.style.color = '#1F699E'; }
+        if (_forGroup.length || _privDone) { _evDraw(_forGroup); }
+        else if (sub && !_evSaved) { sub.textContent = 'Looking for private group events\u2026'; sub.style.color = '#1F699E'; }
       })
       .catch(function(){
+        if (_evSaved) { _evDone(); return; }
         box.textContent = 'Could not load events just now. Reload the page to try again.';
         if (sub) { sub.textContent = 'Could not load events just now.'; sub.style.color = ''; }
       });
@@ -2236,36 +2255,22 @@ function pick(el, key){
       }
     }, 500);
   })();
-  var _GP_KEY = 'cw-gp-bundle-' + groupId + '|' + (meId || '');
-  function _gpKeep(d) {
-    try { localStorage.setItem(_GP_KEY, JSON.stringify({ at: Date.now(), d: d })); } catch (e) {}
-  }
-  function _gpRead() {
-    try {
-      var raw = localStorage.getItem(_GP_KEY);
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      return (o && o.d) ? o.d : null;
-    } catch (e) { return null; }
-  }
+  var _GP_KEY = 'gp-bundle-' + groupId;
+  function _gpKeep(d) { if (window.cwSaved) cwSaved.put(_GP_KEY, d); }
+  function _gpRead() { return window.cwSaved ? cwSaved.get(_GP_KEY) : null; }
   var _gpOnboarding = false;
+  function _gpBoxes() {
+    var out = [];
+    ['#gp-sidebar .gp-rs-mem', '#gp-host-block', '#gp-rs-board', '#gp-tiles > div:nth-child(1)', '#gp-tiles > div:nth-child(2)', '#gp-members', '#gp-feed'].forEach(function(q){ var e = document.querySelector(q); if (e) out.push(e); });
+    return out;
+  }
+  var _gpMarked = [];
   function _gpUpdating(on) {
-    var el = document.getElementById('gp-updating');
-    if (!on) { document.querySelectorAll('.gp-rs-upd').forEach(function(u){ u.remove(); }); }
-    if (!on || _gpOnboarding) { if (el) el.remove(); return; }
-    if (el) return;
-    var layout = document.getElementById('gp-layout');
-    if (!layout || !layout.parentNode) return;
-    el = document.createElement('div');
-    el.id = 'gp-updating';
-    el.setAttribute('role', 'status');
-    el.setAttribute('style', 'margin:0 0 10px;padding:0;text-align:left;'
-      + 'font-size:13px;color:rgba(255,255,255,.85);display:flex;align-items:center;gap:8px;');
-    el.innerHTML = '<span style="width:13px;height:13px;border:2px solid rgba(255,255,255,.45);'
-      + 'border-top-color:#fff;border-radius:50%;display:inline-block;flex:none;'
-      + 'animation:gpspin .8s linear infinite;"></span>'
-      + '<span>Shows prior events - checking for new events.</span>';
-    layout.parentNode.insertBefore(el, layout);
+    if (!window.cwSaved) return;
+    if (!on || _gpOnboarding) { _gpMarked.forEach(function(b){ cwSaved.mark(b, false); }); _gpMarked = []; return; }
+    if (_gpMarked.length) { _gpMarked.forEach(function(b){ cwSaved.remark(b); }); return; }
+    _gpMarked = _gpBoxes();
+    _gpMarked.forEach(function(b){ cwSaved.mark(b, true); });
   }
   function _gpLoad(attempt, remembered) {
   (remembered
@@ -2676,7 +2681,7 @@ var myPill = document.getElementById('gp-myprofile-pill');
                 _leaveSay.textContent = (res && res.message) ? res.message : 'That did not go through.';
                 return;
               }
-              try { localStorage.removeItem(_GP_KEY); localStorage.removeItem(_gpSentKey(groupId)); localStorage.setItem('cw-gp-left-' + groupId, String(Date.now())); } catch (e) {}
+              try { if (window.cwSaved) cwSaved.drop(_GP_KEY); localStorage.removeItem(_gpSentKey(groupId)); localStorage.setItem('cw-gp-left-' + groupId, String(Date.now())); } catch (e) {}
               _leaveSay.textContent = 'You have left. Taking you to My groups...';
               setTimeout(function(){ window.location.href = 'https://2appear.network/mygroups/?nocache=1'; }, 1100);
             })
@@ -2782,7 +2787,7 @@ var myPill = document.getElementById('gp-myprofile-pill');
           var _bits = [['skills', 'skill', 'skills'], ['interests', 'interest', 'interests'], ['values', 'thing we care about', 'things we care about'], ['needs', 'request', 'requests']]
             .filter(function(k){ return typeof _c[k[0]] === 'number' && _c[k[0]] > 0; })
             .map(function(k){ var n = _c[k[0]]; return '<a href="' + _base + _sep + 'view=' + k[0] + '">' + n + ' ' + (n === 1 ? k[1] : k[2]) + '</a>'; });
-          _bs.innerHTML = _bits.join(' &middot; ') + (document.getElementById('gp-updating') ? ' <span class="gp-rs-upd" style="color:#6B7A8D;font-size:12px;">Updating&hellip;</span>' : '');
+          _bs.innerHTML = _bits.join(' &middot; ');
           _bs.style.display = _bits.length ? '' : 'none';
         })();
         var _rb = document.getElementById('gp-role-badge');
@@ -3368,27 +3373,34 @@ function gpRuleLine(gr){
   }
   (function(){
     var seen = _gpRead();
-    if (!seen || _askingFresh) { _gpLoad(0); return; }
+    var accepting = false;
+    try { accepting = sessionStorage.getItem('cw-accept') === String(groupId); } catch (e) {}
+    if (!seen || _askingFresh || accepting) { _gpLoad(0); return; }
+    var trustKey = 'cw-gp-fresh-' + groupId, posKey = 'cw-gp-pos-' + groupId;
+    var trusted = false;
+    try { var _tf = parseInt(sessionStorage.getItem(trustKey) || '0', 10); sessionStorage.removeItem(trustKey); trusted = !!_tf && Date.now() - _tf < 60000; } catch (e) {}
     _gpLoad(0, seen);
+    if (trusted) {
+      try { var _py = parseInt(sessionStorage.getItem(posKey) || '0', 10); sessionStorage.removeItem(posKey); if (_py) setTimeout(function(){ window.scrollTo(0, _py); }, 0); } catch (e) {}
+      return;
+    }
     _gpUpdating(true);
+    setTimeout(function(){ _gpUpdating(true); }, 0);
     var before = JSON.stringify(seen);
-    var reKey = 'cw-gp-refreshed-' + groupId;
     fetch(GS_URL + '?action=getGroupBundle&groupId=' + encodeURIComponent(groupId)
           + (meId ? '&me=' + encodeURIComponent(meId) : '') + '&t=' + Date.now())
       .then(function(r){ return r.json(); })
       .then(function(d){
-        _gpUpdating(false);
-        if (!d) return;
-        if (d) [].concat(d.attendees || [], d.me ? [d.me] : []).forEach(function(p){ if (p && p.values == null && p.cares != null) p.values = p.cares; if (p && p.ikigaiValues == null && p.ikigaiCares != null) p.ikigaiValues = p.ikigaiCares; });
+        if (!d || !d.group) { _gpUpdating(false); return; }
+        [].concat(d.attendees || [], d.me ? [d.me] : []).forEach(function(p){ if (p && p.values == null && p.cares != null) p.values = p.cares; if (p && p.ikigaiValues == null && p.ikigaiCares != null) p.ikigaiValues = p.ikigaiCares; });
         _gpKeep(d);
-        if (JSON.stringify(d) === before) {
-          try { sessionStorage.removeItem(reKey); } catch (e) {}
-          return;
-        }
-        try {
-          if (sessionStorage.getItem(reKey)) return;
-          sessionStorage.setItem(reKey, '1');
-        } catch (e) {}
+        if (JSON.stringify(d) === before) { _gpUpdating(false); return; }
+        var typing = false;
+        document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea, [contenteditable="true"]').forEach(function(f){
+          if (f === document.activeElement || (f.value && f.offsetParent !== null && f.type !== 'search' && f.id !== 'gp-tile-search')) typing = true;
+        });
+        if (typing) { _gpUpdating(false); return; }
+        try { sessionStorage.setItem(trustKey, String(Date.now())); sessionStorage.setItem(posKey, String(window.scrollY || 0)); } catch (e) {}
         location.reload();
       })
       .catch(function(){ _gpUpdating(false); });

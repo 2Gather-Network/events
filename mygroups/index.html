@@ -192,7 +192,8 @@
   .wrap.inv-view #inv-back{display:inline-flex;}
   .wrap.inv-view .layout.inv-on #rail,.wrap.inv-view .layout.inv-on #rail-folded{display:none !important;}
 </style>
-  <script src="/nav/identity.js?v=84"></script>
+  <script src="/nav/identity.js?v=85"></script>
+  <script src="/nav/saved-copy.js?v=1"></script>
 <style>body{overflow-x:clip;overflow-wrap:break-word;}</style>
 <script src="/nav/waiting-words.js?v=16"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@700&display=swap" rel="stylesheet"></head>
@@ -222,7 +223,7 @@
       <span class="chev">&#8964;</span>
       <span id="rail-folded-label">View all groups</span>
     </button>
-    <div class="rail" id="rail">
+    <div class="rail" id="rail" data-sc-at=".railtools > .swrap">
       <div class="railtools">
         <input type="search" id="rail-filter" class="find" autocomplete="off" placeholder="Search" aria-label="Search groups">
         <span class="swrap">
@@ -242,7 +243,7 @@
       </div>
       <div id="rail-items" style="display:none;"></div>
     </div>
-    <div class="detail" id="detail">
+    <div class="detail" id="detail" data-sc-at="#join-btn">
       <div id="panel-doors" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;justify-content:flex-end;">
         <button type="button" class="btn solid" id="seg-invites">Invites</button>
         <button type="button" class="btn solid" id="join-btn">Join a group</button>
@@ -593,13 +594,25 @@
     if (!meId) return;
     var _invFresh = /[?&]nocache=1(&|$)/.test(location.search);
     try { if (sessionStorage.getItem('cw-just-joined')) _invFresh = true; } catch(err){}
+    var _ivSaved = (!_invFresh && window.cwSaved) ? cwSaved.get('mygroups-invites') : null;
+    var _ivBox = document.getElementById('invites-view'), _ivMarked = false;
+    var _ivDone = function(){ if (_ivMarked) { _ivMarked = false; cwSaved.mark(_ivBox, false); } };
+    if (_ivSaved && Array.isArray(_ivSaved.invites)) {
+      _invList = _ivSaved.invites; _invCanHide = _ivSaved.canHide === true;
+      Object.keys(_ivSaved.info || {}).forEach(function(k){ _invInfo[k] = _ivSaved.info[k]; });
+      try { drawInvites(); } catch (e) {}
+      if (_ivBox) { cwSaved.mark(_ivBox, true); _ivMarked = true; }
+    } else { _ivSaved = null; }
+    var _ivKeep = function(){ if (window.cwSaved && _invList) cwSaved.put('mygroups-invites', { invites: _invList, canHide: _invCanHide, info: _invInfo }); };
     fetch(GS_URL + '?action=getMyInvites&appearId=' + encodeURIComponent(meId) + (_invFresh ? '&nocache=1' : ''))
       .then(function(r){ return r.json(); })
       .then(function(d){
         if (!d || !d.ok || !Array.isArray(d.invites)) throw new Error('not loaded');
         _invList = d.invites;
         _invCanHide = d.canHide === true;
+        _ivKeep();
         drawInvites();
+        _ivDone();
         _invList.forEach(function(iv){
           if (iv.intro !== undefined) return;
           fetch(GS_URL + '?action=getGroupBundle&codes=1&groupId=' + encodeURIComponent(iv.groupId))
@@ -607,12 +620,13 @@
             .then(function(g){
               g = (g && g.group) || {};
               _invInfo[iv.groupId] = { intro: String(g.intro || g.description || '').trim(), image: String(g.image || '').trim() };
+              _ivKeep();
               drawInvites();
             })
             .catch(function(){});
         });
       })
-      .catch(function(){ _invFailed = true; drawInvites(); });
+      .catch(function(){ _ivDone(); if (_ivSaved) return; _invFailed = true; drawInvites(); });
   }
   function goToGroup(groupId){
     try { sessionStorage.setItem('cw-just-joined', '1'); } catch(err){}
@@ -1081,29 +1095,15 @@
   try {
     if (sessionStorage.getItem('cw-just-joined')) { _fresh = '&nocache=1'; sessionStorage.removeItem('cw-just-joined'); }
   } catch(err){}
-  var _listKey = 'cw-mygroups-' + meId;
   var _drewCached = false;
-  var _CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
   function _readCachedList(){
-    try {
-      var fromSession = JSON.parse(sessionStorage.getItem(_listKey) || 'null');
-      if (fromSession && fromSession.length) return fromSession;
-    } catch (err) {}
-    try {
-      var kept = JSON.parse(localStorage.getItem(_listKey) || 'null');
-      if (kept && kept.list && kept.list.length
-          && (Date.now() - Number(kept.at || 0)) < _CACHE_MAX_AGE) return kept.list;
-    } catch (err) {}
-    return null;
+    var kept = window.cwSaved ? cwSaved.get('mygroups') : null;
+    return (kept && kept.length) ? kept : null;
   }
-  function _writeCachedList(list){
-    try { sessionStorage.setItem(_listKey, JSON.stringify(list)); } catch (err) {}
-    try { localStorage.setItem(_listKey, JSON.stringify({ list: list, at: Date.now() })); } catch (err) {}
-  }
-  function _forgetCachedList(){
-    try { sessionStorage.removeItem(_listKey); } catch (err) {}
-    try { localStorage.removeItem(_listKey); } catch (err) {}
-  }
+  function _writeCachedList(list){ if (window.cwSaved) cwSaved.put('mygroups', list); }
+  function _forgetCachedList(){ if (window.cwSaved) cwSaved.drop('mygroups'); }
+  var _mgMarked = [];
+  function _mgUnmark(){ _mgMarked.forEach(function(b){ cwSaved.mark(b, false); }); _mgMarked = []; }
   try {
     var _cached = _readCachedList();
     if (_cached && _cached.length) {
@@ -1111,10 +1111,9 @@
       renderRail();
       _drewCached = true;
       var _cn = document.getElementById('loading-note');
-      if (_cn) {
-        _cn.style.display = '';
-        _cn.innerHTML = '<span style="font-size:13px;font-weight:700;color:#1F699E;">Checking for changes\u2026</span>';
-      }
+      if (_cn) { _cn.style.display = 'none'; }
+      _mgMarked = [document.getElementById('rail'), document.getElementById('detail')].filter(Boolean);
+      _mgMarked.forEach(function(b){ cwSaved.mark(b, true); });
     }
   } catch (err) {}
 
@@ -1132,28 +1131,31 @@
     .then(function(d){
       _stopWait();
       if (!d || !Array.isArray(d.groups)) {
-        if (_drewCached) return;   
+        if (_drewCached) { _mgUnmark(); return; }
         _groupsFailed();
         return;
       }
       if (!d.groups.length) {
         _forgetCachedList();
+        _mgUnmark();
         _keepGroupsFlag([]);
         if (_pane !== 'invites') _pane = 'all';
         _paintShow();
         emptyPanel("You aren't part of any groups yet. Join one and it will show up here.");
         return;
       }
+      var _sameAsSaved = _drewCached && JSON.stringify(_groups) === JSON.stringify(d.groups);
       _groups = d.groups;
       _writeCachedList(d.groups);
       _keepGroupsFlag(d.groups);
-      renderRail();
+      if (!_sameAsSaved) renderRail();
+      _mgUnmark();
       var _ln2 = document.getElementById('loading-note');
       if (_ln2) { _ln2.style.display = 'none'; }
     })
     .catch(function(){
       _stopWait();
-      if (_drewCached) return;
+      if (_drewCached) { _mgUnmark(); return; }
       _groupsFailed();
     });
   function _groupsFailed(){
