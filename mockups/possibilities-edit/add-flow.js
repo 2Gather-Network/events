@@ -252,6 +252,7 @@
       var whoLine = ''; if (someone && P.who) { var ph = /^https:\/\//i.test(String(P.who.photo || '')) ? '<img src="' + esc(P.who.photo) + '" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">' : '<span aria-hidden="true" style="display:inline-flex;width:28px;height:28px;border-radius:50%;background:#E8F2F9;color:#1F699E;font-weight:700;font-size:14px;align-items:center;justify-content:center;vertical-align:middle;margin-right:8px">' + esc(String(P.who.name || '?').trim().charAt(0).toUpperCase()) + '</span>'; var whoLine = '<p style="margin:0 0 10px;font-size:14px;color:var(--ink)">' + ph + 'Only you see ' + esc(P.who.name) + '\'s name and photo.</p>'; }
       if (A.detailOn === 'Yes' && String(A.detail || '').trim()) ls.push(esc(String(A.detail).trim()));
       if (full) { if (openTo()) ls.push('<b>Open to:</b> ' + esc(openTo())); if (A.cat) ls.push('<b>Category:</b> ' + esc(A.cat) + '.'); if (A.local && A.detailOn === 'Yes') ls.push(PIN + ' Local'); }
+      if (someone && E) { var chg = '<a data-cwa="whochange" style="color:#1F699E;font-weight:700;cursor:pointer;white-space:nowrap">' + (P.who ? 'Change' : 'Pick who it\u2019s for') + '</a>'; whoLine = whoLine ? whoLine.replace(/<\/p>$/, ' ' + chg + '</p>') : '<p style="margin:0 0 10px;font-size:14px">' + chg + '</p>'; }
       return whoLine + '<div class="aof"><div class="scard" style="margin:0 0 18px"><span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">' + (A.dir === 'Offering it' ? IC.offer : IC.need) + '</svg></span><p>' + ls.join('<br>') + '</p></div></div>';
     }
     function loadCats() {
@@ -345,7 +346,8 @@
       else if (a === 'list') { if (o.onList) o.onList(); return; }
       else if (a === 'savenow') { save(true); return; }
       else if (a === 'mailsw') { if (P.mailOff === null || P.mailBusy) return; var want = !P.mailOff; P.mailBusy = true; o.send('setOpportunityMail', { off: want ? '1' : '0' }).then(function (j) { P.mailBusy = false; if (j && j.ok) P.mailOff = want; draw(); }).catch(function () { P.mailBusy = false; draw(); }); return; }
-      else if (a === 'pickwho') { var hit = (P.people || []).filter(function (x) { return x.code === v; })[0]; if (hit) { P.who = hit; P.screen = 'flow'; top(); } }
+      else if (a === 'pickwho') { var hit = (P.people || []).filter(function (x) { return x.code === v; })[0]; if (hit) { P.who = hit; P.screen = E ? 'post' : 'flow'; top(); } }
+      else if (a === 'whochange') { P.screen = 'who'; P.whoQ = ''; if (!P.people) loadPeople(); top(); }
       else if (a === 'next') {
         var ST = steps(), q = ST[P.step] || {};
         if (q.key === 'cat' && !A.cat) P.note = 'Pick a category.';
@@ -364,7 +366,7 @@
     root.addEventListener('keydown', function (e) {
       if (!e.target || e.target.id !== 'cwa-whoq' || e.key !== 'Enter') return;
       var q = P.whoQ.toLowerCase().trim(), hits = (P.people || []).filter(function (x) { return q && x.name.toLowerCase().indexOf(q) > -1; });
-      if (hits.length === 1) { e.preventDefault(); P.who = hits[0]; P.screen = 'flow'; draw(); top(); }
+      if (hits.length === 1) { e.preventDefault(); P.who = hits[0]; P.screen = E ? 'post' : 'flow'; draw(); top(); }
     });
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
     P.flow = flowOf(dk, function (r) {
@@ -382,7 +384,7 @@
     return {
       back: function () {
         if (P.busy) return;
-        if (P.screen === 'who') { if (o.onExit) o.onExit(); }
+        if (P.screen === 'who') { if (E) { P.screen = 'post'; draw(); top(); } else if (o.onExit) o.onExit(); }
         else if (P.screen === 'flow') P.flow.goBack();
         else if (P.screen === 'done') { if (o.onExit) o.onExit(); }
         else if (P.step === 0) { P.screen = 'flow'; P.note = ''; draw(); top(); }
