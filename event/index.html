@@ -303,16 +303,6 @@
   </div>
 </div>
 
-
-<div class="modal-overlay" id="read-notes-modal">
-  <div class="modal">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-      <div class="modal-title" style="margin-bottom:0;">📝 Shared notes</div>
-      <button onclick="closeReadNotes()" style="background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;padding:4px;">×</button>
-    </div>
-    <div id="read-notes-content" style="font-size:14px;color:var(--dark);line-height:1.7;white-space:pre-wrap;max-height:60vh;overflow-y:auto;"></div>
-  </div>
-</div>
 <div class="toast" id="toast"></div>
 <script>
 
@@ -573,6 +563,7 @@ async function _applyEventRole() {
     if (!_socListTouched && document.getElementById('cw-soc-list')) { _socPaintSwitch(e1.mySocializing === true ? e1.myShown === true : true); }
     _socPaintHostQ();
     _paintEventRole(role);
+    try { _paintBoard(); } catch (e) {}
   } catch (e) { _evRoleFailed = key; }
   _evRoleAsking = '';
   if (_evRoleDone) { _evRoleDone(); }
@@ -1353,11 +1344,12 @@ function render(ev) {
       ${hasNotes ? `
         <div id="notes-section" style="display:none;margin-top:16px;">
           <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">📋 This is a shared notes board - anything you add is seen by the host and all participants.</p>
-          <textarea id="shared-notes-area" style="width:100%;min-height:110px;border:1.5px solid var(--border);border-radius:8px;padding:11px 14px;font-size:14px;font-family:inherit;resize:vertical;color:var(--dark);outline:none;">${esc(ev.sharedNotes||"")}</textarea>
+          <textarea id="shared-notes-area" style="width:100%;min-height:110px;border:1.5px solid var(--border);border-radius:8px;padding:11px 14px;font-size:14px;font-family:inherit;resize:vertical;color:var(--dark);outline:none;" maxlength="5000" placeholder="Loading..." disabled></textarea>
           <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
-            <button class="btn btn-outline" onclick="saveSharedNotes()" id="save-notes-btn" style="font-size:13px;padding:8px 16px;">Save</button>
+            <button class="btn btn-outline" onclick="saveSharedNotes()" id="save-notes-btn" style="font-size:13px;padding:8px 16px;" disabled>Save</button>
             <span id="notes-saved-msg" style="display:none;font-size:13px;color:#4CAF7D;font-weight:700;">✓ Saved</span>
           </div>
+          <p id="notes-say" role="status" style="display:none;font-size:13px;color:var(--dark);margin:8px 0 0;"></p>
         </div>
       ` : ""}
     </div>` : "";
@@ -3341,9 +3333,10 @@ function _paintBoard() {
   const msg = document.getElementById("room-gate-msg");
   const hide = (el) => { if (el) el.style.display = "none"; };
   if (!notes) return;
+  if (_notesHostView()) { notes.style.display = "block"; hide(msg); _loadSharedNotes(); return; }
   if (!window._isRegistered) { hide(notes); hide(msg); return; }
-  if (!_currentEv || !_currentEv.roomGated) { notes.style.display = "block"; hide(msg); return; }
-  if (_boardOK === true) { notes.style.display = "block"; hide(msg); return; }
+  if (!_currentEv || !_currentEv.roomGated) { notes.style.display = "block"; hide(msg); _loadSharedNotes(); return; }
+  if (_boardOK === true) { notes.style.display = "block"; hide(msg); _loadSharedNotes(); return; }
   if (_boardOK === false) { hide(notes); if (msg) msg.style.display = "block"; return; }
   hide(notes); hide(msg);
 }
@@ -3560,17 +3553,82 @@ async function cancelRsvp(asked) {
   setTimeout(() => { if (cancelledMsg) cancelledMsg.style.display = "none"; }, 4000);
 }
 
+let _notesBase = null, _notesFor = "", _notesLoading = false;
+function _notesHostView() {
+  var k = _evRoleKnown;
+  return !!(_currentEv && k && k.id === String(_currentEv.id) && (k.hosts || k.role === "super"));
+}
+function _notesSay(t) {
+  var el = document.getElementById("notes-say");
+  if (!el) return;
+  el.textContent = t || "";
+  el.style.display = t ? "block" : "none";
+}
+async function _loadSharedNotes(force) {
+  if (!_currentEv) return;
+  var eid = String(_currentEv.id), me = "";
+  try { me = getMemberId() || ""; } catch (e) {}
+  if (!me) return;
+  var area = document.getElementById("shared-notes-area"), btn = document.getElementById("save-notes-btn");
+  if (!area) return;
+  if (!force && (_notesLoading || area.dataset.for === eid + "|" + me)) return;
+  _notesLoading = true;
+  try {
+    var d = await jsonp({ action: "getSharedNotes", eventId: eid, appearId: me, t: Date.now() });
+    area = document.getElementById("shared-notes-area"); btn = document.getElementById("save-notes-btn");
+    if (!area) return;
+    if (d && d.status === "ok" && d.allowed) {
+      _notesFor = eid + "|" + me;
+      area.dataset.for = _notesFor;
+      _notesBase = d.base || "";
+      area.value = d.notes || "";
+      area.placeholder = "";
+      var viewing = false;
+      try { viewing = _socWho().viewing; } catch (e) {}
+      area.disabled = viewing;
+      if (btn) btn.disabled = viewing;
+      _notesSay("");
+      if (location.hash === "#notes-section") { try { document.getElementById("notes-section").scrollIntoView({ block: "center" }); } catch (e) {} }
+    } else {
+      area.placeholder = "";
+      _notesSay("The notes did not load. Refresh to try again.");
+    }
+  } catch (e) {
+    if (area) area.placeholder = "";
+    _notesSay("The notes did not load. Refresh to try again.");
+  } finally {
+    _notesLoading = false;
+  }
+}
 async function saveSharedNotes() {
   const area = document.getElementById("shared-notes-area");
-  if (!area || !_currentEv) return;
+  if (!area || !_currentEv || _notesBase === null) return;
   const notes = area.value;
+  if (notes.length > 5000) { _notesSay("Notes can be up to 5,000 characters."); return; }
   const btn = document.getElementById("save-notes-btn");
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+  _notesSay("");
   try {
-    await jsonp({ action:"sharedNotes", id:_currentEv.id, notes });
-    _currentEv.sharedNotes = notes;
-    const msg = document.getElementById("notes-saved-msg");
-    if (msg) { msg.style.display = "inline"; setTimeout(() => msg.style.display = "none", 2500); }
+    var me = ""; try { me = getMemberId() || ""; } catch (e) {}
+    var tok = ""; try { tok = localStorage.getItem("cw-token") || ""; } catch (e) {}
+    var real = ""; try { real = _socWho().real || ""; } catch (e) {}
+    var r = await fetch(GS_URL + "?action=saveSharedNotes&t=" + Date.now(), { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ appearId: me, meToken: tok, realMe: real, eventId: String(_currentEv.id), notes: notes, base: _notesBase }) });
+    var d = JSON.parse(await r.text());
+    if (d && d.status === "ok") {
+      _notesBase = d.base || "";
+      area.value = d.notes != null ? d.notes : notes;
+      const msg = document.getElementById("notes-saved-msg");
+      if (msg) { msg.style.display = "inline"; setTimeout(() => msg.style.display = "none", 2500); }
+    } else if (d && d.code === "changed") {
+      _notesBase = d.base || "";
+      area.value = d.notes || "";
+      _notesSay("Someone else saved first. Their notes are shown now. Add yours again and save.");
+    } else if (d && d.code === "long") {
+      _notesSay("Notes can be up to 5,000 characters.");
+    } else {
+      showToast("Could not save. Try again.");
+    }
   } catch(e) { console.warn("Notes save failed", e); showToast("Could not save. Try again."); }
   if (btn) { btn.disabled = false; btn.textContent = "Save"; }
 }
@@ -3661,14 +3719,6 @@ function downloadQr() {
 }
 
 
-function openReadNotes() {
-  if (!_currentEv || !_currentEv.sharedNotes) return;
-  document.getElementById("read-notes-content").textContent = _currentEv.sharedNotes;
-  document.getElementById("read-notes-modal").classList.add("open");
-}
-function closeReadNotes() {
-  document.getElementById("read-notes-modal").classList.remove("open");
-}
 
 
 async function init() {
