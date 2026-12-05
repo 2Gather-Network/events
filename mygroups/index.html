@@ -507,7 +507,26 @@
       var b = mk('button', 'font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;border-radius:24px;padding:7px 14px;' + (ghost ? 'background:transparent;color:var(--brand);border:1.5px solid var(--brand);' : 'background:var(--brand);color:#fff;border:0;'), label);
       b.type = 'button'; b.addEventListener('click', fn); return b;
     };
-    var openGroup = function(iv){ location.href = 'https://2appear.network/group?id=' + encodeURIComponent(iv.groupId) + '&joining=1'; };
+    var openGroup = function(iv, b){
+      var at = 'https://2appear.network/group?id=' + encodeURIComponent(iv.groupId);
+      if (window.CW && CW.viewingAs && String(CW.viewingAs() || '').trim()) { location.href = at; return; }
+      var row = b.parentNode.parentNode;
+      var note = row.querySelector('.iv-note');
+      if (!note) { note = mk('div', 'flex-basis:100%;font-size:13px;color:var(--soft);'); note.className = 'iv-note'; row.appendChild(note); }
+      b.disabled = true; note.textContent = 'Checking...';
+      fetch(GS_URL + '?action=acceptInvite&appearId=' + encodeURIComponent(meId) + '&groupId=' + encodeURIComponent(iv.groupId) + '&nocache=1')
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+          if (res && res.ok && res.requested) { note.textContent = 'Request sent. The host will get back to you.'; return; }
+          if (res && res.ok) {
+            try { sessionStorage.setItem('cw-just-joined', '1'); } catch(err){}
+            location.href = at + '&joined=1';
+            return;
+          }
+          b.disabled = false; note.textContent = (res && res.message) || 'That did not go through. Try again in a moment.';
+        })
+        .catch(function(){ b.disabled = false; note.textContent = 'Could not reach the server. Try again in a moment.'; });
+    };
     var photo = function(iv, size){
       var w = mk('div', 'width:' + size + 'px;height:' + size + 'px;border-radius:10px;background:#cfe0ee;overflow:hidden;flex-shrink:0;');
       var src = (_invInfo[iv.groupId] && _invInfo[iv.groupId].image) || iv.image || '';
@@ -547,7 +566,7 @@
         if (when) tx.appendChild(mk('div', 'font-size:13px;color:var(--soft);margin-top:3px;', when));
         row.appendChild(tx);
         var bt = mk('div', 'display:flex;gap:8px;flex:0 0 auto;margin-left:auto;'); bt.className = 'iv2-bt';
-        bt.appendChild(btn('Accept', false, function(){ openGroup(iv); }));
+        bt.appendChild(btn('Accept', false, function(){ openGroup(iv, this); }));
         bt.appendChild(btn('Not now', true, function(){
           var h = _invHidden(); h[iv.groupId] = 1;
           try { localStorage.setItem(_INV_HIDE, JSON.stringify(h)); } catch(err){}
@@ -576,7 +595,7 @@
         var bt = mk('div', 'display:flex;gap:8px;flex:0 0 auto;margin-left:auto;align-items:center;'); bt.className = 'iv2-bt';
         var tag = mk('span', '', joined ? 'Joined' : 'Hidden'); tag.className = 'iv-tag';
         bt.appendChild(tag);
-        if (!joined) bt.appendChild(btn('Accept', false, function(){ openGroup(iv); }));
+        if (!joined) bt.appendChild(btn('Accept', false, function(){ openGroup(iv, this); }));
         row.appendChild(bt);
         box.appendChild(row);
       });
