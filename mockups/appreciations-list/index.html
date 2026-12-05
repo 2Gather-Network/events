@@ -47,20 +47,23 @@
   .ap-tabs{display:inline-flex;border:1.5px solid #1F699E;border-radius:99px;overflow:hidden;background:#fff;margin:8px 0 6px}
   .ap-tab{font:inherit;font-size:13px;font-weight:700;padding:8.5px 16px;border:0;border-radius:24px;background:#fff;color:#1F699E;cursor:pointer}
   .ap-tab[aria-selected=true]{background:#1F699E;color:#fff}
-  .ap-row{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid #DDE4EE}
-  .ap-row:first-child{border-top:0}
+  .crumbrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+  .crumbrow .breadcrumb{margin-bottom:0}
+  .cw-back{position:relative;display:inline-flex;align-items:center;height:34px;box-sizing:border-box;padding:0 16px;background:#fff;color:#1F699E;border:1.5px solid #fff;border-radius:24px;font:700 13px 'Nunito Sans','DM Sans',sans-serif;cursor:pointer}
+  .cw-back::after{content:"";position:absolute;inset:-5px}
+  .cw-back:hover,.cw-back:focus{background:#EEF2F7}
+  #rows{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .ap-row{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1.5px solid #DDE4EE;border-radius:14px;background:#fff;min-width:0}
+  #rows>.ap-note{grid-column:1/-1;margin:0}
+  .ap-hint{font-size:13.5px;color:#4B5A6D;margin:4px 0 12px}
+  .ap-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 0;font-size:14px;color:#4B5A6D}
+  @media(max-width:600px){#rows{grid-template-columns:1fr}}
   .ap-av{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;background:#1F699E;color:#fff;font-weight:800;font-size:18px}
   .ap-body{flex:1;min-width:0;overflow-wrap:anywhere}
   .ap-name{font-size:15px;font-weight:700;margin:0}
   .ap-date{font-size:13px;color:#4B5A6D;margin:2px 0 6px}
   .ap-line{font-size:14px;line-height:1.45;margin:2px 0 0;white-space:pre-line}
   .ap-on{font-size:13px;font-weight:700;color:#1F699E;margin:8px 0 0}
-  .ap-sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:4px;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:#1A2E42;cursor:pointer}
-  .ap-sw[disabled]{cursor:default;opacity:.6}
-  .ap-track{position:relative;display:inline-block;width:38px;height:22px;border-radius:11px;background:#C9D3DE;flex:none}
-  .ap-track::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff}
-  .ap-sw[aria-checked=true] .ap-track{background:#1F699E}
-  .ap-sw[aria-checked=true] .ap-track::after{left:19px}
   .ap-note{font-size:14px;margin:12px 0 0}
   .ap-note a{color:#1F699E;font-weight:700}
 </style>
@@ -69,11 +72,11 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E49B0F"/><stop offset="1" stop-color="#FFD84D"/></linearGradient><linearGradient id="gp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8A4584"/><stop offset="1" stop-color="#D5A8D0"/></linearGradient></defs></svg>
 <div class="wrap">
-  <div class="breadcrumb" id="crumb"></div>
+  <div class="crumbrow"><button type="button" class="cw-back" id="back" hidden>Back</button><div class="breadcrumb" id="crumb"></div></div>
   <p class="wait" id="wait"><span class="cw-loading">Loading information...</span></p>
   <div class="gr-card" id="form" hidden>
     <h3>Send appreciation</h3>
-    <p class="gr-hint">Big or small. They get an email. It shows on their profile only after they say yes.</p>
+    <p class="gr-hint">Big or small. They get an email. It shows on their profile. Your private message does not.</p>
     <div><span class="gr-chip" id="chip"></span></div>
     <p class="gr-q">How did they show up for you?</p>
     <p class="gr-hint" style="margin:0 0 8px">Pick any that fit.</p>
@@ -94,9 +97,11 @@
   <div class="gr-card" id="list" hidden>
     <h3>Appreciations</h3>
     <div class="ap-tabs" role="tablist"><button class="ap-tab" type="button" role="tab" id="tab-received">Received</button><button class="ap-tab" type="button" role="tab" id="tab-sent">Sent</button></div>
+    <p class="ap-hint" id="hint">Messages hidden on profiles</p>
     <p class="ap-upd" id="upd" role="status" hidden>Updating...</p>
     <p class="ap-note" id="lmsg" role="status" hidden></p>
     <div id="rows"></div>
+    <div class="ap-foot" id="foot" hidden><span id="count"></span><button class="gr-lk" type="button" id="moreList">More</button></div>
   </div>
 </div>
 <script>
@@ -145,7 +150,7 @@
     var sp = document.createElement('span'); sp.textContent = name || 'This person'; ch.appendChild(sp);
     paintPills();
   }
-  var DATA = null, TAB = 'received', FRESH = false, STORE = 'cw-rms-bm-last', DAY = 24 * 60 * 60 * 1000;
+  var DATA = null, TAB = 'received', FRESH = false, SHOWN = 10, STORE = 'cw-rms-bm-last', DAY = 24 * 60 * 60 * 1000;
   function stored() { try { var s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && s.who === ME) { return s; } localStorage.removeItem(STORE); } catch (e) {} return null; }
   function keep(d) {
     if (viewing()) { return; }
@@ -175,9 +180,10 @@
   }
   function drawList() {
     ['received', 'sent'].forEach(function (t) { $('tab-' + t).setAttribute('aria-selected', t === TAB ? 'true' : 'false'); });
-    var box = $('rows'); box.textContent = '';
+    var box = $('rows'); box.textContent = ''; $('foot').hidden = true;
     if (!DATA) { return; }
-    var items = TAB === 'sent' ? DATA.given : DATA.received;
+    var all = TAB === 'sent' ? DATA.given : DATA.received, items = all.slice(0, SHOWN);
+    if (all.length > 10) { $('count').textContent = 'Showing ' + items.length + ' of ' + all.length; $('moreList').hidden = items.length >= all.length; $('foot').hidden = false; }
     if (!items.length) { box.appendChild(el('p', 'ap-note', TAB === 'sent' ? 'You have not sent an appreciation yet.' : 'You have not received an appreciation yet.')); return; }
     items.forEach(function (it) {
       var row = el('div', 'ap-row'), body = el('div', 'ap-body');
@@ -186,34 +192,20 @@
       body.appendChild(el('p', 'ap-date', day(it.at)));
       [it.showedUpAs, it.resultsCreated, it.roleThisTime].forEach(function (a) { if (a && a.length) { body.appendChild(el('p', 'ap-line', a.join(', '))); } });
       if (it.note) { body.appendChild(el('p', 'ap-line', '\u201C' + it.note + '\u201D')); }
-      if (TAB === 'sent') { if (it.published) { body.appendChild(el('p', 'ap-on', 'On their profile')); } }
-      else if (it.key) { body.appendChild(toggle(it)); }
+      if (TAB === 'sent' && it.published) { body.appendChild(el('p', 'ap-on', 'On their profile')); }
       box.appendChild(row);
     });
   }
-  function toggle(it) {
-    var b = el('button', 'ap-sw'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', it.published ? 'true' : 'false');
-    b.disabled = !FRESH || !!it.saving;
-    b.appendChild(el('span', 'ap-track')); b.appendChild(el('span', '', 'Show on my profile'));
-    b.onclick = function () {
-      if (viewing()) { return; }
-      var on = !it.published; it.published = on; it.saving = true; listSay(''); drawList();
-      var done = function (ok) { it.saving = false; if (!ok) { it.published = !on; listSay('That did not save. Try again.'); } else { keep(DATA); } drawList(); };
-      fetch(GS_URL + '?action=showGratitude&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token()) + '&key=' + encodeURIComponent(it.key) + '&show=' + (on ? '1' : '0') + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
-        .then(function (r) { return r.json(); }).then(function (d) { done(!!d && d.status === 'ok'); }).catch(function () { done(false); });
-    };
-    return b;
-  }
   function openList(tab) {
     TAB = tab; FRESH = false; document.title = 'Appreciations · 2Appear';
-    var c = $('crumb'); c.innerHTML = '<a href="' + backHref() + '">My people</a> / <span class="now">Appreciations</span>';
+    var c = $('crumb'); c.innerHTML = '<a href="https://2appear.network/">Dashboard</a> / <a href="' + backHref() + '">My people</a> / <span class="now">Appreciation</span>'; $('back').hidden = false;
     $('form').hidden = true;
     if (!ME) { $('wait').hidden = true; $('list').hidden = false; document.querySelector('.ap-tabs').hidden = true; listSay('Sign in to see your appreciations.', true); return; }
     if (viewing()) { $('wait').textContent = 'Appreciation can only be seen as yourself.'; return; }
     DATA = saved();
     if (DATA) { $('wait').hidden = true; $('list').hidden = false; $('upd').hidden = false; drawList(); }
     else { $('wait').hidden = false; }
-    fetch(GS_URL + '?action=getMyAppreciations&all=1&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token()) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+    fetch(GS_URL + '?action=getMyAppreciations&all=1&allShow=1&appearId=' + encodeURIComponent(ME) + '&meToken=' + encodeURIComponent(token()) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
       .then(function (r) { return r.json(); }).then(function (d) {
         $('wait').hidden = true; $('list').hidden = false; $('upd').hidden = true;
         if (d && d.status === 'ok' && Array.isArray(d.received) && Array.isArray(d.given)) { DATA = { received: d.received, given: d.given }; FRESH = true; keep(DATA); }
@@ -222,8 +214,10 @@
         drawList();
       }).catch(function () { $('wait').hidden = true; $('list').hidden = false; $('upd').hidden = true; if (!DATA) { listSay('That did not load. Try again.'); } drawList(); });
   }
-  $('tab-received').onclick = function () { TAB = 'received'; drawList(); };
-  $('tab-sent').onclick = function () { TAB = 'sent'; drawList(); };
+  $('tab-received').onclick = function () { TAB = 'received'; SHOWN = 10; drawList(); };
+  $('tab-sent').onclick = function () { TAB = 'sent'; SHOWN = 10; drawList(); };
+  $('moreList').onclick = function () { SHOWN += 10; drawList(); };
+  $('back').onclick = function () { var r = ''; try { r = new URL(document.referrer).origin; } catch (e) {} if (r === location.origin && history.length > 1) { history.back(); } else { location.href = 'https://2appear.network/'; } };
   function start() {
     crumb('');
     if (!CODE) { openList(qp.get('tab') === 'sent' ? 'sent' : 'received'); return; }
