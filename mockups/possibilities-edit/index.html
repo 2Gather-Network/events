@@ -639,23 +639,31 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
   function mineList() {
     var h = crumb('', 'My possibilities') + '<div class="cw-card">' + updRow(['mine']) + '<h2 style="margin:0 0 4px;font-size:22px;font-weight:800">My possibilities</h2><p class="cw-fhelp">Only you see who responded to your shares and only as a count until you both say yes.</p><div class="sw"><span class="tg' + (S.mailOff ? '' : ' on') + '" role="switch" aria-checked="' + (S.mailOff ? 'false' : 'true') + '" tabindex="0" data-act="mail"></span><span>Email me when someone is interested in a possibility I share</span></div>' + (S.mm && S.mm.findMe ? '<div class="sw"><span class="tg' + (S.mm.findMe === 'on' ? '' : ' on') + '" role="switch" aria-checked="' + (S.mm.findMe === 'on' ? 'false' : 'true') + '" tabindex="0" data-act="findme"></span><span>Hide me from anonymous matches</span></div>' : '');
     if (S.mine === null) return h + (S.err ? '<div class="cw-status info">' + esc(S.err) + '</div>' : '<span class="cw-inload">Loading information...</span>') + '</div>' + otwCard();
-    if (!S.mine.length) return h + '<p class="cw-pq">You have not shared an opportunity yet</p><a class="cw-btn solid sm" data-act="share">Share a possibility</a></div>' + otwCard();
-    S.mine.forEach(function (p) {
-      h += '<div class="person" data-act="openmine" data-id="' + esc(p.postId) + '" style="cursor:pointer;grid-template-columns:1fr;margin-bottom:12px">' + shareCard(p, true) + '</div>';
-    });
+    var newest = function (k) { return function (a, b) { return (Date.parse(b[k]) || 0) - (Date.parse(a[k]) || 0); }; };
+    var live = S.mine.filter(function (x) { return !isArch(x); }).sort(newest('createdAt')), gone = S.mine.filter(isArch).sort(newest('closedAt'));
+    var row = function (p) { return '<div class="person" data-act="openmine" data-id="' + esc(p.postId) + '" style="cursor:pointer;grid-template-columns:1fr;margin-bottom:12px">' + shareCard(p, true) + '</div>'; };
+    if (!live.length) h += '<p class="cw-pq">You have not shared an opportunity yet</p><a class="cw-btn solid sm" data-act="share">Share a possibility</a>';
+    live.forEach(function (p) { h += row(p); });
+    if (gone.length) { h += '<p class="cw-pq" style="margin-top:26px">Archived</p>'; gone.forEach(function (p) { h += row(p); }); }
     return h + '</div>' + otwCard();
   }
-  function shareCard(p, counts) {
-      var raw = String(p.needs || niceTitle(p.title) || ''), cut = raw.indexOf(': '), first = '', rest = raw;
-      var sents = raw.replace(/^I'm (offering|seeking): /, function (m, v) { return (p.via === 'someone' ? 'I know someone ' + v : v.charAt(0).toUpperCase() + v.slice(1)) + ': '; }).split(/(?<=\.)\s+(?=[A-Z])/);
+  function isArch(p) { return /^archived/.test(String(p && p.status || '')); }
+  function dday(v, yr) { var t = new Date(v); if (!v || isNaN(t.getTime())) return ''; return t.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getMonth()] + (yr ? ' ' + t.getFullYear() : ''); }
+  function shareCard(p, counts, full) {
+      var raw = String(p.needs || niceTitle(p.title) || ''), some = p.via === 'someone', lvl = String((p.answers && p.answers.level) || '');
+      var sents = raw.replace(/^I'm (offering|seeking): /, function (m, v) { return (some ? (full ? 'They\'re ' : 'I know someone ') + v : v.charAt(0).toUpperCase() + v.slice(1)) + ': '; }).split(/(?<=\.)\s+(?=[A-Z])/);
+      if (lvl && sents[0]) sents[0] = sents[0].replace(/ (from a beginner|from someone experienced|from a guide|as a beginner|as an experienced person|as a guide)(?=\.?$)/, '').replace(/\.$/, '');
       var lines = sents.map(function (t, n) { var k = n === 0 ? t.indexOf(': ') : -1; return k > -1 ? '<b>' + esc(t.slice(0, k + 1)) + '</b>' + esc(t.slice(k + 1)) : esc(t); });
+      if (lvl) lines.splice(1, 0, '<b>' + (some ? 'Their level:' : 'Level:') + '</b> ' + esc(lvl));
       var ot = (p.ex || '').toString().replace(/\|/g, ', ');
       if (ot) lines.push('<b>Open to:</b> ' + esc(ot));
       var pc = (p.categories && p.categories.length ? p.categories : [p.category]).filter(Boolean); if (pc.length) lines.push('<b>' + (pc.length > 1 ? 'Categories' : 'Category') + ':</b> ' + esc(pc.join(', ')));
-      if (p.status === 'draft') lines.push('<span class="cw-savestat">Not published. No one sees it until you publish it.</span>');
+      var posted = p.status !== 'draft' && p.status !== 'archived-draft' ? dday(p.createdAt, true) : '';
+      if (full && posted) lines.push('<b>Posted:</b> ' + esc(posted));
+      if (p.status === 'draft' && !full) lines.push('<span class="cw-savestat">Not published. No one sees it until you publish it.</span>');
       var down = p.dir === 'Needed', ic = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1F699E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (down ? '<path d="M4 12v8h16v-8"/><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>' : '<path d="M4 15v4h16v-4"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/>') + '</svg>';
-      var who = p.via === 'someone' && p.viaName ? '<p style="margin:0 0 6px;font-size:14px">' + 'Only you see ' + esc(p.viaName) + '\'s name and photo.</p>' : '';
-      return who + '<div class="aof"><div class="scard" style="margin:0 0 6px"><span class="ico">' + ic + '</span><p>' + lines.join('<br>') + '</p></div></div>' + (counts ? '<p class="cw-savestat" style="margin:0">' + (p.status === 'draft' ? '' : p.responses + (p.responses === 1 ? ' person is' : ' people are') + ' interested. ' + p.questions + (p.questions === 1 ? ' question.' : ' questions.')) + '</p>' : '');
+      var who = p.via === 'someone' && p.viaName ? '<p style="margin:0 0 6px;font-size:' + (full ? 16 : 14) + 'px">' + 'Only you see ' + esc(p.viaName) + '\'s name and photo.</p>' : '';
+      return who + '<div class="aof"><div class="scard" style="margin:0 0 6px"><span class="ico">' + ic + '</span><p>' + lines.join('<br>') + '</p></div></div>' + (counts ? '<p class="cw-savestat" style="margin:0">' + (p.status === 'draft' || p.status === 'archived-draft' ? '' : p.responses + (p.responses === 1 ? ' person is' : ' people are') + ' interested. ' + p.questions + (p.questions === 1 ? ' question.' : ' questions.') + (posted ? ' Posted ' + esc(dday(p.createdAt)) : '')) + '</p>' : '');
   }
   function otwCard() {
     var o = S.otw;
@@ -679,29 +687,29 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     var p = S.mp;
     var h = '<div class="cw-breadcrumb">' + (fromDash() ? '<a href="https://2appear.network/dashboard/">Dashboard</a> / ' : '') + '<a href="/possibilities/">Possibilities</a> / <a href="/possibilities/?mine=1" data-act="mine">My shares</a> / <span class="now">' + esc(p ? shortTitle(p.title) : 'Opportunity') + '</span></div><div class="cw-card">' + (p ? updRow(['mine']) : '');
     if (!p) return h + (S.err ? '<div class="cw-status info">' + esc(S.err) + '</div>' : '<span class="cw-inload">Loading information...</span>') + '</div><div style="margin-top:16px"><a class="backb" data-act="mine">Back</a></div>';
-    h += '<div style="margin:8px 0 18px">' + shareCard(p, false) + '</div>';
-    if (p.status === 'draft') {
-      h += '<p class="cw-statement">Not published. No one sees it until you publish it.</p>';
-      if (S.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(S.note) + '</div>';
-      h += '<div class="row" style="margin-top:22px"><a class="cw-btn solid sm" data-act="pubsaved">' + (S.busy ? 'Saving...' : 'Publish and match') + '</a>' + (S.confirmDel ? '<a class="cw-btn ghost sm" data-act="del">Yes, take it down</a><a class="cw-btn ghost sm" data-act="delno">Keep it</a>' : '<a class="cw-btn ghost sm" data-act="edit">Edit</a><a class="cw-btn ghost sm" data-act="delask">Take this opportunity down</a>') + '</div></div>';
-      return h + '<div style="margin-top:16px"><a class="backb" data-act="mine">Back</a></div>';
-    }
-    h += updRow(['resp:' + p.postId]) + '<p class="cw-pq" style="font-size:18px">People who are interested</p><p class="cw-fhelp">You see the category and city only. Names and photos open to the two of you when you both say yes.</p>';
+    var arch = isArch(p), draft = p.status === 'draft';
+    h += '<div style="margin:8px 0 0">' + shareCard(p, false, true) + '</div>';
+    if (draft) h += '<p class="cw-statement" style="margin:14px 0 0">Not published. No one sees it until you publish it.</p>';
+    var btns = arch ? '<a class="cw-btn solid sm" data-act="unarch">' + (S.busy ? 'Saving...' : 'Put it back') + '</a>'
+      : S.confirmDel ? '<a class="cw-btn solid sm" data-act="arch">' + (S.busy ? 'Saving...' : 'Yes, archive it') + '</a><a class="cw-btn ghost sm" data-act="delno">Keep it</a>'
+      : (draft ? '<a class="cw-btn solid sm" data-act="pubsaved">' + (S.busy ? 'Saving...' : 'Publish and match') + '</a>' : '') + '<a class="cw-btn ghost sm" data-act="edit">Edit</a><a class="cw-btn ghost sm" data-act="delask">Archive this opportunity</a>';
+    h += '<div class="row" style="margin-top:16px">' + btns + '</div>';
+    if (S.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(S.note) + '</div>';
+    if (draft || p.status === 'archived-draft') return h + '</div><div style="margin-top:16px"><a class="backb" data-act="mine">Back</a></div>';
+    h += '<div style="margin-top:26px">' + updRow(['resp:' + p.postId]) + '</div><p class="cw-pq">People interested</p>';
     if (S.resp === null) h += '<div style="min-height:37px"><span class="cw-inload">Loading information...</span></div>';
-    else if (!S.resp.length) h += '<p class="cw-statement">No one has answered yet. You will get an email when someone is.</p>';
+    else if (!S.resp.length) h += '<p class="cw-statement">None yet.</p>';
     else S.resp.forEach(function (r) {
       h += '<div class="cw-fbox" style="margin:0 0 10px"><div class="tag">' + (r.categories || []).map(function (c) { return '<span class="cw-chip">' + esc(c) + '</span>'; }).join('') + (r.place ? '<span class="cw-chip">' + esc(r.place) + '</span>' : '') + '</div>';
       if (r.both) h += '<div class="cw-status info">You both said yes.</div>' + (p.via === 'someone' && p.viaFor && r.code ? '<div class="row" style="margin-top:8px"><a class="cw-btn solid sm" href="' + (location.pathname.indexOf('/mockups/') === 0 ? '/mockups/ux83/rms-people/people/' : '/people/') + encodeURIComponent(p.viaFor) + '/introduce#with=' + encodeURIComponent(r.code) + '&word=' + encodeURIComponent(String(p.title || '').replace(/^I know someone (seeking|offering): /i, '').replace(/\.$/, '')) + '">Make an introduction</a></div>' : '');
-      else h += '<div class="row" style="margin-top:8px"><a class="cw-btn solid sm" data-act="answer" data-id="' + esc(r.responseId) + '" data-v="TRUE">Yes, connect us</a><a class="cw-btn ghost sm" data-act="answer" data-id="' + esc(r.responseId) + '" data-v="FALSE">Not now</a></div>';
+      else if (!arch) h += '<div class="row" style="margin-top:8px"><a class="cw-btn solid sm" data-act="answer" data-id="' + esc(r.responseId) + '" data-v="TRUE">Yes, connect us</a><a class="cw-btn ghost sm" data-act="answer" data-id="' + esc(r.responseId) + '" data-v="FALSE">Not now</a></div>';
       h += '</div>';
     });
-    h += '<div style="margin-top:22px">' + updRow(['qs:' + p.postId]) + '</div><p class="cw-pq" style="font-size:18px;margin-top:0">Questions</p><p class="cw-fhelp">Questions come without a name.</p>';
+    h += '<div style="margin-top:22px">' + updRow(['qs:' + p.postId]) + '</div><p class="cw-pq">Questions</p>';
     if (S.qs === null) h += '<div style="min-height:37px"><span class="cw-inload">Loading information...</span></div>';
-    else if (!S.qs.length) h += '<p class="cw-statement">No questions.</p>';
-    else S.qs.forEach(function (q) { h += '<div class="cw-fbox" style="margin:0 0 10px"><p style="margin:0 0 8px">' + esc(q.text) + '</p><a class="cw-btn ghost sm" data-act="report" data-id="' + esc(q.questionId) + '">Report</a></div>'; });
-    if (S.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(S.note) + '</div>';
-    h += '<div class="row" style="margin-top:26px">' + (S.confirmDel ? '<span class="cw-savestat" style="align-self:center">This removes the post, every answer and every question.</span><a class="cw-btn solid sm" data-act="del">Yes, take it down</a><a class="cw-btn ghost sm" data-act="delno">Keep it</a>' : '<a class="cw-btn ghost sm" data-act="edit">Edit</a><a class="cw-btn ghost sm" data-act="delask">Take this opportunity down</a>') + '</div></div>';
-    return h + '<div style="margin-top:16px"><a class="backb" data-act="mine">Back</a></div>';
+    else if (!S.qs.length) h += '<p class="cw-statement">None yet.</p>';
+    else S.qs.forEach(function (q) { h += '<div class="cw-fbox" style="margin:0 0 10px"><p class="cw-statement" style="margin:0 0 8px">' + esc(q.text) + '</p><a class="cw-btn ghost sm" data-act="report" data-id="' + esc(q.questionId) + '">Report</a></div>'; });
+    return h + '</div><div style="margin-top:16px"><a class="backb" data-act="mine">Back</a></div>';
   }
   function groupList() {
     var h = crumb('', 'In your group') + '<div class="cw-card">' + updRow(['group:' + S.group]) + '<h2 style="margin:0 0 4px;font-size:22px;font-weight:800">Opportunities in your group</h2><p class="cw-fhelp">Only people in this group see these.</p>';
@@ -861,6 +869,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     else if (a === 'answer') { S.busy = true; send('answerOpportunityResponse', { responseId: t.getAttribute('data-id'), yes: v }).then(function (j) { S.busy = false; if (j && j.ok) { if (S.mp) openMine(S.mp.postId); } else { S.note = 'That did not save. Please try again.'; draw(); } }).catch(function () { S.busy = false; S.note = 'That did not save. Please try again.'; draw(); }); return; }
     else if (a === 'report') { S.busy = true; send('reportOpportunityQuestion', { questionId: t.getAttribute('data-id') }).then(function (j) { S.busy = false; if (j && j.ok) { S.qs = (S.qs || []).filter(function (x) { return x.questionId !== t.getAttribute('data-id'); }); S.note = 'Reported. It is hidden now.'; } else S.note = 'That did not send. Please try again.'; draw(); }).catch(function () { S.busy = false; S.note = 'That did not send. Please try again.'; draw(); }); return; }
     else if (a === 'delask') S.confirmDel = true;
+    else if (a === 'arch' || a === 'unarch') { if (S.busy || !S.mp) return; var back = a === 'unarch', aid = S.mp.postId; S.busy = true; S.note = ''; draw(); send('archiveOpportunity', { postId: aid, back: back ? '1' : '' }).then(function (j) { S.busy = false; S.confirmDel = false; if (j && j.ok) { pcDrop('mine'); S.list = null; if (back) { S.mp.status = j.status || 'open'; S.mp.closedAt = ''; fetchMine(); draw(); } else { setMine('1'); S.screen = 'mine'; loadMine(); } } else { S.note = 'That did not work. Please try again.'; draw(); } }).catch(function () { S.busy = false; S.note = 'That did not work. Please try again.'; draw(); }); return; }
     else if (a === 'edit') { if (!S.mp) return; S.editP = S.mp; S.addDir = S.mp.dir === 'Needed' ? 'seek' : 'offer'; S.addSome = S.mp.via === 'someone'; S.addm = null; S.screen = 'share'; S.note = ''; window.scrollTo(0, 0); }
     else if (a === 'delno') S.confirmDel = false;
     else if (a === 'del') { S.busy = true; send('deleteOpportunity', { postId: S.mp.postId }).then(function (j) { S.busy = false; if (j && j.ok) { setMine('1'); S.screen = 'mine'; S.confirmDel = false; S.list = null; loadMine(); } else { S.note = 'That did not work. Please try again.'; draw(); } }).catch(function () { S.busy = false; S.note = 'That did not work. Please try again.'; draw(); }); return; }
