@@ -206,6 +206,9 @@
     a:not(.btn):visited { color: var(--primary); }
   </style>
   <script src="/nav/identity.js?v=84"></script>
+<script src="/nav/saved-copy.js?v=1"></script>
+<style>.cw-ev-upd{color:#1F699E;font-size:14px;font-weight:400;text-align:right;margin:0 0 10px;animation:cw-ev-breathe 1.6s ease-in-out infinite;}@keyframes cw-ev-breathe{0%,100%{opacity:1}50%{opacity:.62}}</style>
+<style>html.cw-ev-stale #card button{visibility:hidden;}html.cw-ev-stale #cwh-wait-acts{display:none;}#card .card-body > #cw-ev-upd{order:4;align-self:stretch;}</style>
 <script src="/nav/hi-links.js?v=2" defer></script>
 <script src="/nav/event-categories.js?v=1"></script>
 <script src="/nav/event-star.js?v=3"></script>
@@ -221,7 +224,7 @@
 <div id="topnav" style="width:100%;max-width:560px;margin:0 auto;"></div>
 <div class="card" id="card">
   <div class="loading" id="ev-loading">
-    <span class="cw-loading">Loading this event</span>
+    <span class="cw-loading">Updating...</span>
   </div>
 </div>
 <script>
@@ -243,8 +246,8 @@
       return;
     }
     el.textContent = [
-      "Loading this event",
-      "Loading this event",
+      "Updating...",
+      "Updating...",
       priv ? "Checking that you can see this event\u2026" : "Still getting the details\u2026",
       priv ? "Almost there. Private events take a bit longer to open\u2026" : "Almost there\u2026",
       "Still working on it. Thanks for waiting\u2026"
@@ -468,6 +471,24 @@ function _recurWords(ev) {
 }
 
 const GS_URL = "https://cw-api-gate.jessieupp.workers.dev";
+var _evUpdOn = {}, _evUpdStale = {};
+function _evUpd(name, on, stale) {
+  if (on) { _evUpdOn[name] = 1; if (stale) { _evUpdStale[name] = 1; } } else { delete _evUpdOn[name]; delete _evUpdStale[name]; }
+  _evUpdPaint();
+}
+function _evUpdPaint() {
+  var busy = false; try { busy = (typeof isLoadingData !== "undefined") && isLoadingData; } catch (e) {}
+  var show = !busy && Object.keys(_evUpdOn).length > 0;
+  var at = (function () { var h = document.querySelector("#card .evt-head-row"); return h && h.nextElementSibling; })(), u = document.getElementById("cw-ev-upd");
+  if (show && at && at.parentNode) {
+    if (!u) { u = document.createElement("p"); u.id = "cw-ev-upd"; u.className = "cw-ev-upd"; u.setAttribute("role", "status"); u.textContent = "Updating..."; }
+    if (u.nextSibling !== at) { at.parentNode.insertBefore(u, at); }
+  } else if (u) { u.remove(); }
+  try { document.documentElement.classList.toggle("cw-ev-stale", !!(show && Object.keys(_evUpdStale).length)); } catch (e) {}
+}
+function _evSavedGet(name, ok) { try { var s = window.cwSaved ? cwSaved.get(name) : null; return (s && (!ok || ok(s))) ? s : null; } catch (e) { return null; } }
+function _evSavedPut(name, d) { try { if (window.cwSaved) { cwSaved.put(name, d); } } catch (e) {} }
+function _evSavedDrop(name) { try { if (window.cwSaved) { cwSaved.drop(name); } } catch (e) {} }
 
 function getMemberId() {
   if (window.CW && CW.me) {
@@ -1127,6 +1148,7 @@ window.claimPotluckAttendee=function(i){
 };
 
 function render(ev) {
+  try { setTimeout(_evUpdPaint, 0); } catch (e) {}
   if(!window._catsKicked){ window._catsKicked=true; loadCategories().then(function(){ if(_currentEv) render(_currentEv); }); }  
   const today = new Date(); today.setHours(0,0,0,0);
   const eventDay = ev.date ? new Date((ev.endDate && ev.endDate > ev.date ? ev.endDate : ev.date) + "T00:00:00") : null;
@@ -3397,8 +3419,13 @@ function loadWhoIsGoing() {
   }
   if (!force && _wigDone && _wigDone.ev === ev && Date.now() - _wigDone.at < 60000) return _loadWhoIsGoingNow(_wigDone.data);
   const run = { ev: ev, p: null, again: false, paint: false };
-  run.p = _loadWhoIsGoingNow().then(function (data) { if (data) _wigDone = { ev: ev, at: Date.now(), data: data }; }, function () {})
+  if (!force && !(_wigDone && _wigDone.ev === ev)) {
+    const _sg = _evSavedGet("ev-going-" + ev, function (s) { return Array.isArray(s.attendees); });
+    if (_sg) { _loadWhoIsGoingNow(_sg); _evUpd("going", true); }
+  }
+  run.p = _loadWhoIsGoingNow().then(function (data) { if (data) { _wigDone = { ev: ev, at: Date.now(), data: data }; if (Array.isArray(data.attendees)) { _evSavedPut("ev-going-" + ev, { count: data.count, attendees: data.attendees.map(function (a) { return { name: a.name, photo: a.photo, appearId: a.appearId, vanity: a.vanity, code: a.code, noLink: a.noLink }; }) }); } } }, function () {})
     .then(function () {
+      _evUpd("going", false);
       if (_wigRun === run) _wigRun = null;
       if (run.again) { _wigForce = true; return loadWhoIsGoing(); }
       if (run.paint && _wigDone && _wigDone.ev === ev) return _loadWhoIsGoingNow(_wigDone.data);
@@ -3574,6 +3601,10 @@ async function _loadSharedNotes(force) {
   if (!area) return;
   if (!force && (_notesLoading || area.dataset.for === eid + "|" + me)) return;
   _notesLoading = true;
+  if (!area.dataset.for && !area.value) {
+    var _sn = _evSavedGet("ev-notes-" + eid, function (s) { return typeof s.notes === "string"; });
+    if (_sn) { area.value = _sn.notes; area.placeholder = ""; _evUpd("notes", true); }
+  }
   try {
     var d = await jsonp({ action: "getSharedNotes", eventId: eid, appearId: me, t: Date.now() });
     area = document.getElementById("shared-notes-area"); btn = document.getElementById("save-notes-btn");
@@ -3585,6 +3616,7 @@ async function _loadSharedNotes(force) {
       area.value = d.notes || "";
       area.dataset.saved = area.value;
       area.placeholder = "";
+      _evSavedPut("ev-notes-" + eid, { notes: area.value });
       var viewing = false;
       try { viewing = _socWho().viewing; } catch (e) {}
       area.disabled = viewing;
@@ -3600,6 +3632,7 @@ async function _loadSharedNotes(force) {
     _notesSay("The notes did not load. Refresh to try again.");
   } finally {
     _notesLoading = false;
+    _evUpd("notes", false);
   }
 }
 function _notesOpen(open) {
@@ -3632,6 +3665,7 @@ async function saveSharedNotes() {
       _notesBase = d.base || "";
       area.value = d.notes != null ? d.notes : notes;
       area.dataset.saved = area.value;
+      _evSavedPut("ev-notes-" + String(_currentEv.id), { notes: area.value });
       const msg = document.getElementById("notes-saved-msg");
       if (msg) { msg.style.display = "inline"; setTimeout(() => msg.style.display = "none", 2500); }
     } else if (d && d.code === "changed") {
@@ -3823,15 +3857,26 @@ async function init() {
     if (_h && String(_h.id) === id && _h.row && (Date.now() - (Number(_h.at) || 0)) < 10 * 60 * 1000) { _fresh = _h.row; }
   } catch (e) {}
   if (_fresh) { try { render(toEv(_fresh)); } catch (e) {} }
+  let _kept = null, _rowRaw = null;
+  if (!_fresh) {
+    _kept = _evSavedGet("ev-one-" + id, function (s) { return s && String(s.id) === id; });
+    if (_kept) {
+      if (document.readyState === "loading") { await new Promise(function (r) { document.addEventListener("DOMContentLoaded", r, { once: true }); }); }
+      try { render(toEv(_kept)); _evUpd("one", true, true); } catch (e) { _kept = null; }
+    }
+  }
+  const _keptGone = function () { _evSavedDrop("ev-one-" + id); _evUpd("one", false); };
   try {
     const data = await fetchEvents(id, !!_fresh);
     const _rawRow = (data.events||[]).find(r => String(r.id) === id);
     if (_rawRow && String(_rawRow.archived).toLowerCase() === "true") {
+      _keptGone();
       try { sessionStorage.removeItem("cw-ev-fresh"); } catch (e) {}
       showError("This event was deleted.");
       return;
     }
     let ev = (data.events||[]).filter(r=>r.id).map(toEv).find(e=>e.id===id);
+    if (ev) { _rowRaw = _rawRow; }
     let _signinLapsed = false, _oneFailed = false;
     if (ev && _fresh) { try { sessionStorage.removeItem("cw-ev-fresh"); } catch (e) {} }
     if (!ev) {
@@ -3853,7 +3898,7 @@ async function init() {
             const oneRes = await fetch(GS_URL + "?action=getEventById&id=" + encodeURIComponent(id) + "&appearId=" + encodeURIComponent(_me) + "&nocache=1&t=" + Date.now(), _oneAc ? { signal: _oneAc.signal } : undefined);
             const one = await oneRes.json();
             if (_oneCap) clearTimeout(_oneCap);
-            if (one && one.event && one.event.row && String(one.event.row.id) === id) { ev = toEv(one.event.row); }
+            if (one && one.event && one.event.row && String(one.event.row.id) === id) { ev = toEv(one.event.row); _rowRaw = one.event.row; }
             else if (one && one.signinNeeded) { _signinLapsed = true; }
             else if (!one || one.status === "error" || (!one.event && one.found !== false)) { _oneFailed = true; }
           } catch (e) { _oneFailed = true; }
@@ -3863,11 +3908,14 @@ async function init() {
           const mine = await mineRes.json();
           if (mine && mine.status === "ok" && Array.isArray(mine.events)) {
             ev = mine.events.filter(r=>r.id).map(toEv).find(e=>e.id===id);
+            if (ev) { _rowRaw = mine.events.filter(r=>r.id && String(r.id) === id)[0] || null; }
           }
         }
       } catch (e) {}
     }
     if (!ev && _fresh) { return; }   
+    if (!ev && _kept && _oneFailed && !_signinLapsed) { _evUpd("one", false); return; }
+    if (!ev) { _keptGone(); }
     if (!ev && _oneFailed && !_signinLapsed) {
       document.getElementById("card").innerHTML = '<div class="error">This event did not load. The server is slow right now, so it may just need another try.'
         + '<br><br><a href="" onclick="location.reload();return false;" style="color:var(--primary);font-weight:700;">Try again</a>'
@@ -3890,8 +3938,11 @@ async function init() {
         .catch(function () {});
     }
     render(ev);
+    if (_rowRaw && String(_rowRaw.id) === id) { _evSavedPut("ev-one-" + id, _rowRaw); }
+    _evUpd("one", false);
   } catch(e) {
     if (_fresh) return;   
+    if (_kept) { _evUpd("one", false); return; }
     showError("Could not load event. Please try again.");
   }
 }

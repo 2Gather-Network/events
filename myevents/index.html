@@ -606,6 +606,9 @@ html { padding-top:env(safe-area-inset-top, 0px); padding-left:env(safe-area-ins
   html.cw-edit-min .manage-grid, .manage-grid.cw-posting { grid-template-columns:minmax(0,1fr) !important; }
 </style>
   <script src="/nav/identity.js?v=84"></script>
+<script src="/nav/saved-copy.js?v=1"></script>
+<style>.cw-ev-upd{color:#1F699E;font-size:14px;font-weight:400;text-align:right;margin:0 0 10px;animation:cw-ev-breathe 1.6s ease-in-out infinite;}@keyframes cw-ev-breathe{0%,100%{opacity:1}50%{opacity:.62}}</style>
+<style>html.cw-ev-stale #manage-list .mrow button,html.cw-ev-stale #manage-list .me-card-db{visibility:hidden;}</style>
 <script src="/nav/hi-links.js?v=2" defer></script>
 <script src="/nav/loadlog.js?v=3"></script>
 <script src="/nav/event-categories.js?v=1"></script>
@@ -1833,6 +1836,27 @@ function syncCancelledOccurrences(eventsData) {
 }
 
 const GS_URL = "https://cw-api-gate.jessieupp.workers.dev";
+var _evUpdOn = {}, _evUpdStale = {};
+function _evUpd(name, on, stale) {
+  if (on) { _evUpdOn[name] = 1; if (stale) { _evUpdStale[name] = 1; } } else { delete _evUpdOn[name]; delete _evUpdStale[name]; }
+  _evUpdPaint();
+}
+function _evUpdPaint() {
+  var show = Object.keys(_evUpdOn).length > 0;
+  var at = document.getElementById("manage-list"), u = document.getElementById("cw-ev-upd");
+  if (show && at && at.parentNode) {
+    if (!u) { u = document.createElement("p"); u.id = "cw-ev-upd"; u.className = "cw-ev-upd"; u.setAttribute("role", "status"); u.textContent = "Updating..."; }
+    if (u.nextSibling !== at) { at.parentNode.insertBefore(u, at); }
+  } else if (u) { u.remove(); }
+  try { document.documentElement.classList.toggle("cw-ev-stale", !!(show && Object.keys(_evUpdStale).length)); } catch (e) {}
+}
+function _evSavedGet(name, ok) { try { var s = window.cwSaved ? cwSaved.get(name) : null; return (s && (!ok || ok(s))) ? s : null; } catch (e) { return null; } }
+function _evSavedPut(name, d) { try { if (window.cwSaved) { cwSaved.put(name, d); } } catch (e) {} }
+function _evSavedDrop(name) { try { if (window.cwSaved) { cwSaved.drop(name); } } catch (e) {} }
+var _evCalHad = false, _evCatsP = null;
+function _evCalOk(s) { return Array.isArray(s.events) && s.events.length > 0; }
+async function _evCalFresh() { const d = await fetchEvents(); if (d && _evCalOk(d)) { _evSavedPut("ev-cal", d); } return d; }
+function _evViewing() { try { return !!(window.CW && CW.me && CW.me().viewing); } catch (e) { return true; } }
 
 
 const WORKER_URL = "https://findatime.jessieupp.workers.dev/";
@@ -2561,7 +2585,7 @@ async function bulkPost() {
       btn.disabled = false; _bulkRender(); return;
     }
     try { _cwWrote(); } catch (err2) {}
-    try { sessionStorage.removeItem('cw-manage-rail-' + me); } catch (err2) {}
+    try { sessionStorage.removeItem('cw-manage-rail-' + me); _evSavedDrop('ev-myevents'); } catch (err2) {}
     (ans.added || []).forEach(function (id) {
       _bulk.added.push(id);
       _bulk.found.forEach(function (e) {
@@ -2899,15 +2923,20 @@ function jsonp(params) {
 
 
 async function loadEvents() {
+  var _again = _evCalHad, _saved = _again ? null : _evSavedGet("ev-cal", _evCalOk);
   try {
-    showLoading(true);
-    events = [];
-    renderEvents();
-    await loadCategories();
-    renderServingFilter();
-    renderServingForm();
-    try { buildFormChips(); } catch (e) {}
-    const data = await fetchEvents();
+    showLoading(!_saved && !_again);
+    if (!_again) { events = []; renderEvents(); }
+    if (!_evCatsP) {
+      _evCatsP = loadCategories().then(function () {
+        renderServingFilter();
+        renderServingForm();
+        try { buildFormChips(); } catch (e) {}
+      });
+    }
+    if (!_saved) { await _evCatsP; }
+    if (_saved) { _evCalHad = true; await new Promise(function (r) { setTimeout(r, 0); }); }
+    const data = _saved || await _evCalFresh();
     const allRows = (data.events || []).filter(r => r.id).map(sheetToEv);
     RECURRING_EVENTS = allRows.filter(e => e.id.startsWith("rec-") && e.recurFreq && e.dayOfWeek);
     events = allRows.filter(e => !e.id.startsWith("rec-"));
@@ -2941,14 +2970,14 @@ async function loadEvents() {
     console.warn("Events load failed, retrying...", e);
     try {
       await new Promise(r => setTimeout(r, 2000));
-      const data = await fetchEvents();
+      const data = await _evCalFresh();
       const allRows = (data.events || []).filter(r => r.id).map(sheetToEv);
       RECURRING_EVENTS = allRows.filter(e => e.id.startsWith("rec-") && e.recurFreq && e.dayOfWeek);
       events = _keepFresh(allRows.filter(e => !e.id.startsWith("rec-")));
       syncCancelledOccurrences(events);
     } catch(e2) {
       console.warn("Events retry also failed - showing recurring events only", e2);
-      const bar = document.getElementById("loading-bar");
+      const bar = (_again || _saved) ? null : document.getElementById("loading-bar");
       if (bar) {
         bar.style.cssText = "display:block;background:#FFF8E7;border:1.5px solid #F0B429;border-radius:10px;padding:12px 16px;font-size:13px;color:#7B5800;text-align:center;margin-bottom:14px;";
         bar.textContent = "The events are taking longer than usual to arrive. Reload the page in a minute.";
@@ -2957,11 +2986,13 @@ async function loadEvents() {
   } finally {
     isLoadingData = false;
     showLoading(false);
+    if (_saved) { _evUpd("cal", true); } else if (_again) { _evUpd("cal", false); }
     populateHostFilter();
   populateVenueFilter();
     buildFilterLists();
     renderEvents();
-    checkEventLink();
+    if (!_again) { checkEventLink(); }
+    _evUpdPaint();
   }
 }
 
@@ -3148,6 +3179,7 @@ function _cwHandOff(ev, isNew) {
       kept[i] = Object.assign({}, kept[i], slim);
     } else { kept.push(slim); }
     sessionStorage.setItem(key, JSON.stringify(kept));
+    _evSavedPut("ev-myevents", kept);
   } catch (e) {}
 }
 async function apiDelete(id) {
@@ -4592,9 +4624,21 @@ function loadEditForm(id) {
   const count = document.getElementById("registrations-count");
   var _regOn = String(ev.interestedEnabled || "off").trim().toLowerCase() !== "off";
   if (panel && list && !found.isRecurring) {
+    const _attKey = "ev-att-" + ev.id;
+    const _attUpd = function (on) {
+      var u = document.getElementById("cw-att-upd");
+      if (on) {
+        if (!u) { u = document.createElement("p"); u.id = "cw-att-upd"; u.className = "cw-ev-upd"; u.setAttribute("role", "status"); u.textContent = "Updating..."; }
+        if (list.parentNode && u.nextSibling !== list) { list.parentNode.insertBefore(u, list); }
+      } else if (u) { u.remove(); }
+    };
+    const _attSaved = _evSavedGet(_attKey, function (s) { return Array.isArray(s.attendees) && s.attendees.length > 0; });
+    let _attDraw = null;
+    if (_attSaved) { Promise.resolve().then(function () { try { _attDraw(_attSaved); _attUpd(true); } catch (e) {} }); }
     fetch(GS_URL + "?action=getAttendees&eventId=" + encodeURIComponent(ev.id) + "&appearId=" + encodeURIComponent((function () { try { return getRealMemberId() || ""; } catch (e) { return ""; } })()))
       .then(r => r.json())
-      .then(data => {
+      .then(function (data) { _attUpd(false); if (data && Array.isArray(data.attendees)) { if (data.attendees.length) { _evSavedPut(_attKey, { attendees: data.attendees.map(function (a) { return { name: a.name, isHost: a.isHost, profileUrl: a.profileUrl, vanity: a.vanity, code: a.code, pageLink: a.pageLink, seenAs: a.seenAs }; }) }); } else { _evSavedDrop(_attKey); } } return data; })
+      .then(_attDraw = data => {
         const attendees = (data.attendees || []);
         let html = "";
         if (attendees.length > 0) {
@@ -4618,6 +4662,8 @@ function loadEditForm(id) {
         }
       })
       .catch(() => {
+        _attUpd(false);
+        if (_attSaved) { return; }
         if (entries.length > 0) {
           list.innerHTML = entries.map(e => `<div style="font-size:13px;color:#1e3a8a;padding:6px 10px;background:rgba(255,255,255,0.7);border-radius:6px;">${esc(e)}</div>`).join("");
           count.textContent = entries.length + (entries.length === 1 ? " person" : " people");
@@ -7300,6 +7346,7 @@ async function deleteEvent() {
     if (Array.isArray(_kl)) {
       sessionStorage.setItem(_mk, JSON.stringify(_kl.filter(function (k) { return !k || String(k.id) !== String(editingId); })));
     }
+    _evSavedDrop("ev-myevents");
   } catch (e) {}
   if (delRes && delRes.status === 'error') {
     if (goneEv && !events.some(e => e.id === goneEv.id)) { events.push(goneEv); }
@@ -7853,6 +7900,10 @@ if (_editWanted) {
 }
 
 var _feedJob = loadEvents();
+window._evFeedP = _feedJob.then(function () {
+  if (!_evCalHad) { return null; }
+  return loadEvents().then(function () { try { if (window._evFeedAgain) { window._evFeedAgain(); } } catch (e) {} });
+}).then(function () { window._evFeedP = null; }, function () { window._evFeedP = null; });
 _feedJob.then(() => {
   const editId = new URLSearchParams(window.location.search).get("edit");
   if (editId) {
@@ -9805,12 +9856,12 @@ function selectInterestSuggestion(val) {
     var _waitingSubmit = async function () {
       var self = this, args = arguments;
       var fresh = false;
-      try { fresh = !editingId && isLoadingData && !!window._feedJob; } catch (e) {}
+      try { fresh = !editingId && (isLoadingData || !!window._evFeedP) && !!window._feedJob; } catch (e) {}
       if (fresh) {
         var b = document.getElementById('submit-btn');
         var was = b ? b.textContent : '';
         if (b) { b.disabled = true; b.textContent = 'Checking...'; }
-        try { await window._feedJob; } catch (e) {}
+        try { await window._feedJob; await window._evFeedP; } catch (e) {}
         if (b) { b.disabled = false; b.textContent = was; }
       }
       return _origSubmit.apply(self, args);
@@ -9838,14 +9889,20 @@ function selectInterestSuggestion(val) {
 
     var KEEP = 'cw-manage-rail-' + me;
     var kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); } catch (e) {}
+    if (!_evViewing()) {
+      try { kept = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); } catch (e) {}
+      if (!(Array.isArray(kept) && kept.length)) { kept = _evSavedGet('ev-myevents', function (s) { return Array.isArray(s) && s.length > 0; }); }
+      var _sr = _evSavedGet('ev-regs', function (s) { return Array.isArray(s.registrations); });
+      if (_sr) { try { _regIds = _regLatestActive(_sr.registrations); } catch (e) {} }
+    }
     try {
       var _bmKept = JSON.parse(localStorage.getItem('cw-bm-events-' + me) || 'null');
       if (Array.isArray(_bmKept) && _bmKept.length) {
         _bookmarkIds = _bmKept.map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean);
       }
     } catch (e) {}
-    if (kept && kept.length) { _railPainted = true; _mineIn = true; _mineRows = kept; paintRail(kept, wantId); }
+    if (kept && kept.length) { _railPainted = true; _mineIn = true; _mineRows = kept; paintRail(kept, wantId); try { if (!wantId) { _paintPaneHead(pane); } } catch (e) {} _evUpd('mine', true, true); }
+    window._evFeedAgain = function () { _feedArrived(); if (_railPainted) { paintRail(allRows, selId); } };
 
     var _wroteAt = 0;
     try { _wroteAt = Number(sessionStorage.getItem('cw-wrote-at')) || 0; } catch (e) {}
@@ -9911,11 +9968,11 @@ function selectInterestSuggestion(val) {
     groupsJob.then(_askRegs)
       .catch(function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(_askRegs); })
       .then(function (rd) {
-        if (rd && Array.isArray(rd.registrations)) { _regIds = _regLatestActive(rd.registrations); }
-        else { _regFailed = true; }
+        if (rd && Array.isArray(rd.registrations)) { _regIds = _regLatestActive(rd.registrations); _regFailed = false; _evSavedPut('ev-regs', { registrations: rd.registrations }); }
+        else if (_regIds === null) { _regFailed = true; }
         if (_railPainted) { paintRail(allRows, selId); }
       })
-      .catch(function () { _regFailed = true; if (_railPainted) { paintRail(allRows, selId); } });
+      .catch(function () { if (_regIds === null) { _regFailed = true; } if (_railPainted) { paintRail(allRows, selId); } });
 
     try {
       if (window._feedJob && window._feedJob.then) {
@@ -9944,6 +10001,7 @@ function selectInterestSuggestion(val) {
     var rows = [], failed = false;
     var d = await railJob;   
     _mineIn = true;
+    _evUpd('mine', false);
     if (d && d.status === 'ok' && Array.isArray(d.events)) { rows = d.events; _mineRows = d.events; } else { failed = true; }
     _cancelledRows = (d && Array.isArray(d.cancelled)) ? d.cancelled.map(function (r) {
       r.cancelled = true; return r;
@@ -9971,13 +10029,15 @@ function selectInterestSuggestion(val) {
     }
     if (!failed) {
       try {
-        sessionStorage.setItem(KEEP, JSON.stringify(rows.map(function (r) {
+        var _slim = rows.map(function (r) {
           return { id: r.id, title: r.title, date: r.date, hostType: r.hostType,
                    cancelled: r.cancelled, recurFreq: r.recurFreq, dayOfWeek: r.dayOfWeek,
                    imageUrl: r.imageUrl, socializedByMe: r.socializedByMe === true,
                    createdAt: r.eventCreatedDate || r.createdAt || '', updatedAt: r.eventUpdatedDate || r.updatedAt || '',
                    venue: r.venue || '', location: r.location || '' };
-        })));
+        });
+        sessionStorage.setItem(KEEP, JSON.stringify(_slim));
+        if (_slim.length) { _evSavedPut('ev-myevents', _slim); } else { _evSavedDrop('ev-myevents'); }
       } catch (e) {}
     }
 
@@ -10043,14 +10103,23 @@ function selectInterestSuggestion(val) {
     var me=(typeof getRealMemberId==='function')?(getRealMemberId()||''):'';
     var box=document.getElementById('ev-invites');
     if(!me||!box||typeof GS_URL==='undefined')return;
-    fetch(GS_URL+'?action=getEventInvites&appearId='+encodeURIComponent(me)+'&t='+Date.now()).then(function(r){return r.json();}).then(function(d){
+    function draw(d){
       var l=(d&&d.status==='ok'&&Array.isArray(d.invites))?d.invites:[];
-      if(!l.length)return;
+      if(!l.length)return false;
       box.innerHTML='<h2 class="pane-head" style="margin:0 0 8px">Event invites</h2>'+l.map(function(iv){
         return '<a class="manage-row" style="text-decoration:none;display:block" href="/event/?id='+encodeURIComponent(iv.eventId)+'"><b>'+esc(iv.from)+'</b> invited you to <b>'+esc(iv.title||'an event')+'</b><br><span style="font-size:13px;color:#555">'+esc(when(iv))+'</span></a>';
       }).join('');
       box.hidden=false;
-    }).catch(function(){});
+      return true;
+    }
+    var kept=_evSavedGet('ev-inv',function(s){return s.status==='ok'&&Array.isArray(s.invites)&&s.invites.length>0;}),shown=false;
+    if(kept&&draw(kept)){shown=true;var u=document.createElement('p');u.className='cw-ev-upd';u.setAttribute('role','status');u.textContent='Updating...';var h=box.querySelector('h2');if(h&&h.nextSibling){box.insertBefore(u,h.nextSibling);}else{box.appendChild(u);}}
+    fetch(GS_URL+'?action=getEventInvites&appearId='+encodeURIComponent(me)+'&t='+Date.now()).then(function(r){return r.json();}).then(function(d){
+      var ok=d&&d.status==='ok'&&Array.isArray(d.invites);
+      if(ok){if(d.invites.length){_evSavedPut('ev-inv',d);}else{_evSavedDrop('ev-inv');}}
+      if(!draw(d)&&ok&&shown){box.innerHTML='';box.hidden=true;}
+      var w=box.querySelector('.cw-ev-upd');if(w){w.remove();}
+    }).catch(function(){var w=box.querySelector('.cw-ev-upd');if(w){w.remove();}});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
 })();
