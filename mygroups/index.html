@@ -949,16 +949,22 @@
   function _saveView(what, value){
     _viewTouched[what] = true;
     if (_viewingOther()) return;
-    fetch(GS_URL + '?action=setMyGroupsView&appearId=' + encodeURIComponent(meId) + '&' + what + '=' + encodeURIComponent(value) + '&nocache=1&t=' + Date.now()).catch(function(){});
+    fetch(GS_URL + '?action=setMyGroupsView&appearId=' + encodeURIComponent(meId) + '&' + what + '=' + encodeURIComponent(value) + '&nocache=1&t=' + Date.now(), { keepalive: true }).catch(function(){});
+  }
+  function _chosenHereLately(what){
+    try {
+      var at = what === 'sort' ? (JSON.parse(window.localStorage.getItem(_SORT_KEY) || 'null') || {}).at : window.localStorage.getItem(_PANE_KEY + '-at');
+      return Date.now() - Number(at || 0) < 10 * 60 * 1000;
+    } catch (e) { return false; }
   }
   function _takeView(v){
     if (!v || _viewingOther()) return false;
     var changed = false;
-    if (!_viewTouched.sort && /^(newest|oldest|size|name|starfirst)$/.test(v.sort || '') && v.sort !== _sort) {
+    if (!_viewTouched.sort && !_chosenHereLately('sort') && /^(newest|oldest|size|name|starfirst)$/.test(v.sort || '') && v.sort !== _sort) {
       _sort = v.sort; _sortChosen = true; changed = true;
       try { window.localStorage.setItem(_SORT_KEY, JSON.stringify({ key: _sort })); } catch (e) {}
     }
-    if (!_viewTouched.filter && !_invTouched && /^(all|member|hosted|starred)$/.test(v.filter || '')) {
+    if (!_viewTouched.filter && !_chosenHereLately('filter') && !_invTouched && /^(all|member|hosted|starred)$/.test(v.filter || '')) {
       try { window.localStorage.setItem(_PANE_KEY, v.filter); } catch (e) {}
       if (_pane === 'invites') _paneBefore = v.filter;
       else if (v.filter !== _pane) { _pane = v.filter; changed = true; }
@@ -984,7 +990,7 @@
       c.addEventListener('click', function(){
         _sort = o.key;
         _sortMenu(false);
-        try { window.localStorage.setItem(_SORT_KEY, JSON.stringify({ key: _sort })); } catch (e) {}
+        try { window.localStorage.setItem(_SORT_KEY, JSON.stringify({ key: _sort, at: Date.now() })); } catch (e) {}
         _saveView('sort', _sort);
         if (_pane === 'invites') { renderSort(); return; }
         renderRail();
@@ -1103,7 +1109,7 @@
     var b = document.getElementById('seg-' + pane);
     if (b) b.addEventListener('click', function(){
       _pane = pane; _invTouched = true;
-      try { window.localStorage.setItem(_PANE_KEY, pane); } catch (e) {}
+      try { window.localStorage.setItem(_PANE_KEY, pane); window.localStorage.setItem(_PANE_KEY + '-at', String(Date.now())); } catch (e) {}
       _saveView('filter', pane);
       showInvites(false);
       foldRail(false); renderRail();
