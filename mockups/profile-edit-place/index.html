@@ -3725,6 +3725,10 @@
       add.onclick=function(){ var t=el('div','pv-tag v2-qe-new'); box.insertBefore(t,add); open(sec,key,t,true); };
       box.appendChild(add);
     };
+    fn.addSkill=function(word){
+      sync('introSkills',null,word,['Add a level']);
+      return function(){ sync('introSkills',word,null,null); };
+    };
     fn.heart=function(card){ try{ var EMJ=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, cl=function(x){ return String(x||'').replace(EMJ,'').replace(/\s+/g,' ').trim().toLowerCase(); }, joys={}; card.querySelectorAll('.pv-section').forEach(function(sec){ var lb=sec.querySelector('.pv-section-label'); if(!lb||String(lb.textContent||'').trim()!=='What I enjoy') return; tilesOf(sec).forEach(function(t){ var n=cl(wordOf(t)); if(n) joys[n]=1; }); }); card.querySelectorAll('.pv-skills .pv-tag, .pv-skills .pv-sk-chip, .pv-sk-chips .pv-sk-chip, .v2-allskills .pv-tag').forEach(function(t){ var e=t.querySelector('.v2-pw')||t.querySelector('.pv-sk-cl')||t.querySelector('.pv-t > b')||t.querySelector('b'); var n=cl(e?e.textContent:''); if(n&&joys[n]) setHeart(t,true); }); }catch(e){} };
     return fn;
   })();
@@ -4013,14 +4017,34 @@
   function clean(w){ return String(w||'').replace(/[:|,+~]/g,' ').replace(/\s+/g,' ').trim().slice(0,60); }
   function skillSec(card){ var hit=null; card.querySelectorAll('.pv-section').forEach(function(sec){ if(hit) return; var lb=sec.querySelector('.pv-section-label'); var t=lb&&String(lb.textContent||'').trim(); if((t==='My skills'||t==='What I can do')&&sec.querySelector('.v2-qe-add')) hit=sec; }); return hit; }
   function onPage(sec){ var h={}; sec.querySelectorAll('.pv-tag .v2-pw, .pv-tag .pv-t > b, .pv-sk-chip .pv-sk-cl').forEach(function(b){ h[String(b.textContent||'').trim().toLowerCase()]=1; }); return h; }
+  function mine(card){
+    var can=[].slice.call(card.querySelectorAll('.v2-g2[data-wp="a"] .pv-section')).filter(function(x){ var l=x.querySelector('.pv-section-label'); return l&&/^What I can do$/.test(String(l.textContent||'').trim()); })[0];
+    var hdw=can&&can.querySelector('.pv-section-header'); if(!hdw) return null;
+    var cnt=hdw.querySelector('.pv-countlink,.pv-count,.v2-countbtn,.v2-countplain');
+    var open=el('button','v2-qe-btn v2-ok-open','My skills'); open.type='button'; open.setAttribute('aria-expanded','false');
+    var num=function(){ var m=cnt&&String(cnt.textContent||'').match(/\d+/); var n=m?m[0]:String(can.querySelectorAll('.pv-tags > .pv-tag:not(.v2-qe-new)').length); open.textContent='My skills '+n; };
+    num();
+    if(cnt){ cnt.style.setProperty('display','none','important'); try{ new MutationObserver(num).observe(cnt,{childList:true,characterData:true,subtree:true}); }catch(e){} }
+    var pane=el('div','v2-mypane'); pane.hidden=true;
+    var set=function(on){
+      pane.hidden=!on; open.setAttribute('aria-expanded',on?'true':'false');
+      if(cnt&&cnt.getAttribute('aria-expanded')!==null&&(cnt.getAttribute('aria-expanded')==='true')!==on) cnt.click();
+    };
+    open.onclick=function(){ set(pane.hidden); };
+    pane._shut=function(){ set(false); open.focus(); };
+    var at=hdw.querySelector('.v2-secpen'); while(at&&at.parentNode!==hdw) at=at.parentNode;
+    hdw.insertBefore(open,at);
+    hdw.parentNode.insertBefore(pane,hdw.nextSibling);
+    return pane;
+  }
   window.cwOldSkills=function(card){
     if(!card||card._oldSk) return;
     if(!ids()||(!tok()&&!demo)) return;
-    var sec=skillSec(card); if(!sec) return; try{ paste(card,sec); }catch(e){} card._oldSk=1;
+    var sec=skillSec(card); if(!sec) return; var pane=mine(card); if(!pane) return; try{ paste(card,sec,pane); }catch(e){} card._oldSk=1;
     var pcOn=false, pc=null;
     try{ var i0=ids(), m0=window.CWPC&&CWPC.me(); pcOn=!!(!demo&&i0&&m0&&String(i0.me).split('.').join('').toLowerCase()===m0&&String(i0.real).split('.').join('').toLowerCase()===m0); if(pcOn){ pc=CWPC.get('oldskills'); } }catch(e){}
     function show(d,stale){
-      card.querySelectorAll('.v2-oldsk,.v2-ok-open').forEach(function(o){ o.parentNode&&o.parentNode.removeChild(o); });
+      card.querySelectorAll('.v2-oldsk').forEach(function(o){ o.parentNode&&o.parentNode.removeChild(o); });
       if(!d||d.status!=='ok'||!Array.isArray(d.words)) return;
       var have=onPage(sec), words=[], seen={};
       d.words.forEach(function(w){ var c=clean(w), k=c.toLowerCase(); if(!c||seen[k]||have[k]) return; seen[k]=1; words.push(c); });
@@ -4041,32 +4065,39 @@
     });
   };
   function draw(card,sec,words){
-    var pick={}, box=el('div','v2-ok'); box.setAttribute('role','group'); box.setAttribute('aria-label','My skills');
+    var box=el('div','v2-ok'); box.setAttribute('role','group'); box.setAttribute('aria-label','My skills');
     box.classList.add('v2-oldsk');
     box.appendChild(el('div','v2-qe-lab'));
     
-    box.appendChild(el('p','v2-ok-sub','Only you can see these. Pick the ones to add to your skills. The ones you leave unpicked are removed when you add.'));
+    box.appendChild(el('p','v2-ok-sub','Only you can see these. Pick the ones to add to your skills.'));
     var top=el('div','v2-qe-l'); box.appendChild(top);
     var chips=el('div','v2-ok-chips'); box.appendChild(chips);
     var say=el('div','v2-qe-note'); say.setAttribute('role','status');
     var acts=el('div','v2-qe-acts'), left=el('div','v2-qe-l');
-    var all=el('button','v2-qe-btn','Select all'); all.type='button';
-    var none=el('button','v2-qe-btn','Select none'); none.type='button';
-    var orig=words.slice(), paints=[];
-    var add=el('button','v2-qe-btn solid',''); add.type='button';
-    top.appendChild(all); top.appendChild(none); acts.appendChild(left); acts.appendChild(add);
+    var orig=words.slice();
+    var done=el('button','v2-qe-btn solid','Done'); done.type='button'; acts.appendChild(left); acts.appendChild(done);
+    done.onclick=function(){ var pn=box.parentNode; if(pn&&pn._shut) pn._shut(); };
     box.appendChild(say); box.appendChild(acts);
-    function count(){ return words.filter(function(w){ return w&&pick[w.toLowerCase()]; }).length; }
-    function paintAdd(){ var n=count(); add.hidden=!n; add.textContent=n===1?'Add 1 to my skills':'Add '+n+' to my skills'; }
-    function chip(i){
+        function chip(i){
       var w=words[i], wrap=el('span','v2-ok-c'), pill=el('span','v2-ok-pill'), b=el('button','v2-ok-w',w), x=el('button','v2-ok-x','\u00d7'); b.type='button'; x.type='button';
-      var paint=function(){ var on=!!pick[words[i].toLowerCase()]; b.setAttribute('aria-pressed',on?'true':'false'); pill.classList.toggle('on',on); };
-      paints[i]=paint;
-      b.onclick=function(){ var k=words[i].toLowerCase(); if(pick[k]) delete pick[k]; else pick[k]=1; paint(); paintAdd(); say.textContent=''; };
+      b.onclick=function(){
+        var w1=words[i]; if(!w1) return; say.className='v2-qe-note'; say.textContent='';
+        if(demo){ say.textContent='This is a sample, so nothing was added.'; return; }
+        var QS=window.CWQuickSave; if(!QS||!window.cwQuick||!window.cwQuick.addSkill){ say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; return; }
+        var had=!!onPage(sec)[w1.toLowerCase()], undo=had?null:window.cwQuick.addSkill(w1);
+        words[i]=''; wrap.style.display='none';
+        var back=function(){ words[i]=w1; wrap.style.display=''; if(undo) undo(); say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; };
+        QS.run('joys',function(w){ var tx=w.document.getElementById('gp-intro-introSkills'); if(!tx) throw new Error('x'); var h={}; w.gpPickedWords('introSkills').forEach(function(x){ h[String(x).split(':')[0].trim().toLowerCase()]=1; }); if(h[w1.toLowerCase()]) return false; w.gpAddWord('introSkills',w1,'',tx); return true; })
+        .then(function(r){
+          if(r!=='ok'&&r!=='notes'&&r!=='dup'){ back(); return; }
+          try{ localStorage.setItem('cw-prof-fresh','1'); }catch(e){}
+          send('legacyKeywordsAnswer',{choice:'drop',word:orig[i]});
+        },back);
+      };
       x.setAttribute('aria-label','Remove '+w); x.title='Remove '+w;
       x.onclick=function(){
         x.disabled=true; say.className='v2-qe-note'; say.textContent='';
-        var gone=function(){ delete pick[words[i].toLowerCase()]; words[i]=''; paints[i]=null; if(wrap.parentNode) wrap.parentNode.removeChild(wrap); paintAdd(); if(!words.some(String)&&box.parentNode){ box.parentNode.removeChild(box); var ob=card.querySelector('.v2-ok-open'); if(ob&&ob.parentNode) ob.parentNode.removeChild(ob); } };
+        var gone=function(){ words[i]=''; if(wrap.parentNode) wrap.parentNode.removeChild(wrap); if(!words.some(String)&&box.parentNode) box.parentNode.removeChild(box); };
         if(demo){ gone(); return; }
         send('legacyKeywordsAnswer',{choice:'drop',word:orig[i]}).then(function(d){ if(d&&d.status==='ok'&&d.dropped){ gone(); return; } x.disabled=false; say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not remove these just now. Try again.'; });
       };
@@ -4075,42 +4106,14 @@
       pen.onclick=function(){
         var ed=el('span','v2-ok-ed'), inp=el('input','v2-qe-in'); inp.type='text'; inp.value=words[i]; inp.maxLength=60; inp.setAttribute('aria-label','Change '+words[i]);
         var ok=el('button','v2-qe-btn','Done'); ok.type='button'; ed.appendChild(inp); ed.appendChild(ok);
-        var done=function(){ var nw=clean(inp.value); if(!nw){ inp.focus(); return; } var ok2=words.every(function(x,j){ return j===i||x.toLowerCase()!==nw.toLowerCase(); }); if(!ok2){ say.textContent='That one is already in the list.'; inp.focus(); return; } delete pick[words[i].toLowerCase()]; words[i]=nw; pick[nw.toLowerCase()]=1; var nc=chip(i); wrap.parentNode.replaceChild(nc,wrap); ed.parentNode&&ed.parentNode.removeChild(ed); paintAdd(); say.textContent=''; };
+        var done=function(){ var nw=clean(inp.value); if(!nw){ inp.focus(); return; } var ok2=words.every(function(x,j){ return j===i||x.toLowerCase()!==nw.toLowerCase(); }); if(!ok2){ say.textContent='That one is already in the list.'; inp.focus(); return; } words[i]=nw; var nc=chip(i); wrap.parentNode.replaceChild(nc,wrap); ed.parentNode&&ed.parentNode.removeChild(ed); say.textContent=''; };
         ok.onclick=done; inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); done(); } });
         wrap.style.display='none'; wrap.parentNode.insertBefore(ed,wrap.nextSibling); inp.focus();
       };
-      paint(); wrap.appendChild(pill); wrap.appendChild(pen); return wrap;
+      wrap.appendChild(pill); wrap.appendChild(pen); return wrap;
     }
     words.forEach(function(w,i){ chips.appendChild(chip(i)); });
-    paintAdd();
-    function busy(on){ [all,none,add].forEach(function(b){ b.disabled=on; }); }
-    function setAll(on){ words.forEach(function(w,i){ if(!w) return; if(on) pick[w.toLowerCase()]=1; else delete pick[w.toLowerCase()]; if(paints[i]) paints[i](); }); paintAdd(); say.textContent=''; }
-    all.onclick=function(){ setAll(true); };
-    none.onclick=function(){ setAll(false); };
-    add.onclick=function(){
-      var picks=words.filter(function(w){ return w&&pick[w.toLowerCase()]; }); if(!picks.length) return;
-      busy(true); say.className='v2-qe-note'; say.textContent='Adding…';
-      if(demo){ say.textContent='This is a sample, so nothing was added.'; busy(false); return; }
-      var QS=window.CWQuickSave; if(!QS){ busy(false); say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; return; }
-      QS.run('joys',function(w){ var tx=w.document.getElementById('gp-intro-introSkills'); if(!tx) throw new Error('x'); var h={}; w.gpPickedWords('introSkills').forEach(function(x){ h[String(x).split(':')[0].trim().toLowerCase()]=1; }); var n=0; picks.forEach(function(p){ if(h[p.toLowerCase()]) return; w.gpAddWord('introSkills',p,'',tx); h[p.toLowerCase()]=1; n++; }); return n?true:false; })
-      .then(function(r){
-        if(r!=='ok'&&r!=='notes'&&r!=='dup'){ busy(false); say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; return; }
-        return send('legacyKeywordsAnswer',{choice:'add',added:picks.length}).then(function(){ try{ localStorage.setItem('cw-prof-fresh','1'); }catch(e){} window.location.reload(); });
-      });
-    };
-    var can=[].slice.call(card.querySelectorAll('.v2-g2[data-wp="a"] .pv-section')).filter(function(x){ var l=x.querySelector('.pv-section-label'); return l&&/^What I can do$/.test(String(l.textContent||'').trim()); })[0];
-    var hdw=can&&can.querySelector('.pv-section-header');
-    if(hdw){
-      var open=el('button','v2-qe-btn v2-ok-open','My skills'); open.type='button';
-      var setOpen=function(on){ box.hidden=!on; open.setAttribute('aria-expanded',on?'true':'false'); };
-      open.onclick=function(){ setOpen(box.hidden); };
-      var cnt=hdw.querySelector('.pv-countlink,.pv-count,.v2-countlink,.v2-secpen');
-      while(cnt&&cnt.parentNode!==hdw) cnt=cnt.parentNode;
-      if(cnt) cnt.style.marginLeft='0';
-      hdw.insertBefore(open,cnt); setOpen(!!card._oldSkOpen);
-      open.addEventListener('click',function(){ card._oldSkOpen=!box.hidden; });
-      hdw.parentNode.insertBefore(box,hdw.nextSibling);
-    } else { var hd=sec.querySelector('.pv-section-header'); sec.insertBefore(box,hd?hd.nextSibling:sec.firstChild); }
+    var pane=card.querySelector('.v2-mypane'); if(pane){ box.style.margin='10px 0 0'; pane.insertBefore(box,pane.firstChild); }
   }
   var LEAD=/^(and|also|so|care about|caring about|learning about|getting into|about|i|i'm|im|i am|i've|ive|been|really|like|love|enjoy|into|interested in|interest in|my|the|a|an|some|lots of|things like|stuff like|especially)\s+/i;
   var known=null, knownP=null;
@@ -4140,10 +4143,10 @@
     });
     return {found:found,fresh:fresh};
   }
-  function paste(card,sec){
-    if(sec._paste) return; var tags=sec.querySelector('.pv-tags'); if(!tags) return; sec._paste=1;
+  function paste(card,sec,pane){
+    if(sec._paste) return; sec._paste=1;
     var wrap=el('div','v2-pa'), open=el('button','v2-qe-btn','Add notes instead'); open.type='button'; open.setAttribute('aria-expanded','false');
-    wrap.appendChild(open); tags.parentNode.insertBefore(wrap,tags.nextSibling);
+    wrap.appendChild(open); wrap.style.marginBottom='12px'; pane.appendChild(wrap);
     open.onclick=function(){
       var box=el('div','v2-ok'); box.setAttribute('role','group'); box.setAttribute('aria-label','Add notes');
       box.appendChild(el('p','v2-ok-sub','Paste anything: a list with commas, a few sentences, or a resume. We’ll pick out skills from it and nothing is added until you tap it.'));
