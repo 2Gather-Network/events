@@ -1,5 +1,6 @@
 (function () {
   var START_MENU_ON = true;
+  var MENU_ACCT_ON = false;
   window.CW = window.CW || {};
   window.CW.menuOpen = function (key) {
     try {
@@ -548,13 +549,63 @@
       } catch (e) {}
       try { return START_MENU_ON || localStorage.getItem('cw-menu-start-test') === '1'; } catch (e) { return START_MENU_ON; }
     }
+    function menuAcctOn() {
+      try {
+        var mq = new URLSearchParams(location.search).get('menuacct');
+        if (mq === '1') { localStorage.setItem('cw-menu-acct-test', '1'); }
+        if (mq === '0') { localStorage.removeItem('cw-menu-acct-test'); }
+        return MENU_ACCT_ON || localStorage.getItem('cw-menu-acct-test') === '1';
+      } catch (e) { return MENU_ACCT_ON; }
+    }
+    function menuAcctWho() {
+      try {
+        if (String(sessionStorage.getItem('cw-view-as') || '').trim()) { return ''; }
+        return String(localStorage.getItem('cw-id') || '').trim();
+      } catch (e) { return ''; }
+    }
+    function menuAcctSaved() {
+      try {
+        var who = menuAcctWho(), got = JSON.parse(localStorage.getItem('cw-menu-acct') || 'null');
+        return (who && got && got.who === who && got.keys) ? got : null;
+      } catch (e) { return null; }
+    }
+    function menuAcctRefresh() {
+      var who = menuAcctWho(), tok = '';
+      try { tok = String(localStorage.getItem('cw-token') || ''); } catch (e) {}
+      if (!who || !tok) { return; }
+      var had = menuAcctSaved();
+      if (had && Date.now() - (had.at || 0) < 600000) { return; }
+      var keys = {}, left = 2, failed = false;
+      function done() {
+        if (--left > 0 || failed) { return; }
+        try { localStorage.setItem('cw-menu-acct', JSON.stringify({ who: who, at: Date.now(), keys: keys })); } catch (e) {}
+      }
+      fetch('https://cw-api-gate.jessieupp.workers.dev/?action=getMenuSections&appearId=' + encodeURIComponent(who) + '&meToken=' + encodeURIComponent(tok) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || d.status !== 'ok' || d.known !== true) { failed = true; return; }
+          ['profile', 'people', 'groups', 'possibilities'].forEach(function (k) { keys[k] = d[k] === true; });
+          done();
+        }).catch(function () { failed = true; });
+      var MSG = 'https://cw-messages.jessieupp.workers.dev', sk = 'cw-msg-session-' + who;
+      var sess = (function () { try { var kept = sessionStorage.getItem(sk) || ''; if (kept && parseInt(kept.split('.')[1] || '0', 10) > Date.now() + 60000) { return Promise.resolve(kept); } } catch (e) {}
+        return fetch(MSG + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: who, token: tok }) })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (!d || d.status !== 'ok' || !d.session) { throw new Error('no'); } try { sessionStorage.setItem(sk, d.session); } catch (e) {} return d.session; }); })();
+      sess.then(function (s) { return fetch(MSG + '/threads/any', { headers: { 'x-msg-session': s } }); })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d || d.status !== 'ok') { failed = true; return; } keys.messages = d.any === true; done(); })
+        .catch(function () { failed = true; });
+    }
     function menuOpened(key) {
+      if (menuAcctOn()) { var acct = menuAcctSaved(); if (acct) { return acct.keys[key] === true; } }
       try {
         var who = String(localStorage.getItem('cw-id') || localStorage.getItem('appear-id') || '').split('.').join('').toLowerCase();
         var got = JSON.parse(localStorage.getItem('cw-menu-open') || 'null');
         return !!(who && got && got.who === who && got.keys && got.keys[key] === true);
       } catch (e) { return false; }
     }
+    try { if (onAppear() && menuAcctOn()) { setTimeout(menuAcctRefresh, 1500); } } catch (e) {}
     function superLine() {
       return (onAppear() && window.CW_SUPER_OK === true) ? anchor('All pages', '/all/', 'cwtb-item') : '';
     }
