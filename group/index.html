@@ -3206,6 +3206,9 @@ function gpRuleLine(gr){
               return mine.indexOf(String(o.g || '')) > -1 ? String(o.k) : '';
             } catch (e) { return ''; }
           }
+          function _accepting(){
+            try { return !!groupId && sessionStorage.getItem('cw-accept') === String(groupId); } catch (e) { return false; }
+          }
           function tryJoin(code, go, interests){
             if (_lookingAs()) {
               say('You are looking at this as somebody else, so nothing can be saved - joining included. They have to join from their own sign-in.', true);
@@ -3213,20 +3216,23 @@ function gpRuleLine(gr){
               return;
             }
             code = String(code || '').trim();
-            if (!code && !_inviteKeyHere()) { say('Type the group password, or say you do not know it.', true); return; }
+            var acc = !code && _accepting();
+            if (!code && !acc && !_inviteKeyHere()) { say('Type the group password, or say you do not know it.', true); return; }
             go.disabled = true;
             var _lp2 = document.getElementById('gp-lost-pass'); if (_lp2) _lp2.style.display = 'none';
             say('Checking...', false, true);
             setTimeout(function(){
               if (stat && stat.textContent === 'Checking...') say('Still checking. The server is slow right now - please keep this page open.', false, true);
             }, 15000);
-            fetch(GS_URL + '?action=saveJoinRequest&groupId=' + encodeURIComponent(groupId)
+            fetch(GS_URL + '?action=' + (acc ? 'acceptInvite&nocache=1' : 'saveJoinRequest') + '&groupId=' + encodeURIComponent(groupId)
                   + '&appearId=' + encodeURIComponent(meId)
                   + '&passcode=' + encodeURIComponent(code)
-                  + (!code ? '&invite=' + encodeURIComponent(_inviteKeyHere()) : '')
+                  + (!code && !acc ? '&invite=' + encodeURIComponent(_inviteKeyHere()) : '')
                   + (interests ? '&joinInterests=' + encodeURIComponent(interests) : ''))
               .then(function(r){ return r.json(); })
               .then(function(res){
+                if (acc && res && res.status === 'ok') res.joined = !res.requested;
+                if (acc && res && res.code !== 'interests-needed' && res.code !== 'profile-incomplete') { try { sessionStorage.removeItem('cw-accept'); } catch (e) {} }
                 if (res && res.status === 'ok') {
                   try { localStorage.removeItem('cw-invite'); } catch (e) {}
                   try { localStorage.setItem(_gpSentKey(groupId), JSON.stringify({ t: Date.now(), joined: !!res.joined })); } catch (e) {}
@@ -3332,7 +3338,7 @@ function gpRuleLine(gr){
               .catch(function(){ say('Could not reach the server. Try again in a moment.', true); });
           }
 
-          if (meId && _inviteKeyHere() && !window._gpInvTry) { window._gpInvTry = 1; box.innerHTML = ''; setTimeout(function(){ tryJoin('', { disabled: false }, ''); }, 0); }
+          if (meId && (_accepting() || _inviteKeyHere()) && !window._gpInvTry) { window._gpInvTry = 1; box.innerHTML = ''; setTimeout(function(){ tryJoin('', { disabled: false }, ''); }, 0); }
 
         } else {
           var t = document.createElement('button');
