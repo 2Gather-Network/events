@@ -557,15 +557,16 @@
         return MENU_ACCT_ON || localStorage.getItem('cw-menu-acct-test') === '1';
       } catch (e) { return MENU_ACCT_ON; }
     }
-    function menuAcctWho() {
-      try {
-        if (String(sessionStorage.getItem('cw-view-as') || '').trim()) { return ''; }
-        return String(localStorage.getItem('cw-id') || '').trim();
-      } catch (e) { return ''; }
+    function menuAcctView() {
+      try { return String(sessionStorage.getItem('cw-view-as') || '').trim(); } catch (e) { return ''; }
     }
+    function menuAcctWho() {
+      try { return menuAcctView() || String(localStorage.getItem('cw-id') || '').trim(); } catch (e) { return ''; }
+    }
+    function menuAcctStore() { return menuAcctView() ? sessionStorage : localStorage; }
     function menuAcctSaved() {
       try {
-        var who = menuAcctWho(), got = JSON.parse(localStorage.getItem('cw-menu-acct') || 'null');
+        var who = menuAcctWho(), got = JSON.parse(menuAcctStore().getItem('cw-menu-acct') || 'null');
         return (who && got && got.who === who && got.keys) ? got : null;
       } catch (e) { return null; }
     }
@@ -573,20 +574,23 @@
       var who = menuAcctWho(), tok = '';
       try { tok = String(localStorage.getItem('cw-token') || ''); } catch (e) {}
       if (!who || !tok) { return; }
+      var view = menuAcctView(), real = '';
+      try { real = view ? String(localStorage.getItem('cw-id') || '').trim() : ''; } catch (e) {}
       var had = menuAcctSaved();
       if (had && Date.now() - (had.at || 0) < 600000) { return; }
-      var keys = {}, left = 2, failed = false;
+      var keys = {}, left = view ? 1 : 2, failed = false, store = menuAcctStore();
       function done() {
         if (--left > 0 || failed) { return; }
-        try { localStorage.setItem('cw-menu-acct', JSON.stringify({ who: who, at: Date.now(), keys: keys })); } catch (e) {}
+        try { store.setItem('cw-menu-acct', JSON.stringify({ who: who, at: Date.now(), keys: keys })); } catch (e) {}
       }
-      fetch('https://cw-api-gate.jessieupp.workers.dev/?action=getMenuSections&appearId=' + encodeURIComponent(who) + '&meToken=' + encodeURIComponent(tok) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+      fetch('https://cw-api-gate.jessieupp.workers.dev/?action=getMenuSections&appearId=' + encodeURIComponent(who) + '&meToken=' + encodeURIComponent(tok) + (real ? '&realMe=' + encodeURIComponent(real) : '') + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (!d || d.status !== 'ok' || d.known !== true) { failed = true; return; }
           ['profile', 'people', 'groups', 'possibilities'].forEach(function (k) { keys[k] = d[k] === true; });
           done();
         }).catch(function () { failed = true; });
+      if (view) { keys.messages = false; return; }
       var MSG = 'https://cw-messages.jessieupp.workers.dev', sk = 'cw-msg-session-' + who;
       var sess = (function () { try { var kept = sessionStorage.getItem(sk) || ''; if (kept && parseInt(kept.split('.')[1] || '0', 10) > Date.now() + 60000) { return Promise.resolve(kept); } } catch (e) {}
         return fetch(MSG + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: who, token: tok }) })
@@ -598,7 +602,7 @@
         .catch(function () { failed = true; });
     }
     function menuOpened(key) {
-      if (menuAcctOn()) { var acct = menuAcctSaved(); if (acct) { return acct.keys[key] === true; } }
+      if (menuAcctOn()) { var acct = menuAcctSaved(); if (acct) { return acct.keys[key] === true; } if (menuAcctView()) { return false; } }
       try {
         var who = String(localStorage.getItem('cw-id') || localStorage.getItem('appear-id') || '').split('.').join('').toLowerCase();
         var got = JSON.parse(localStorage.getItem('cw-menu-open') || 'null');
