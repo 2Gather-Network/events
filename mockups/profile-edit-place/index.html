@@ -2204,7 +2204,8 @@
     if(raw && String(raw.visPublic||'').trim().toUpperCase()!=='TRUE'){
       note.innerHTML='Your public profile is off, so anybody opening this link is told it is not being shared. '
         +'Turn it on, and choose what shows, under <a href="https://2appear.network/account/#permissions">Global permissions</a>.';
-    }
+      _pubEnableAdd(note);
+    } else if(window._pvJustOn){ _pubOnNote(note); }
     document.getElementById('pv-share-icon').onclick=function(){
       var nm=String(_profileName||'').trim()||'My profile';
       var slug=String(url).split('/').pop().split('?')[0]||'profile';
@@ -2220,6 +2221,33 @@
       if(navigator.share){ navigator.share({ title: nm+' on '+_pvSiteName, url: url }).catch(function(){}); return; }
       _copyFallback(url,function(){ var t=document.getElementById('pv-share-note'); if(t) t.textContent='Link copied'; });
     };
+  }
+  function _pubBtn(label,solid){ var b=document.createElement('button'); b.type='button'; b.className='v2-qe-btn'+(solid?' solid':''); b.textContent=label; b.style.marginLeft='8px'; return b; }
+  function _pubOwnPass(){
+    try{ if(_viewing||_viewingSomeoneElse||(window.CW&&CW.me&&CW.me().viewing)) return null; var who=String(CW.realMe().id||''), t=localStorage.getItem('cw-token')||''; return (who&&t)?{who:who,t:t}:null; }catch(e){ return null; }
+  }
+  function _pubOnNote(note){
+    if(!note) return;
+    note.innerHTML='Your public profile is on, so anybody opening this link can see it. Manage this anytime under your <a href="https://2appear.network/account/#permissions">Account</a>.';
+    note.setAttribute('role','status');
+    var ok=_pubBtn('Got it',false); ok.onclick=function(){ window._pvJustOn=false; note.innerHTML=''; }; note.appendChild(ok);
+  }
+  function _pubEnableAdd(note){
+    if(!note||!_pubOwnPass()) return;
+    var b=_pubBtn('Enable',true), say=document.createElement('span'); say.setAttribute('role','status'); say.style.cssText='display:block;color:#7A2410;';
+    b.onclick=function(){
+      var p=_pubOwnPass(); if(!p) return;
+      b.disabled=true; say.textContent='';
+      var fail=function(){ b.disabled=false; say.textContent='That did not save. Try once more.'; };
+      fetch(GS_URL+'?action=savePermissions&appearId='+encodeURIComponent(p.who)+'&meToken='+encodeURIComponent(p.t)+'&audience=public&publicOn=true',{cache:'no-store',referrerPolicy:'no-referrer'})
+        .then(function(r){ return r.json(); }).then(function(d){
+          if(!d||d.status!=='ok'){ fail(); return; }
+          window._pvJustOn=true; if(window._profRaw) window._profRaw.visPublic='TRUE';
+          try{ localStorage.setItem('cw-prof-fresh','1'); }catch(e){}
+          drawShare();
+        }).catch(fail);
+    };
+    note.appendChild(b); note.appendChild(say);
   }
   function _copyFallback(text,ok){
     try{
