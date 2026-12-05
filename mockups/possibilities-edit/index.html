@@ -403,13 +403,13 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
   function mountFilters() {
     var host = document.getElementById('cwfhost');
     if (!host || !window.cwFilters) return;
-    var narrow = window.matchMedia && window.matchMedia('(max-width:900px)').matches;
+    var narrow = window.matchMedia && window.matchMedia('(max-width:768px)').matches;
     S.cwApi = cwFilters(host, {
       startOpen: S.cwOpen != null ? S.cwOpen : !narrow,
-      rows: FILT.map(function (f) { return { key: f.k, label: f.l, value: function () { return fval(f); }, open: function (box) { box.innerHTML = panelHtml(f); } }; }).concat([{ key: 'grp', label: 'Shared groups', value: function () { return S.grpHide ? 'Hide' : 'Show'; }, open: function (box) { box.innerHTML = ['Show', 'Hide'].map(function (o) { return '<div class="cat-row"><button type="button" class="cat-pill' + ((S.grpHide ? 'Hide' : 'Show') === o ? ' active' : '') + '" data-act="grp" data-v="' + o + '">' + o + '</button><span class="cat-n"></span></div>'; }).join(''); } }]),
-      onReset: function () { for (var k in S.fs) S.fs[k] = []; S.grpHide = false; S.myOnly = false; S.dir = 'All'; S.cwRow = ''; setTimeout(draw, 0); }
+      rows: MAINROWS.map(function (f) { return { key: f.k, label: f.l, value: function () { return mainVal(f.k); }, open: function (box) { box.innerHTML = mainBox(f.k); } }; }).concat(FILT.map(function (f) { return { key: f.k, label: f.l, value: function () { return fval(f); }, open: function (box) { box.innerHTML = panelHtml(f); } }; }).concat([{ key: 'grp', label: 'Shared groups', value: function () { return S.grpHide ? 'Hide' : 'Show'; }, open: function (box) { box.innerHTML = ['Show', 'Hide'].map(function (o) { return '<div class="cat-row"><button type="button" class="cat-pill' + ((S.grpHide ? 'Hide' : 'Show') === o ? ' active' : '') + '" data-act="grp" data-v="' + o + '">' + o + '</button><span class="cat-n"></span></div>'; }).join(''); } }])),
+      onReset: function () { for (var k in S.fs) S.fs[k] = []; S.grpHide = false; S.myOnly = false; S.dir = 'All'; S.cwRow = ''; S.fSel = []; S.pageN = 12; vSave('main'); setTimeout(draw, 0); }
     });
-    if (S.cwRow) { var lab = (FILT.filter(function (f) { return f.k === S.cwRow; })[0] || {}).l; Array.prototype.forEach.call(host.querySelectorAll('.cwf-row'), function (b) { if (lab && b.querySelector('.cwf-l').textContent === lab) b.click(); }); }
+    if (S.cwRow) { var lab = (MAINROWS.concat(FILT).filter(function (f) { return f.k === S.cwRow; })[0] || {}).l; Array.prototype.forEach.call(host.querySelectorAll('.cwf-row'), function (b) { if (lab && b.querySelector('.cwf-l').textContent === lab) b.click(); }); }
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
@@ -419,7 +419,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
       var h = document.getElementById('cwfhost'); if (!h) return;
       var root = h.querySelector('.cwf'); S.cwOpen = !(root && root.classList.contains('closed'));
       var cur = h.querySelector('.cwf-row[aria-expanded="true"] .cwf-l'); S.cwRow = '';
-      if (cur) FILT.forEach(function (f) { if (f.l === cur.textContent) S.cwRow = f.k; });
+      if (cur) MAINROWS.concat(FILT).forEach(function (f) { if (f.l === cur.textContent) S.cwRow = f.k; });
     }, 0);
   });
   var FP_BOX = 'If you both say yes, you see each other\u2019s names and you both appear in each other\u2019s Contacted tab. If you say not now, they are never told.';
@@ -507,11 +507,16 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
   }
   var FKINDS = [['Thing', 'Things'], ['Place', 'Places'], ['Skill or service', 'Skills and services'], ['Opportunity', 'Opportunities'], ['Experience', 'Experiences'], ['common', 'In common']];
   function fkOf(p) { return p.kind === 'Experience' && (p.sub === 'Job' || p.sub === 'Project') ? 'Opportunity' : String(p.kind || ''); }
-  function fpanel() {
-    if (!S.fOpen) return '';
-    var allOn = !S.fSel.length, mineOn = S.fSel.indexOf('mine') > -1;
-    var kind = function (v, l, on, act) { return '<button type="button" class="fchip' + (on ? ' on' : '') + '" data-act="' + (act || 'fkind') + '" data-v="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(l) + '</button>'; };
-    return '<div class="fpanel"><div class="ftop"><button type="button" class="freset" data-act="freset">Reset</button></div><div class="fline"><span class="flab">From</span><div class="frow">' + kind('', 'Show all', allOn, 'fall2') + kind('mine', 'Show mine', mineOn) + '</div></div><div class="fline"><span class="flab">Type</span><div class="frow">' + FKINDS.map(function (k) { return kind(k[0], k[1], S.fSel.indexOf(k[0]) > -1); }).join('') + '</div></div></div>';
+  var MAINROWS = [{ k: 'from', l: 'From' }, { k: 'type', l: 'Type' }];
+  function mainBox(key) {
+    var pill = function (v, l, on, act) { return '<div class="cat-row"><button type="button" class="cat-pill' + (on ? ' active' : '') + '" data-act="' + act + '" data-v="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(l) + '</button><span class="cat-n"></span></div>'; };
+    if (key === 'from') return pill('', 'Show all', !S.fSel.length, 'fall2') + pill('mine', 'Show mine', S.fSel.indexOf('mine') > -1, 'fkind');
+    return FKINDS.map(function (k) { return pill(k[0], k[1], S.fSel.indexOf(k[0]) > -1, 'fkind'); }).join('');
+  }
+  function mainVal(key) {
+    if (key === 'from') return S.fSel.indexOf('mine') > -1 ? 'Show mine' : '';
+    var n = S.fSel.filter(function (x) { return x !== 'mine'; }).length;
+    return n ? n + ' on' : '';
   }
   function people() {
     var d = S.mm;
@@ -565,7 +570,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     var cnt = function (c) { return rows.filter(function (r) { return r.cats && r.cats[c]; }).length; };
     var st = [[cnt('theySeek'), 'seekme', ' person is seeking what you offer', ' people are seeking what you offer', 'theySeek'], [cnt('theyOffer'), 'comp', ' person offers what you\u2019re seeking', ' people offer what you\u2019re seeking', 'theyOffer'], [cnt('bothSeek'), 'coseek', ' person shares what you\u2019re seeking', ' people share what you\u2019re seeking', 'bothSeek'], [cnt('common'), 'share', ' person in common', ' people in common', 'common']].filter(function (x) { return x[0] > 0; });
     out += '<div class="mp-stats">' + st.map(function (x) { return '<a class="mp-stat' + (S.statOf === x[4] ? ' on' : '') + '" data-act="statof" data-v="' + x[4] + '"><span class="dot ' + x[1] + '"></span>' + x[0] + (x[0] === 1 ? x[2] : x[3]) + '</a>'; }).join('') + (q ? '<span class="mp-sub">' + list.length + ' of ' + total + ' shown</span>' : '') + '</div>';
-    out += '<div class="mp-tools">' + '<input type="text" class="mp-search" id="mp-search" placeholder="🔍 Search" aria-label="Search" value="' + esc(S.pqRaw || S.pq || '') + '">' + sortWrap('psort', PSORTS, S.ps) + '<button type="button" class="ficon" data-act="fopen" aria-label="Filter" aria-expanded="' + (S.fOpen ? 'true' : 'false') + '" data-n="' + S.fSel.length + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M15 7h5M4 17h3M11 17h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>' + fpanel();
+    out += '<div class="mp-tools">' + '<input type="text" class="mp-search" id="mp-search" placeholder="🔍 Search" aria-label="Search" value="' + esc(S.pqRaw || S.pq || '') + '">' + sortWrap('psort', PSORTS, S.ps) + '</div>';
     if (none) return out + (waiting ? '' : '<p class="cw-statement">No matches or people in common yet.</p>');
     var shownN = Math.min(S.pageN || 12, list.length);
     out += '<div class="uc-line">Showing ' + shownN + ' of ' + list.length + (hidN ? ' <span class="uc-hid">\u00b7 Hiding ' + hidN + '</span>' : '') + (list.length > shownN ? ' <button type="button" class="uc-next" data-act="nextpage" aria-label="Show the next opportunities" title="Show the next opportunities"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' : '') + '</div>';
@@ -972,7 +977,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     else if (a === 'findme') { var fmOn = !(S.mm && S.mm.findMe === 'on'); S.busy = true; send('setFindMe57b', { on: fmOn ? '1' : '0' }).then(function (j) { S.busy = false; if (j && j.status === 'ok') { S.mm.findMe = j.findMe; loadPeople(); } draw(); }).catch(function () { S.busy = false; draw(); }); return; }
     else if (a === 'kindof') { S.kindOf = v; }
     else if (a === 'statof') { S.statOf = S.statOf === v ? '' : v; }
-    else if (a === 'fopen') { S.fOpen = !S.fOpen; }
+    else if (a === 'fopen') { }
     else if (a === 'fall2') { S.fSel = []; S.pageN = 12; vSave('main'); }
     else if (a === 'fkind') { var fi = S.fSel.indexOf(v); if (fi > -1) S.fSel.splice(fi, 1); else S.fSel.push(v); S.pageN = 12; vSave('main'); }
     else if (a === 'freset') { S.fSel = []; S.pageN = 12; vSave('main'); }
