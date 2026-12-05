@@ -1512,6 +1512,43 @@ function _cwGoingLine(on) {
     }
   } else if (l) { l.remove(); }
 }
+var _hnAsked = "", _hnGot = {};
+function cwHostNoteFill() {
+  var ev = _currentEv, me = "", tok = "";
+  if (!ev || !ev.id || ev.cancelled) return;
+  try { me = String((window.CW && CW.me && CW.me().id) || localStorage.getItem("cw-id") || localStorage.getItem("appear-id") || "").trim(); tok = localStorage.getItem("cw-token") || ""; } catch (e) {}
+  if (!me || !tok) return;
+  var eid = String(ev.id), key = eid + "|" + me;
+  if (_hnGot[key]) { ev.host_note = _hnGot[key]; cwHostNotePaint(_hnGot[key]); return; }
+  if (_hnAsked === key) { return; }
+  _hnAsked = key;
+  var askId = (ev.seriesId && eid.indexOf("recurring-") === 0) ? String(ev.seriesId) : eid;
+  fetch(GS_URL + "?action=getEventById&id=" + encodeURIComponent(askId) + "&regEventId=" + encodeURIComponent(eid) + "&appearId=" + encodeURIComponent(me) + "&meToken=" + encodeURIComponent(tok) + "&nocache=1")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var note = String((d && d.event && d.event.hostNote) || "").trim();
+      if (!note || !_currentEv || String(_currentEv.id) !== eid || !window._isRegistered) return;
+      _hnGot[key] = note;
+      ev.host_note = note;
+      cwHostNotePaint(note);
+    })
+    .catch(function () { _hnAsked = ""; });
+}
+function cwHostNotePaint(note) {
+  var box = document.getElementById("host-note-section");
+  if (!box) {
+    var home = document.getElementById("engagement-section");
+    if (!home) return;
+    box = document.createElement("div");
+    box.id = "host-note-section";
+    box.style.cssText = "margin-top:16px;padding:14px 16px;background:#E8F2F9;border-radius:10px;border:1.5px solid #1B6896;";
+    box.innerHTML = '<p style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1B6896;margin-bottom:8px;">Note from the host</p><p style="font-size:14px;color:#374151;line-height:1.6;white-space:pre-wrap;"></p>';
+    home.insertBefore(box, document.getElementById("room-gate-msg"));
+  }
+  box.lastElementChild.textContent = note;
+  box.style.display = "block";
+}
+
 function applyRegisteredUI() {
   try { var _wb = document.getElementById("interest-btn"); if (_wb) { _wb.classList.remove("cw-rsvp-wait"); _wb.style.animation = ""; } } catch (e) {}
   const btn = document.getElementById("interest-btn");
@@ -1550,6 +1587,7 @@ function applyRegisteredUI() {
   if (_boardOK === null) applyBoardGate();
   const hostNoteEl = document.getElementById("host-note-section");
   if (hostNoteEl) hostNoteEl.style.display = "block";
+  cwHostNoteFill();
   loadWhoIsGoing();
   maybeShowIntakePrompt();
 }
