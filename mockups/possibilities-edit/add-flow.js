@@ -256,20 +256,26 @@
       return whoLine + '<div class="aof"><div class="scard" style="margin:0 0 18px"><span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">' + (A.dir === 'Offering it' ? IC.offer : IC.need) + '</svg></span><p>' + ls.join('<br>') + '</p></div></div>';
     }
     function catEmoji(l) { var c = (P.cats || []).filter(function (x) { return x.label === l; })[0]; return c ? String(c.emoji || '') : ''; }
+    var CAT_KINDS = ['Recreational', 'Personal', 'Professional'];
+    var KIND_TOPS = { Recreational: ['Play', 'Outdoors', 'Movement', 'Arts & Expression', 'Food & Drink', 'Travel'], Personal: ['Home Life', 'Animals', 'Rest & Recovery', 'Personal Care & Beauty', 'Medical', 'Personal security', 'Belief & Meaning'] };
+    function catName(l) { l = String(l || '').replace(/^[^A-Za-z0-9]+/, '').trim(); return l === 'Personal Care' ? 'Personal Care & Beauty' : l; }
+    function catKind(l) { l = catName(l); if (KIND_TOPS.Recreational.indexOf(l) > -1) return 'Recreational'; if (KIND_TOPS.Personal.indexOf(l) > -1) return 'Personal'; return 'Professional'; }
+    function isTop(l) { return (P.cats || []).some(function (c) { return c.label === l; }); }
     function loadCats() {
       if (P.cats) return; P.cats = [];
-      fetch(gs + '?action=getCategories', { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (j) { P.cats = (j && j.categories) || []; if (P.screen === 'post') draw(); }).catch(function () {});
+      fetch(gs + '?action=getReferenceData', { referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (j) { P.cats = ((j && j.topicCategories) || []).map(function (c) { return { label: catName(c && c.label), emoji: String((c && c.emoji) || '') }; }).filter(function (c) { return c.label; }); if (P.screen === 'post') draw(); }).catch(function () {});
     }
     function guessCat(words) {
       var A = P.ans, want = words.map(function (w) { return String(w).toLowerCase().trim(); }).filter(function (w) { return w.length > 2; });
       if (!want.length) return;
-      fetch(gs + '?action=getReferenceData', { referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (d) {
-        var labels = (P.cats || []).map(function (c) { return c.label; }), rows = [];
-        ['skills', 'recreation', 'resources'].forEach(function (k) { (d && d[k] || []).forEach(function (x) { if (x && x.item) rows.push({ item: String(x.item).toLowerCase(), cat: String(x.category || x.parent || ''), assoc: String(x.associations || '').toLowerCase().split(/\s*,\s*/) }); }); });
-        function score(w, x) { if (x.item === w) return 3; if (x.item.split(/\s+/).indexOf(w) > -1 || w.split(/\s+/).indexOf(x.item) > -1) return 2; if (x.assoc.indexOf(w) > -1) return 1; return 0; }
+      fetch(gs + '?action=getCategories&words=1', { referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (d) {
+        var r0 = (d && d.result) || d || {}, cols = r0.wordCols || [], ix = function (n) { return cols.indexOf(n); }, iW = ix('word'), iC = ix('categories'), iO = ix('otherNames'), rows = [];
+        var list = function (x) { return String(x || '').split(/[|,]/).map(function (y) { return y.trim(); }).filter(Boolean); };
+        (r0.words || []).forEach(function (w) { var cs = list(w[iC]).map(catName).filter(isTop); if (!cs.length) return; [String(w[iW] || '')].concat(list(w[iO])).forEach(function (nm) { nm = nm.toLowerCase().trim(); if (nm) rows.push({ item: nm, cats: cs }); }); });
+        function score(w, x) { if (x.item === w) return 3; if (x.item.split(/\s+/).indexOf(w) > -1 || w.split(/\s+/).indexOf(x.item) > -1) return 2; return 0; }
         var best = null, hi = 0;
-        want.forEach(function (w) { rows.forEach(function (x) { var sc = score(w, x); if (sc > hi && labels.indexOf(x.cat) > -1) { hi = sc; best = x.cat; } }); });
-        if (best && P.ans === A && !A.cats.length) { A.cats = [best]; A.cat = A.catGuess = best; if (P.screen === 'post') draw(); }
+        want.forEach(function (w) { rows.forEach(function (x) { var sc = score(w, x); if (sc > hi) { hi = sc; best = x.cats[0]; } }); });
+        if (best && P.ans === A && !A.cats.length) { A.cats = [best]; A.cat = A.catGuess = best; P.catKind = ''; if (P.screen === 'post') draw(); }
       }).catch(function () {});
     }
     function whoHtml() {
@@ -308,7 +314,13 @@
           h += '<div class="cw-fchips">' + ['Yes', 'No'].map(function (v) { return '<button type="button" class="cw-fchip' + (A.detailOn === v ? ' on' : '') + '" data-cwa="pick" data-k="detailOn" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>';
           if (A.detailOn === 'Yes') h += '<div class="cw-fbox" style="margin-top:14px"><textarea id="cwa-dtl" maxlength="300" placeholder="Details (optional)" style="width:100%;border:0;font:inherit;font-size:15px;outline:none;min-height:70px">' + esc(A.detail || '') + '</textarea></div><label class="cw-lp" style="margin:12px 0 0"><input type="checkbox" id="cwa-loc" class="cw-lp-in" role="switch"' + (A.local ? ' checked aria-checked="true"' : ' aria-checked="false"') + '><span class="cw-lp-trk" aria-hidden="true"><span></span></span><span class="cw-lp-w">Local</span><span class="cw-lp-pin" aria-hidden="true">' + PIN + '</span></label>';
         } else {
-          h += '<div class="cw-fchips">'; q.opts.forEach(function (v) { var on = q.multi ? (A[q.key] || []).indexOf(v) > -1 : A[q.key] === v, em = q.emo ? catEmoji(v) : ''; h += '<button type="button" class="cw-fchip' + (on ? ' on' : '') + '" data-cwa="' + (q.multi ? 'pickm' : 'pick') + '" data-k="' + q.key + '" data-v="' + esc(v) + '" data-txt="' + esc(v.toLowerCase()) + '">' + (em ? '<span aria-hidden="true">' + esc(em) + '</span>' : '') + esc(v) + '</button>'; }); h += '</div>';
+          var isC = q.key === 'cats', opts = q.opts;
+          if (isC) {
+            P.catOpen = P.catKind || (A.cats.filter(isTop)[0] ? catKind(A.cats.filter(isTop)[0]) : '');
+            h += '<div class="cw-fchips" style="margin:0 0 14px">' + CAT_KINDS.map(function (k) { var n = A.cats.filter(function (c) { return isTop(c) && catKind(c) === k; }).length; return '<button type="button" class="cw-fchip' + (P.catOpen === k ? ' on' : '') + '" data-cwa="catkind" data-v="' + k + '">' + k + (n ? ' (' + n + ')' : '') + '</button>'; }).join('') + '</div>';
+            opts = A.cats.filter(function (c) { return !isTop(c); }).concat(opts);
+          }
+          h += '<div class="cw-fchips">'; opts.forEach(function (v) { var on = q.multi ? (A[q.key] || []).indexOf(v) > -1 : A[q.key] === v, em = q.emo ? catEmoji(v) : '', kd = isC && isTop(v) ? catKind(v) : ''; h += '<button type="button" class="cw-fchip' + (on ? ' on' : '') + '" data-cwa="' + (q.multi ? 'pickm' : 'pick') + '" data-k="' + q.key + '" data-v="' + esc(v) + '" data-txt="' + esc(v.toLowerCase()) + '"' + (kd ? ' data-kind="' + kd + '"' + (kd !== P.catOpen ? ' style="display:none"' : '') : '') + '>' + (em ? '<span aria-hidden="true">' + esc(em) + '</span>' : '') + esc(v) + '</button>'; }); h += '</div>';
         }
       } else {
         var parts = [];
@@ -342,6 +354,7 @@
       e.preventDefault();
       var a = t.getAttribute('data-cwa'), k = t.getAttribute('data-k'), v = t.getAttribute('data-v'), A = P.ans;
       if (a === 'pick' || a === 'pickm') P.note = '';
+      if (a === 'catkind') { P.catKind = v; var cq0 = root.querySelector('#cwa-catq'); if (cq0) cq0.value = ''; }
       if (a === 'pick') A[k] = v;
       else if (a === 'pickm') { var m = A[k] = (A[k] || []).slice(), mi = m.indexOf(v); if (mi > -1) m.splice(mi, 1); else m.push(v); if (k === 'cats') { A.cat = m[0] || ''; A.catTouched = true; } }
       else if (a === 'mine') { if (o.onMine) o.onMine(); return; }
@@ -363,7 +376,7 @@
       if (!e.target) return;
       if (e.target.id === 'cwa-dtl') { P.ans.detail = e.target.value; return; }
       if (e.target.id === 'cwa-whoq') { P.whoQ = e.target.value; draw(); var wq = root.querySelector('#cwa-whoq'); if (wq) { wq.focus(); var wv = wq.value; wq.value = ''; wq.value = wv; } return; }
-      if (e.target.id === 'cwa-catq') { var cq = String(e.target.value || '').toLowerCase().trim(); Array.prototype.forEach.call(root.querySelectorAll('.cw-fchip[data-k="cats"]'), function (b) { b.style.display = !cq || b.getAttribute('data-txt').indexOf(cq) > -1 ? '' : 'none'; }); }
+      if (e.target.id === 'cwa-catq') { var cq = String(e.target.value || '').toLowerCase().trim(); Array.prototype.forEach.call(root.querySelectorAll('.cw-fchip[data-k="cats"]'), function (b) { var kd = b.getAttribute('data-kind'); b.style.display = cq ? (b.getAttribute('data-txt').indexOf(cq) > -1 ? '' : 'none') : (!kd || kd === P.catOpen ? '' : 'none'); }); }
     });
     root.addEventListener('keydown', function (e) {
       if (!e.target || e.target.id !== 'cwa-whoq' || e.key !== 'Enter') return;
@@ -373,7 +386,7 @@
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
     P.flow = flowOf(dk, function (r) {
       var A = P.ans; A.dir = r.dir; A.kind = r.kind; A.sub = r.sub; A.kindKnown = !!r.kind; A.subKnown = !!r.sub; A.sentence = r.sentence; A.needs = r.sentence; A.level = r.level; A.exAsked = !!r.ways; A.ways = r.ways || []; A.anyWay = !!r.anyWay; A.time = timeAsked() ? 'One-time' : '';
-      if (!(A.catTouched && A.cats.length)) { A.cats = []; A.cat = ''; A.catGuess = ''; guessCat((r.words || []).concat(r.cue ? [r.cue] : [])); }
+      if (!(A.catTouched && A.cats.length)) { A.cats = []; A.cat = ''; A.catGuess = ''; P.catKind = ''; guessCat((r.words || []).concat(r.cue ? [r.cue] : [])); }
       A.words = (r.words || []).concat(someone ? (r.freeWords || []) : []);
       var t = ' ' + String(r.sentence || '').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
       A.forceAnon = REASONS.some(function (w) { return t.indexOf(' ' + w + ' ') > -1; });
