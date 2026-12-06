@@ -200,6 +200,7 @@ h1.t{color:#fff;font-size:28px;font-weight:800;margin:0 0 4px}
 .mp-stats .mp-stat{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:#1A2E42;text-decoration:none;align-self:flex-start;border-radius:14px;padding:2px 8px;margin-left:-8px}
 .mp-stats .mp-stat:hover{background:#F1F7FC}
 .mp-stats .mp-stat.on{background:#EAF2FA;font-weight:700}
+.mp-comrow{display:flex;align-items:center;gap:10px}
 .mp-item{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:#1A2E42}
 .mp-item .dot{margin-top:6px}
 .mp-item-text{display:block;overflow-wrap:anywhere}
@@ -407,7 +408,7 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     S.cwApi = cwFilters(host, {
       startOpen: S.cwOpen != null ? S.cwOpen : !narrow,
       rows: MAINROWS.map(function (f) { return { key: f.k, label: f.l, value: function () { return mainVal(f.k); }, open: function (box) { box.innerHTML = mainBox(f.k); } }; }).concat(FILT.map(function (f) { return { key: f.k, label: f.l, value: function () { return fval(f); }, open: function (box) { box.innerHTML = panelHtml(f); } }; }).concat([{ key: 'grp', label: 'Shared groups', value: function () { return S.grpHide ? 'Hide' : 'Show'; }, open: function (box) { box.innerHTML = ['Show', 'Hide'].map(function (o) { return '<div class="cat-row"><button type="button" class="cat-pill' + ((S.grpHide ? 'Hide' : 'Show') === o ? ' active' : '') + '" data-act="grp" data-v="' + o + '">' + o + '</button><span class="cat-n"></span></div>'; }).join(''); } }])),
-      onReset: function () { for (var k in S.fs) S.fs[k] = []; S.grpHide = false; S.myOnly = false; S.dir = 'All'; S.cwRow = ''; S.fSel = []; S.pageN = 12; vSave('main'); setTimeout(draw, 0); }
+      onReset: function () { for (var k in S.fs) S.fs[k] = []; S.grpHide = false; S.myOnly = false; S.dir = 'All'; S.cwRow = ''; S.fSel = []; S.noCom = false; S.pageN = 12; vSave('main'); setTimeout(draw, 0); }
     });
     if (S.cwRow) { var lab = (MAINROWS.concat(FILT).filter(function (f) { return f.k === S.cwRow; })[0] || {}).l; Array.prototype.forEach.call(host.querySelectorAll('.cwf-row'), function (b) { if (lab && b.querySelector('.cwf-l').textContent === lab) b.click(); }); }
   }
@@ -561,15 +562,16 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     rows = rows.filter(function (r) { if (cardCatOk(r.words)) return true; hidN++; return false; });
     var own = (S.mine || []).filter(function (p) { return p.status === 'open' && (S.showOf !== 'anon' || String(p.stayAnonymous) === 'TRUE'); }).sort(function (a, b) { return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0); });
     rows = own.map(function (p) { var ic = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F699E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (p.dir === 'Needed' ? '<path d="M4 12v8h16v-8"/><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>' : '<path d="M4 15v4h16v-4"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/>') + '</svg>'; return { fk: fkOf(p), own: true, n: 0, nm: shortTitle(p.title), cats: {}, words: [], hay: ((p.title || '') + ' ' + (p.needs || '')).toLowerCase(), html: '<div class="mp-row"><span class="mp-photo" style="background:#fff;border:1.5px solid #DDE4EE">' + ic + '</span><div class="mp-body"><div class="mp-name">' + esc(shortTitle(p.title)) + ' <span class="mp-sub">(Yours)</span></div><div class="mp-where">' + esc(niceTitle(p.title)) + '</div><div class="mp-where">' + 'People interested: ' + (p.responses ? esc(p.responses) : 'None yet.') + '</div>' + (p.createdAt ? '<div class="mp-where">Posted ' + esc(dday(p.createdAt)) + '</div>' : '') + '</div><div class="mp-actions"><a class="mp-btn primary" data-act="openmine" data-id="' + esc(p.postId) + '">Open</a></div></div>' }; }).concat(rows);
-    if (S.fSel.length) rows = rows.filter(function (r) { return (r.own && S.fSel.indexOf('mine') > -1) || S.fSel.indexOf(r.fk) > -1; });
+    if (S.fSel.length) rows = rows.filter(function (r) { return (r.own && S.fSel.indexOf('mine') > -1) || S.fSel.indexOf(r.fk) > -1 || (r.fk === 'common' && S.fSel.some(function (x) { return x !== 'mine'; })); });
     if (S.ps === 'common') rows.sort(function (a, b) { return (b.own ? 1 : 0) - (a.own ? 1 : 0) || (b.n || 0) - (a.n || 0); });
     else if (S.ps === 'name') rows.sort(function (a, b) { return (b.own ? 1 : 0) - (a.own ? 1 : 0) || (a.own ? 0 : String(a.nm || '').localeCompare(String(b.nm || ''))); });
     S.rowsAll = rows;
-    var total = rows.length, list = rows.filter(function (r) { return (!q || r.hay.indexOf(q) > -1) && (!S.statOf || (r.cats && r.cats[S.statOf])); });
+    var onlyCom = function (r) { return r.fk === 'common' && r.cats && r.cats.common && Object.keys(r.cats).length === 1; };
+    var total = rows.length, list = rows.filter(function (r) { return (!S.noCom || S.statOf === 'common' || !onlyCom(r)) && (!q || r.hay.indexOf(q) > -1) && (!S.statOf || (r.cats && r.cats[S.statOf])); });
     var none = !total && !hidN && !S.fSel.length, waiting = d.needTopics || (S.showOf === 'all' && !S.grpHide && S.mmg === null) || (S.showOf !== 'known' && d.findMe === 'on' && S.mma === null);
     var cnt = function (c) { return rows.filter(function (r) { return r.cats && r.cats[c]; }).length; };
     var st = [[cnt('theySeek'), 'seekme', ' person is seeking what you offer', ' people are seeking what you offer', 'theySeek'], [cnt('theyOffer'), 'comp', ' person offers what you\u2019re seeking', ' people offer what you\u2019re seeking', 'theyOffer'], [cnt('bothSeek'), 'coseek', ' person shares what you\u2019re seeking', ' people share what you\u2019re seeking', 'bothSeek'], [cnt('common'), 'share', ' person in common', ' people in common', 'common']].filter(function (x) { return x[0] > 0; });
-    out += '<div class="mp-stats">' + st.map(function (x) { return '<a class="mp-stat' + (S.statOf === x[4] ? ' on' : '') + '" data-act="statof" data-v="' + x[4] + '"><span class="dot ' + x[1] + '"></span>' + x[0] + (x[0] === 1 ? x[2] : x[3]) + '</a>'; }).join('') + (q ? '<span class="mp-sub">' + list.length + ' of ' + total + ' shown</span>' : '') + '</div>';
+    out += '<div class="mp-stats">' + st.map(function (x) { var a = '<a class="mp-stat' + (S.statOf === x[4] ? ' on' : '') + '" data-act="statof" data-v="' + x[4] + '"><span class="dot ' + x[1] + '"></span>' + x[0] + (x[0] === 1 ? x[2] : x[3]) + '</a>'; return x[4] !== 'common' ? a : '<div class="mp-comrow">' + a + '<span class="tg' + (S.noCom ? '' : ' on') + '" role="switch" aria-checked="' + (S.noCom ? 'false' : 'true') + '" aria-label="In common" tabindex="0" data-act="comsw"></span></div>'; }).join('') + (q ? '<span class="mp-sub">' + list.length + ' of ' + total + ' shown</span>' : '') + '</div>';
     out += '<div class="mp-tools">' + '<input type="text" class="mp-search" id="mp-search" placeholder="🔍 Search" aria-label="Search" value="' + esc(S.pqRaw || S.pq || '') + '">' + sortWrap('psort', PSORTS, S.ps) + '</div>';
     if (none) return out + (waiting ? '' : '<p class="cw-statement">No matches or people in common yet.</p>');
     var shownN = Math.min(S.pageN || 12, list.length);
@@ -735,10 +737,10 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
   function strs(a, ok) { return (Array.isArray(a) ? a : []).filter(function (x) { return typeof x === 'string' && x.length < 80 && (!ok || ok(x)); }); }
   function vPut(which, o) {
     if (!o || typeof o !== 'object') return;
-    if (which === 'main') { S.ps = PSORTS.some(function (x) { return x.k === o.s; }) ? o.s : ''; S.fSel = strs(o.f, function (x) { return MAIN_PICKS.indexOf(x) > -1; }); }
+    if (which === 'main') { S.ps = PSORTS.some(function (x) { return x.k === o.s; }) ? o.s : ''; S.fSel = strs(o.f, function (x) { return MAIN_PICKS.indexOf(x) > -1; }); S.noCom = strs(o.f).indexOf('nocommon') > -1; }
     else { if (MSORTS.some(function (x) { return x.k === o.s; })) S.ms = o.s; if (o.f) Object.keys(S.mf).forEach(function (k) { S.mf[k] = strs(o.f[k]); }); }
   }
-  function vNow(which) { return which === 'main' ? { s: S.ps, f: S.fSel.slice() } : { s: S.ms, f: S.mf }; }
+  function vNow(which) { return which === 'main' ? { s: S.ps, f: S.fSel.concat(S.noCom ? ['nocommon'] : []) } : { s: S.ms, f: S.mf }; }
   var V_TOUCHED = {}, V_TIMER = {};
   function vSave(which) {
     V_TOUCHED[which] = true;
@@ -980,7 +982,8 @@ label.cw-lp{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box
     else if (a === 'fopen') { }
     else if (a === 'fall2') { S.fSel = []; S.pageN = 12; vSave('main'); }
     else if (a === 'fkind') { var fi = S.fSel.indexOf(v); if (fi > -1) S.fSel.splice(fi, 1); else S.fSel.push(v); S.pageN = 12; vSave('main'); }
-    else if (a === 'freset') { S.fSel = []; S.pageN = 12; vSave('main'); }
+    else if (a === 'comsw') { S.noCom = !S.noCom; S.pageN = 12; vSave('main'); }
+    else if (a === 'freset') { S.noCom = false; S.fSel = []; S.pageN = 12; vSave('main'); }
     else if (a === 'word') { S.word = v; S.screen = 'word'; draw(); window.scrollTo(0, 0); return; }
     else if (a === 'wordback') { S.screen = 'list'; if (S.list === null || S.mm === null) load(); }
     else if (a === 'grp') { S.grpHide = v === 'Hide'; }
