@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Copyright 2026 DayBalancer LLC. All rights reserved. -->
+<meta charset="utf-8">
+<script>if(/(^|\.)2gather\.network$/i.test(location.hostname)){location.replace("https://2appear.network"+location.pathname+location.search+location.hash);}</script>
+<meta http-equiv="Cache-Control" content="no-store, max-age=0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Intentions shared with me · 2Appear</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#1F699E;font-family:'Nunito Sans','DM Sans','Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1A2E42;}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 20px 60px;}
+  .breadcrumb{color:#fff;font-size:15px;font-weight:500;margin-bottom:22px;opacity:.92;}
+  .breadcrumb a{color:#fff;text-decoration:none;}
+  .breadcrumb a:hover{text-decoration:underline;}
+  .breadcrumb .now{font-weight:800;}
+  [hidden]{display:none !important}
+  .wait{color:#fff;font-size:14px}
+  .pane{background:#fff;border-radius:18px;padding:18px}
+  .pane h1{margin:0 0 6px;font-size:20px}
+  .note{font-size:14px;margin:12px 0 0}
+  .note a{color:#1F699E;font-weight:700}
+  .who{display:flex;align-items:center;gap:12px;margin:20px 0 10px}
+  .who h2{margin:0;font-size:16px;font-weight:800;min-width:0;overflow-wrap:anywhere}
+  .who a{color:#1F699E;text-decoration:none}
+  .who a:hover{text-decoration:underline}
+  .av{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;background:#1F699E;color:#fff;font-weight:800;font-size:18px}
+  .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .card{border:1.5px solid #C9DFF3;border-radius:14px;padding:16px;background:#fff;min-width:0;overflow-wrap:anywhere}
+  .date{font-size:13px;color:#4B5A6D;margin:0}
+  .q{font-size:14px;font-weight:700;margin:12px 0 2px}
+  .a{font-size:14px;line-height:1.45;margin:0;white-space:pre-wrap}
+  @media(max-width:600px){.cards{grid-template-columns:1fr}}
+  .backrow{margin:18px 0 0}
+  .cw-back{position:relative;display:inline-flex;align-items:center;height:34px;box-sizing:border-box;padding:0 16px;background:#fff;color:#1F699E;border:1.5px solid #fff;border-radius:24px;font:700 13px 'Nunito Sans','DM Sans',sans-serif;cursor:pointer}
+  .cw-back::after{content:"";position:absolute;inset:-5px}
+  .cw-back:hover,.cw-back:focus{background:#EEF2F7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="wait">Sample people, for review only.</p>
+  <div class="breadcrumb" id="crumb"></div>
+  <p class="wait" id="wait"><span class="cw-loading">Loading information...</span></p>
+  <div id="main" hidden>
+    <div class="pane">
+      <h1 id="title">Intentions shared with me</h1>
+      <p class="note" id="note" role="status" hidden></p>
+      <div id="people"></div>
+    </div>
+    <div class="backrow"><button type="button" class="cw-back" id="back">Back</button></div>
+  </div>
+</div>
+<script>
+(function () {
+  var GATE = 'https://cw-api-gate.jessieupp.workers.dev';
+  var ASKS = [['What is it that I want?', 'whatToCreate'], ['Why?', 'permission'], ['Who do I need to become?', 'shareBecome'], ['Where do I need to grow?', 'shareGrow']];
+  function $(id) { return document.getElementById(id); }
+  var ME = '', VIEWING = false;
+  try { var m = CW.me(); ME = m && m.id ? String(m.id).trim() : ''; VIEWING = !!(m && m.viewing); } catch (e) { VIEWING = true; }
+  function token() { try { return localStorage.getItem('cw-token') || ''; } catch (e) { return ''; } }
+  var pm = String(location.pathname).match(/\/people\/([0-9a-z]{6})\/intentions\/?$/i);
+  var CODE = String((pm && pm[1]) || new URLSearchParams(location.search).get('c') || '').toLowerCase();
+  if (!/^[0-9a-z]{6}$/.test(CODE)) { CODE = ''; }
+  var FROM_DASH = false;
+  try { var rf = new URL(document.referrer); FROM_DASH = rf.origin === location.origin && /^\/(index\.html)?$/.test(rf.pathname); } catch (e) {}
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text) { n.textContent = text; } return n; }
+  function link(href, text) { var a = el('a', '', text); a.href = href; return a; }
+  function listHref() { return '/mockups/intentions-shared/'; }
+  function backHref() { return CODE ? listHref() : '/people/met/'; }
+  function crumb(name) {
+    var c = $('crumb'), bits = [];
+    c.textContent = '';
+    if (FROM_DASH) { bits.push(link('https://2appear.network/', 'Dashboard')); }
+    bits.push(link('/people/met/', 'My people'));
+    if (CODE && name) { bits.push(link(listHref(), 'Intentions')); bits.push(el('span', 'now', name)); }
+    else { bits.push(el('span', 'now', 'Intentions')); }
+    bits.forEach(function (b, i) { if (i) { c.appendChild(document.createTextNode(' / ')); } c.appendChild(b); });
+  }
+  function open() { $('wait').hidden = true; $('main').hidden = false; }
+  function say(text, signin) {
+    var p = $('note'); p.textContent = text; p.hidden = !text;
+    if (signin) { p.appendChild(document.createTextNode(' ')); p.appendChild(link('/signin/?next=' + encodeURIComponent(location.pathname), 'Sign in')); }
+    open();
+  }
+  function avatar(person) {
+    var first = el('span', 'av', String(person.name || '?').charAt(0).toUpperCase());
+    if (!/^https:\/\//i.test(String(person.photo || ''))) { return first; }
+    var im = el('img', 'av'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = person.photo; im.onerror = function () { im.replaceWith(first); };
+    return im;
+  }
+  function day(v) { var d = new Date(v); return !v || isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function card(c) {
+    var box = el('div', 'card'), answers = c.answers || {};
+    if (day(c.updatedAt)) { box.appendChild(el('p', 'date', day(c.updatedAt))); }
+    ASKS.forEach(function (a) {
+      var text = String(answers[a[1]] || '').trim();
+      if (!text) { return; }
+      box.appendChild(el('p', 'q', a[0]));
+      box.appendChild(el('p', 'a', text));
+    });
+    return box.querySelector('.q') ? box : null;
+  }
+  function draw(people) {
+    var host = $('people'), shown = 0, only = '';
+    host.textContent = '';
+    people.forEach(function (person) {
+      var code = String(person.person || '').toLowerCase();
+      if (CODE && code !== CODE) { return; }
+      var cards = (person.cards || []).map(card).filter(Boolean);
+      if (!cards.length) { return; }
+      var head = el('div', 'who'), h = el('h2'), name = String(person.name || 'Someone');
+      head.appendChild(avatar(person));
+      if (!CODE && /^[0-9a-z]{6}$/.test(code)) { h.appendChild(link(listHref() + '?c=' + code, name)); } else { h.textContent = name; }
+      head.appendChild(h);
+      var grid = el('div', 'cards');
+      cards.forEach(function (c) { grid.appendChild(c); });
+      host.appendChild(head); host.appendChild(grid);
+      shown += 1; only = name;
+    });
+    if (CODE) { $('title').textContent = 'Intentions'; crumb(shown ? only : ''); }
+    if (!shown) { say(CODE ? 'Nothing is shared with you here.' : 'No one has shared intentions with you yet.'); return; }
+    say('');
+  }
+  var SAMPLE = [
+    { person: 'aaaaa1', name: 'Sam Sample', photo: '', cards: [
+      { updatedAt: '2026-12-05T18:00:00Z', answers: { whatToCreate: 'A neighborhood garden that people share.', permission: 'I would feel rested and part of something.', shareBecome: 'Someone who asks for help early.', shareGrow: 'Planning in small steps.' } },
+      { updatedAt: '2026-11-28T18:00:00Z', answers: { whatToCreate: 'More time to write.', permission: 'Writing helps me think clearly.', shareBecome: 'Someone who protects an hour a day.', shareGrow: 'Saying no kindly.' } }
+    ] },
+    { person: 'bbbbb2', name: 'Ari Example', photo: '', cards: [
+      { updatedAt: '2026-12-01T18:00:00Z', answers: { whatToCreate: 'Work that lets me teach.', permission: 'I light up when someone gets it.', shareBecome: 'A patient guide.', shareGrow: 'Speaking to groups.' } }
+    ] }
+  ];
+  $('back').onclick = function () {
+    var from = '';
+    try { from = new URL(document.referrer).origin; } catch (e) {}
+    if (from === location.origin && history.length > 1) { history.back(); } else { location.href = FROM_DASH ? 'https://2appear.network/' : backHref(); }
+  };
+  crumb('');
+  draw(SAMPLE);
+})();
+</script>
+<script src="/nav/waiting-words.js?v=16"></script>
+</body>
+</html>
