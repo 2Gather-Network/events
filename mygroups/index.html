@@ -490,6 +490,7 @@
     if (ly) ly.classList.toggle('inv-on', !!on);
     var wr = document.querySelector('.wrap'); if (wr) wr.classList.toggle('inv-view', !!on);
     if (on) {
+      if (_pane !== 'invites') _paneBefore = _pane;
       _pane = 'invites';
       ['all','member','hosted','starred'].forEach(function(k){ var c = document.getElementById('seg-' + k); if (c) c.classList.remove('on'); });
     }
@@ -856,13 +857,20 @@
 
   var _groups = [], _pane = 'all', _sort = 'newest', _sortChosen = false;
   var _PANE_KEY = 'cw-mg-pane';
+  var _PANE_RE = /^(all|member(-hosted)?(-starred)?|hosted(-starred)?|starred)$/;
+  function _has(k){ return _pane.split('-').indexOf(k) !== -1; }
+  function _toggled(k){
+    if (k === 'all') return 'all';
+    var on = ['member','hosted','starred'].filter(function(x){ return x === k ? !_has(x) : _has(x); });
+    return on.join('-') || 'all';
+  }
   var _hadSaved = false;
   var _SORT_KEY = 'cw-mg-sort';
   try { var _so = JSON.parse(window.localStorage.getItem(_SORT_KEY) || 'null'); if (_so && typeof _so.key === 'string' && /^[a-z]+$/.test(_so.key)) { _sort = _so.key; _sortChosen = true; } } catch (e) {}
   try {
     var _savedPane = window.localStorage.getItem(_PANE_KEY);
-    if (/^(all|member|hosted|starred)$/.test(_savedPane || '')) { _pane = _savedPane; }
-    if (/^(all|member|hosted|starred|invites)$/.test(_savedPane || '')) { _hadSaved = _savedPane; }
+    if (_PANE_RE.test(_savedPane || '')) { _pane = _savedPane; }
+    if (_PANE_RE.test(_savedPane || '') || _savedPane === 'invites') { _hadSaved = _savedPane; }
   } catch (e) {}
   var _paneBefore = _pane;
   if (_invAsked) { showInvites(true); } else { invTab(); }
@@ -913,7 +921,7 @@
     g.starred = on;
     _paintStar(btn, on);
     try { _writeCachedList(_groups); } catch (e) {}
-    if (_pane === 'starred' || _sort === 'starfirst') renderRail();
+    if (_has('starred') || _sort === 'starfirst') renderRail();
     fetch(GS_URL + '?action=setGroupStar&appearId=' + encodeURIComponent(meId) + '&groupId=' + encodeURIComponent(g.groupId) + '&on=' + (on ? 'true' : 'false') + '&nocache=1&t=' + Date.now())
       .then(function(r){ return r.json(); })
       .then(function(d){ if (!d || d.status !== 'ok') throw new Error((d && d.message) || 'not saved'); })
@@ -922,7 +930,7 @@
         _paintStar(btn, !on);
         _starSay(card, 'That star did not save. Try again in a moment.');
         try { _writeCachedList(_groups); } catch (e) {}
-        if (_pane === 'starred' || _sort === 'starfirst') renderRail();
+        if (_has('starred') || _sort === 'starfirst') renderRail();
       });
   }
   function renderRailStars(){
@@ -964,7 +972,7 @@
       _sort = v.sort; _sortChosen = true; changed = true;
       try { window.localStorage.setItem(_SORT_KEY, JSON.stringify({ key: _sort })); } catch (e) {}
     }
-    if (!_viewTouched.filter && !_chosenHereLately('filter') && !_invTouched && /^(all|member|hosted|starred)$/.test(v.filter || '')) {
+    if (!_viewTouched.filter && !_chosenHereLately('filter') && !_invTouched && _PANE_RE.test(v.filter || '')) {
       try { window.localStorage.setItem(_PANE_KEY, v.filter); } catch (e) {}
       if (_pane === 'invites') _paneBefore = v.filter;
       else if (v.filter !== _pane) { _pane = v.filter; changed = true; }
@@ -1007,10 +1015,14 @@
   document.addEventListener('click', function(e){ if (!(e.target && e.target.closest && e.target.closest('.swrap'))) _sortMenu(false); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') _sortMenu(false); });
   function _isHosted(g){ var r = String(g.role || '').toLowerCase(); return r === 'host' || r === 'cohost'; }
-  function _inPane(g){ return _pane === 'hosted' ? _isHosted(g) : (_pane === 'member' ? !_isHosted(g) : (_pane === 'starred' ? !!g.starred : true)); }
+  function _inPane(g){
+    if (_has('starred') && !g.starred) return false;
+    if (_has('member') === _has('hosted')) return true;
+    return _has('hosted') ? _isHosted(g) : !_isHosted(g);
+  }
   function _paintShow(){
-    var fb = document.getElementById('filter-btn'); if (fb) fb.setAttribute('data-n', String(_pane !== 'all' && _pane !== 'invites' ? 1 : 0));
-    ['all','member','hosted','starred'].forEach(function(k){ var c = document.getElementById('seg-' + k); if (c) c.classList.toggle('on', _pane === k); });
+    var fb = document.getElementById('filter-btn'); if (fb) fb.setAttribute('data-n', String(_pane !== 'all' && _pane !== 'invites' ? _pane.split('-').length : 0));
+    ['all','member','hosted','starred'].forEach(function(k){ var c = document.getElementById('seg-' + k); if (c) { c.classList.toggle('on', _has(k)); c.setAttribute('aria-pressed', _has(k) ? 'true' : 'false'); } });
   }
   function renderRail(){
     var q = (filterInput.value || '').trim().toLowerCase();
@@ -1026,7 +1038,7 @@
     if (!shown.length) {
       if (!_groups.length && _pane === 'hosted') { _pane = 'all'; _paintShow(); }
       var _msg = q ? 'No groups match.'
-        : _pane === 'starred' ? 'No starred groups here yet. Tap the \u2606 on a card to star it.'
+        : _has('starred') ? 'No starred groups here yet. Tap the \u2606 on a card to star it.'
         : (_pane !== 'hosted'
              ? "You aren't part of any groups yet. Join one and it will show up here."
              : "You don't host any groups yet. Start one and it'll show up here.");
@@ -1108,9 +1120,9 @@
   ['all','hosted','member','starred'].forEach(function(pane){
     var b = document.getElementById('seg-' + pane);
     if (b) b.addEventListener('click', function(){
-      _pane = pane; _invTouched = true;
-      try { window.localStorage.setItem(_PANE_KEY, pane); window.localStorage.setItem(_PANE_KEY + '-at', String(Date.now())); } catch (e) {}
-      _saveView('filter', pane);
+      _pane = _toggled(pane); _invTouched = true;
+      try { window.localStorage.setItem(_PANE_KEY, _pane); window.localStorage.setItem(_PANE_KEY + '-at', String(Date.now())); } catch (e) {}
+      _saveView('filter', _pane);
       showInvites(false);
       foldRail(false); renderRail();
     });
