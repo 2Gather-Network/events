@@ -5569,6 +5569,16 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
       })
       .catch(function(){ say('Your last change did not save. It saves again when you change anything.', true); });
   }
+  var _gpUnsure = {};
+  function gpChangedOnly(u){
+    if (!_gpLastSaved) return u;
+    var parts = function(s){ return s.slice(s.indexOf('?') + 1).split('&'); };
+    var head = /^(action|appearId|meToken|tagsMode)=/, was = {};
+    parts(_gpLastSaved).forEach(function(p){ was[p] = 1; });
+    var send = parts(u).filter(function(p){ return head.test(p) || !was[p] || _gpUnsure[p.split('=')[0]]; });
+    send.forEach(function(p){ if (!head.test(p)) _gpUnsure[p.split('=')[0]] = 1; });
+    return u.slice(0, u.indexOf('?') + 1) + send.join('&');
+  }
   function gpSaveFetch(u, o){
     var s = String(u), LIMIT = 2400;
     if (s.length <= LIMIT) { return fetch(s, o); }
@@ -5666,14 +5676,14 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     gpWhy(_u.indexOf('tagsMode=replace') > -1
       ? 'tagsMode=replace IS set, so the backend REPLACES the list with what is above'
       : 'tagsMode=replace is MISSING, so the backend MERGES and nothing above can be removed');
-    if (_u === _gpLastSaved) { gpWhy('SKIPPED: nothing has changed since the last save'); gpDelSettle(true, Date.now()); return 'same'; }
+    if (_u === _gpLastSaved && !Object.keys(_gpUnsure).length) { gpWhy('SKIPPED: nothing has changed since the last save'); gpDelSettle(true, Date.now()); return 'same'; }
     if (_u === _gpSaving && _gpSavingP) { gpWhy('SKIPPED: this exact save is already on its way'); var _jt = Date.now(); _gpSavingP.then(function(ok){ gpDelSettle(!!ok, _jt); }); return _gpSavingP; }
     gpWhy('SENDING saveIntro, address is ' + _u.length + ' characters');
     try { window.localStorage.removeItem(gpAnsKey()); } catch (e) {}
     gpPendSet(_u);
     _gpSaving = _u;
     var _bt = Date.now();
-    _gpSavingP = gpSaveFetch(_u, { keepalive: true })
+    _gpSavingP = gpSaveFetch(gpChangedOnly(_u), { keepalive: true })
       .then(function(r){ gpWhy('came back ' + r.status + ' ' + r.statusText); return r.text(); })
       .then(function(t){
         gpWhy('answer: ' + String(t).slice(0, 300));
@@ -5681,7 +5691,7 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
         try { j = JSON.parse(t); } catch (e) { j = null; }
         var ok = !!(j && j.status === 'ok');
         _gpSaveSaid = ok ? '' : String((j && j.message) || '');
-        if (ok) { _gpLastSaved = _u; gpPendDone(_u); try { gpFreshenKept(); } catch (e) {} }
+        if (ok) { _gpLastSaved = _u; if (_gpSaving === _u) { _gpUnsure = {}; } gpPendDone(_u); try { gpFreshenKept(); } catch (e) {} }
         if (_gpSaving === _u) { _gpSaving = ''; }
         gpDelSettle(ok, _bt);
         return ok;
@@ -6359,7 +6369,7 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
         rm.onclick = function(){
           var _at = _gpHaves.indexOf(w);
           gpDelStart('haves|' + String(w).toLowerCase(), card, function(){ if (_gpHaves.indexOf(w) < 0) { _gpHaves.splice(Math.max(0, _at), 0, w); } });
-          drop(w);
+          drop(w); gpTouchSave();
         };
         tools.appendChild(loc); tools.appendChild(rm); card.style.cursor = 'pointer'; card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', 'Open ' + b.name); var _openCard = function(e){ if (panel.style.display !== 'none') { return; } if (e.target !== card && e.target.closest && e.target.closest('button,input,select,textarea,a,label')) { return; } pen.onclick(); }; card.addEventListener('click', _openCard); card.addEventListener('keydown', function(e){ if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); _openCard(e); } });
         top.appendChild(nm); top.appendChild(tools);
