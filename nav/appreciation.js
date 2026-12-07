@@ -1,10 +1,7 @@
-/* Appreciation list, shared by the member dashboard and profile pages. Version 1. */
 (function () {
   if (window.cwAppreciation) { return; }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text != null) { n.textContent = text; } return n; }
   function viewing() { try { var m = window.CW && CW.me && CW.me(); return !!(m && m.viewing) || !!(window.CW && CW.viewingAs && CW.viewingAs()); } catch (e) { return false; } }
-  /* draw(host, data, opts): data is what getMyAppreciations sends ({received, given}). Shows the owner's own list only,
-     so it draws nothing while viewing as someone. opts.limit is how many of each to show (default 2). Returns true when it drew rows. */
   function draw(host, d, opts) {
     var limit = (opts && opts.limit) || 2;
     if (!host || viewing()) { return false; }
