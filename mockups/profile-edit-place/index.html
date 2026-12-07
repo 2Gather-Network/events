@@ -88,7 +88,7 @@
 </style>
 <meta name="robots" content="noindex, nofollow">
 <script src="/nav/quick-save.js?v=3"></script>
-<script src="/nav/tag-picker.js?v=6"></script>
+<script src="/nav/tag-picker.js?v=7"></script>
 <title>My profile</title>
 <style>
   #pv-appr .ap-su{display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle;}
@@ -1694,7 +1694,7 @@
   function _isCat(s){ var k=_catKey(s); return !!(k && CAT_NAMES[k]); }
   function _noCats(list, get){ var seen={}; return (list||[]).filter(function(x){ var k=String(get(x)||'').replace(/\s+/g,' ').trim().toLowerCase(); if(!k||seen[k]) return false; seen[k]=1; return true; }); }
   var _wcIdx=null, _wcEmo={}, _wcAsked=false;
-  function _wcLoad(){
+  function _wcLoad(quiet){
     if(_wcAsked) return; _wcAsked=true;
     Promise.all([
       fetch(GS_URL+'?action=getCategories&words=1').then(function(r){return r.json();}),
@@ -1710,7 +1710,7 @@
       });
       (rd.topicCategories||[]).forEach(function(t){ if(t && t.label) _wcEmo[t.label]=t.emoji||''; });
       _wcIdx={byId:byId, byName:byName, iK:iK, iC:iC};
-      try{ renderProfileView(); }catch(e){}
+      if(!quiet){ try{ renderProfileView(); }catch(e){} }
     }).catch(function(){ _wcAsked=false; });
   }
   function pvCats(word){
@@ -1728,6 +1728,23 @@
     return [];
   }
   window.cwPvCats=pvCats;
+  window.cwCatsForSearch=function(q){
+    q=String(q||'').replace(/\s+/g,' ').trim().toLowerCase();
+    if(!_wcIdx){ _wcLoad(true); return []; }
+    if(q.length<3) return [];
+    var out=[], seen={};
+    Object.keys(_wcIdx.byName).forEach(function(k){
+      if((' '+k.replace(/[^\p{L}\p{N}]+/gu,' ')).indexOf(' '+q)<0) return;
+      var r=_wcIdx.byName[k], g=0;
+      while(r && g++<12){
+        var cs=String(r[_wcIdx.iC]||'').split('|').map(function(x){return x.trim();}).filter(Boolean);
+        if(cs.length){ cs.forEach(function(c){ if(!seen[c]){ seen[c]=1; out.push(c); } }); break; }
+        var p=String(r[_wcIdx.iK]||'').split('|')[0].trim();
+        r=p?_wcIdx.byId[p]:null;
+      }
+    });
+    return out;
+  };
   var _OLDCAT={'pets & animal care':'Animals','nature & outdoors':'Outdoors','food & drink':'Food & Drink','transportation':'Transportation','community & civic':'Community & Culture'};
   function needCats(n){
     var c=pvCats(n.item);
@@ -3887,7 +3904,8 @@
         var A={};
         var fix=function(){ var m=[]; cats.forEach(function(c){ var i=ixOf(TP.list,c); if(i>-1&&ixOf(m,TP.list[i])<0) m.push(TP.list[i]); }); if(!T.cat) setArr(cats,m); };
         fix();
-        tp=window.cwTagPicker({ subPick:false, getA:function(){ return A; }, putA:function(a){ A=a; }, catList:function(){ return cats.slice(); }, mainCats:function(){ return TP.list; }, emoji:function(c){ return TP.emo[c]||''; },
+        if(window.cwCatsForSearch) window.cwCatsForSearch('');
+        tp=window.cwTagPicker({ subPick:false, wordCats:function(q){ return window.cwCatsForSearch?window.cwCatsForSearch(q):[]; }, getA:function(){ return A; }, putA:function(a){ A=a; }, catList:function(){ return cats.slice(); }, mainCats:function(){ return TP.list; }, emoji:function(c){ return TP.emo[c]||''; },
           onCats:function(l){ setArr(cats,l); T.cat=1; }, onChange:function(){ say(''); refresh(); if(wantWk&&cats.length) moveOver(); } });
         skQ(tagBox,'Tag this skill with any categories so people can find you:'); tagBox.appendChild(tp.el); tp._fix=fix; refresh();
       });

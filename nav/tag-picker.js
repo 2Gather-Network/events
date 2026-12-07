@@ -127,7 +127,8 @@
       paintSubs();
       pills.innerHTML = '';
       var q = lc(sr.value), chosen = ctx.catList(), all = ctx.mainCats() || [];
-      var shown = all.filter(function(c){ return !q || lc(c).indexOf(q) > -1; });
+      var byWord = (q && ctx.wordCats) ? ctx.wordCats(q) : [];
+      var shown = all.filter(function(c){ return !q || lc(c).indexOf(q) > -1 || byWord.indexOf(c) > -1; });
       if (!shown.length) {
         pills.appendChild(el('div', 'cwtp-n', 'We have a few categories to select from and this isn’t one. Select from the most applicable one below:'));
         shown = all.slice();
