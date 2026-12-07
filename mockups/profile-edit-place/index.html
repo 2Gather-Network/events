@@ -3805,8 +3805,8 @@
       var supBox=el('div','v2-qe-grp v2-sk-blk'); L.appendChild(supBox);
       skQ(supBox,'Would you like any support with this skill?');
       var supIn=el('div','v2-qe-grp'); supBox.appendChild(supIn);
-      draws.push(skPick(supIn,SK_SUP.map(function(g){ return g[0]; }),supG,{label:'Support',on:function(){ refresh(); }}));
-      var supBoxes={}; SK_SUP.forEach(function(g){ var b=el('div','v2-qe-grp v2-qe-sub'); b.appendChild(el('div','v2-sk-q',g[0])); draws.push(skPick(b,g[1],supL[g[0]],{other:1,label:g[0]})); supIn.appendChild(b); supBoxes[g[0]]=b; });
+      draws.push(skPick(supIn,SK_SUP.map(function(g){ return g[0]; }),supG,{label:'Support',on:function(){ T.sup=1; refresh(); }}));
+      var supBoxes={}; SK_SUP.forEach(function(g){ var b=el('div','v2-qe-grp v2-qe-sub'); b.appendChild(el('div','v2-sk-q',g[0])); draws.push(skPick(b,g[1],supL[g[0]],{other:1,label:g[0],on:function(){ T.sup=1; }})); supIn.appendChild(b); supBoxes[g[0]]=b; });
       R.appendChild(el('div','v2-sk-rh','Open to opportunities'));
       var rPill=el('div','v2-sk-rpill',''); R.appendChild(rPill); lab(rPill,function(){ return nameNow()||'This skill'; });
       R.appendChild(gBox);
@@ -3861,9 +3861,10 @@
         if(lv.length) w.gpSetLevel(key,nw,lv.slice());
         if(T.g||T.u||T.lv){ var g=T.g?guide.slice():(w.gpRolesOf(key,nw)||[]), u=T.u?use.slice():(w.gpPracticeOf(key,nw)||[]); if(lv.length&&lv[0]!=='Guide') g=[]; w.gpSetRoles(key,nw,g.map(cleanV).filter(Boolean),u.map(cleanV).filter(Boolean)); }
         if(T.wk||nw!==old){ if(!w._gpWorkSkills) throw new Error('x'); Object.keys(w._gpWorkSkills).forEach(function(k){ var kl=k.toLowerCase(); if(kl===lk||(ol&&kl===ol)) delete w._gpWorkSkills[k]; }); if(wk) w._gpWorkSkills[nw]=true; }
-        if(T.d||T.cat||T.wk){ var cur=QS.detOf(w,nw)||(old?QS.detOf(w,old):null)||{}, was=JSON.stringify(cur); cur=JSON.parse(was);
+        if(T.d||T.cat||T.wk||T.sup){ var cur=QS.detOf(w,nw)||(old?QS.detOf(w,old):null)||{}, was=JSON.stringify(cur); cur=JSON.parse(was);
           if(T.d){ SK_DET.forEach(function(k){ var v=D[k].map(cleanV).filter(Boolean); if(v.length) cur[k]=v; else delete cur[k]; }); }
           if(T.cat){ if(cats.length) cur.cats=cats.slice(); else delete cur.cats; }
+          if(T.sup){ var sv=[]; supG.forEach(function(g){ sv.push(g); (supL[g]||[]).map(cleanV).filter(Boolean).forEach(function(x){ sv.push(g+': '+x); }); }); if(sv.length) cur.support=sv; else delete cur.support; }
           if(T.wk){ if(wk){ cur.workOpen=[SK_YES]; } else if(/^Yes/.test(String((cur.workOpen||[])[0]||''))){ delete cur.workOpen; } }
           if(JSON.stringify(cur)!==was){ var cv=Object.keys(cur).length?cur:null; w.gpDetailQueue(nw,cv); if(ol&&ol!==lk){ try{ w._gpDet[ol]=cv; }catch(e){} } } }
         return true;
@@ -3875,7 +3876,7 @@
         var nw=check(); if(!nw){ wantWk=false; refresh(); return; }
         wk=true; wantWk=false; T.wk=1; refresh(); added.textContent='Saving…'; busy(true);
         run(job).then(function(r){ busy(false);
-          if(r==='ok'||r==='notes'){ saved=true; if(isAdd){ isAdd=false; } old=nw; T.joy=T.cat=T.g=T.u=T.lv=T.wk=T.d=0; keepSup(nw); added.textContent=r==='ok'?'Added to Open to opportunities':'Added to Open to opportunities, but the details did not save. Press Done to try again.'; if(r!=='ok') T.d=1; return; }
+          if(r==='ok'||r==='notes'){ saved=true; if(isAdd){ isAdd=false; } old=nw; T.joy=T.cat=T.g=T.u=T.lv=T.wk=T.d=T.sup=0; keepSup(nw); added.textContent=r==='ok'?'Added to Open to opportunities':'Added to Open to opportunities, but the details did not save. Press Done to try again.'; if(r!=='ok') T.d=1; return; }
           added.textContent=''; say(r==='dup'?'That is already on your profile.':'Could not save just now. Try again.'); });
       }
       yesB.onclick=function(){ say(''); if(busyNow) return; if(wk){ wk=false; wantWk=false; T.wk=1; refresh(); return; } if(!cats.length){ wantWk=!wantWk; refresh(); if(wantWk){ try{ tagBox.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){} } return; } moveOver(); };
@@ -3901,6 +3902,7 @@
           if(!T.wk){ wk=Object.keys(w._gpWorkSkills||{}).some(function(k){ return w._gpWorkSkills[k]&&k.toLowerCase()===old.toLowerCase(); }); }
           if(!T.d){ var d=QS.detOf(w,old)||{}; SK_DET.forEach(function(k){ setArr(D[k],Array.isArray(d[k])?d[k]:[]); }); setArr(kinds,[].concat(D.paid.length?['Paid']:[],D.unpaidTime.length?['No fee']:[])); }
           if(!T.joy){ joy=has(w,'introEnjoy',old); }
+          if(!T.sup){ var sp=(QS.detOf(w,old)||{}).support, g0=[], l0={}; SK_SUP.forEach(function(g){ l0[g[0]]=[]; }); (Array.isArray(sp)?sp:[]).forEach(function(x){ x=String(x||''); var i=x.indexOf(': '); if(i<0){ if(l0[x]&&ixOf(g0,x)<0) g0.push(x); } else { var gg=x.slice(0,i); if(l0[gg]) l0[gg].push(x.slice(i+2)); } }); if(Array.isArray(sp)){ setArr(supG,g0); SK_SUP.forEach(function(g){ setArr(supL[g[0]],l0[g[0]]); }); } }
         }catch(e){} redraw(); }).catch(function(){ upd.hidden=true; if(oppOnly) say('Could not load your answers just now. Try again.'); });
       }
       cancel.onclick=function(){ if(saved){ try{ localStorage.setItem('cw-prof-fresh','1'); }catch(e){} window.location.reload(); return; } close(t); if(isAdd&&t.parentNode) t.parentNode.removeChild(t); };
