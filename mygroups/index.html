@@ -184,7 +184,8 @@
   .layout.inv-on #rail .find,.layout.inv-on #rail .swrap{display:none;}
   .layout.inv-on #rail .railtools{flex-wrap:nowrap;}
   .breadcrumb{display:none;color:#fff;font-size:15px;font-weight:500;margin-bottom:24px;opacity:.92;}
-  #seg-invites,#join-btn,#new-group-btn{padding:10px 18px;border-radius:24px;}
+  #panel-doors .cw-sc-upd{align-self:center;}
+  #seg-invites,#join-btn,#new-group-btn{padding:7px 14px;font-size:13px;border-radius:24px;}
   .breadcrumb .now{font-weight:800;}
   .breadcrumb a{color:#fff;text-decoration:none;cursor:pointer;}
   #inv-back{display:none;margin-top:16px;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border-radius:24px;background:#fff;color:#1F699E;font-size:13px;border:1.5px solid #fff;}
@@ -238,13 +239,12 @@
           <button type="button" class="chip" id="seg-member">Groups joined</button>
           <button type="button" class="chip" id="seg-hosted">Groups hosted</button>
           <button type="button" class="chip" id="seg-starred">Starred groups</button>
-          <button type="button" class="freset" id="filter-reset">Reset</button>
         </div>
-        <p id="filter-note" hidden style="font-size:14px;color:var(--soft);line-height:1.55;margin:6px 0 0;">You can close these filters anytime.</p>
+        <p id="sort-now" style="font-size:12px;color:#6B7686;line-height:1.55;margin:6px 0 0;"></p>
       </div>
       <div id="rail-items" style="display:none;"></div>
     </div>
-    <div class="detail" id="detail" data-sc-at="#join-btn">
+    <div class="detail" id="detail" data-sc-at="#seg-invites">
       <div id="panel-doors" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;justify-content:flex-end;">
         <button type="button" class="btn solid" id="seg-invites">Invites</button>
         <button type="button" class="btn solid" id="join-btn">Join a group</button>
@@ -855,9 +855,9 @@
   var _counts = {}, _countSeq = 0;
 
   var _groups = [], _pane = 'all', _sort = 'newest', _sortChosen = false;
-  var _PANE_KEY = 'cw-mygroups-pane-2';
+  var _PANE_KEY = 'cw-mg-pane';
   var _hadSaved = false;
-  var _SORT_KEY = 'cw-mygroups-sort-2';
+  var _SORT_KEY = 'cw-mg-sort';
   try { var _so = JSON.parse(window.localStorage.getItem(_SORT_KEY) || 'null'); if (_so && typeof _so.key === 'string' && /^[a-z]+$/.test(_so.key)) { _sort = _so.key; _sortChosen = true; } } catch (e) {}
   try {
     var _savedPane = window.localStorage.getItem(_PANE_KEY);
@@ -944,14 +944,43 @@
     btn.setAttribute('aria-label', on ? 'Unstar this group' : 'Star this group');
     btn.title = on ? 'Starred' : 'Star this group';
   }
+  var _viewTouched = {};
+  function _viewingOther(){ try { return !!(window.CW && CW.viewingAs && String(CW.viewingAs() || '').trim()); } catch (e) { return true; } }
+  function _saveView(what, value){
+    _viewTouched[what] = true;
+    if (_viewingOther()) return;
+    fetch(GS_URL + '?action=setMyGroupsView&appearId=' + encodeURIComponent(meId) + '&' + what + '=' + encodeURIComponent(value) + '&nocache=1&t=' + Date.now(), { keepalive: true }).catch(function(){});
+  }
+  function _chosenHereLately(what){
+    try {
+      var at = what === 'sort' ? (JSON.parse(window.localStorage.getItem(_SORT_KEY) || 'null') || {}).at : window.localStorage.getItem(_PANE_KEY + '-at');
+      return Date.now() - Number(at || 0) < 10 * 60 * 1000;
+    } catch (e) { return false; }
+  }
+  function _takeView(v){
+    if (!v || _viewingOther()) return false;
+    var changed = false;
+    if (!_viewTouched.sort && !_chosenHereLately('sort') && /^(newest|oldest|size|name|starfirst)$/.test(v.sort || '') && v.sort !== _sort) {
+      _sort = v.sort; _sortChosen = true; changed = true;
+      try { window.localStorage.setItem(_SORT_KEY, JSON.stringify({ key: _sort })); } catch (e) {}
+    }
+    if (!_viewTouched.filter && !_chosenHereLately('filter') && !_invTouched && /^(all|member|hosted|starred)$/.test(v.filter || '')) {
+      try { window.localStorage.setItem(_PANE_KEY, v.filter); } catch (e) {}
+      if (_pane === 'invites') _paneBefore = v.filter;
+      else if (v.filter !== _pane) { _pane = v.filter; changed = true; }
+    }
+    return changed;
+  }
   function _haveDates(){ return _groups.some(function(g){ return _time(g) !== null; }); }
   function renderSort(){
     var row = document.getElementById('sort-row'); if (!row) return;
-    var dates = _haveDates();
+    var dates = !_groups.length || _haveDates();
     var opts = SORTS.filter(function(o){ return !o.needsDate || dates; });
     if (!opts.some(function(o){ return o.key === _sort; })) _sort = opts[0].key;
     var order = ['newest','oldest','name','size','starfirst'];
     opts.sort(function(a, b){ return order.indexOf(a.key) - order.indexOf(b.key); });
+    var now = document.getElementById('sort-now');
+    if (now) { var lb = (opts.filter(function(o){ return o.key === _sort; })[0] || opts[0]).label; now.textContent = 'Sorted by ' + lb.charAt(0).toLowerCase() + lb.slice(1); }
     row.innerHTML = '';
     opts.forEach(function(o){
       var c = document.createElement('button');
@@ -961,7 +990,8 @@
       c.addEventListener('click', function(){
         _sort = o.key;
         _sortMenu(false);
-        try { window.localStorage.setItem(_SORT_KEY, JSON.stringify({ key: _sort })); } catch (e) {}
+        try { window.localStorage.setItem(_SORT_KEY, JSON.stringify({ key: _sort, at: Date.now() })); } catch (e) {}
+        _saveView('sort', _sort);
         if (_pane === 'invites') { renderSort(); return; }
         renderRail();
       });
@@ -1062,21 +1092,15 @@
   })();
 
   filterInput.addEventListener('input', renderRail);
-  document.getElementById('filter-reset').addEventListener('click', function(){ document.getElementById('seg-all').click(); });
   (function(){
     var b = document.getElementById('filter-btn'), p = document.getElementById('filter-panel');
     if (!b || !p) return;
-    var KEY = 'cw-mygroups-filters', note = document.getElementById('filter-note'), saved = null;
-    try { saved = window.localStorage.getItem(KEY); } catch (e) {}
-    function set(open){
+        function set(open){
       p.style.display = open ? '' : 'none';
       b.setAttribute('aria-expanded', open ? 'true' : 'false');
-      try { window.localStorage.setItem(KEY, open ? 'open' : 'closed'); } catch (e) {}
     }
-    if (note) note.hidden = saved !== null;
-    set(saved !== 'closed');
+    set(true);
     b.addEventListener('click', function(){
-      if (note) note.hidden = true;
       set(p.style.display === 'none');
     });
   })();
@@ -1085,7 +1109,8 @@
     var b = document.getElementById('seg-' + pane);
     if (b) b.addEventListener('click', function(){
       _pane = pane; _invTouched = true;
-      try { window.localStorage.setItem(_PANE_KEY, pane); } catch (e) {}
+      try { window.localStorage.setItem(_PANE_KEY, pane); window.localStorage.setItem(_PANE_KEY + '-at', String(Date.now())); } catch (e) {}
+      _saveView('filter', pane);
       showInvites(false);
       foldRail(false); renderRail();
     });
@@ -1154,7 +1179,8 @@
         emptyPanel("You aren't part of any groups yet. Join one and it will show up here.");
         return;
       }
-      var _sameAsSaved = _drewCached && JSON.stringify(_groups) === JSON.stringify(d.groups);
+      var _viewChanged = _takeView(d.view);
+      var _sameAsSaved = !_viewChanged && _drewCached && JSON.stringify(_groups) === JSON.stringify(d.groups);
       _groups = d.groups;
       _writeCachedList(d.groups);
       _keepGroupsFlag(d.groups);

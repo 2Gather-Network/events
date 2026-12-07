@@ -1369,8 +1369,7 @@ function render(ev) {
           <textarea id="shared-notes-area" style="width:100%;min-height:110px;border:1.5px solid var(--border);border-radius:8px;padding:11px 14px;font-size:14px;font-family:inherit;resize:vertical;color:var(--dark);outline:none;" maxlength="5000" placeholder="Loading..." disabled></textarea>
           <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;">
             <span id="notes-saved-msg" style="display:none;font-size:13px;color:#4CAF7D;font-weight:700;">✓ Saved</span>
-            <button type="button" class="btn btn-outline" onclick="cancelSharedNotes()" id="cancel-notes-btn" style="font-size:13px;padding:8px 16px;border-radius:24px;border:1.5px solid #1F699E;color:#1F699E;background:#fff;">Cancel</button>
-            <button type="button" class="btn btn-primary" onclick="saveSharedNotes()" id="save-notes-btn" style="font-size:13px;padding:8px 16px;border-radius:24px;background:#1F699E;border:1.5px solid #1F699E;color:#fff;" disabled>Save</button>
+            <button type="button" class="btn btn-outline" onclick="closeSharedNotes()" id="close-notes-btn" style="font-size:13px;padding:8px 16px;border-radius:24px;border:1.5px solid #1F699E;color:#1F699E;background:#fff;">Close</button>
           </div>
           <p id="notes-say" role="status" style="display:none;font-size:13px;color:var(--dark);margin:8px 0 0;"></p>
         </div>
@@ -1513,6 +1512,43 @@ function _cwGoingLine(on) {
     }
   } else if (l) { l.remove(); }
 }
+var _hnAsked = "", _hnGot = {};
+function cwHostNoteFill() {
+  var ev = _currentEv, me = "", tok = "";
+  if (!ev || !ev.id || ev.cancelled) return;
+  try { me = String((window.CW && CW.me && CW.me().id) || localStorage.getItem("cw-id") || localStorage.getItem("appear-id") || "").trim(); tok = localStorage.getItem("cw-token") || ""; } catch (e) {}
+  if (!me || !tok) return;
+  var eid = String(ev.id), key = eid + "|" + me;
+  if (_hnGot[key]) { ev.host_note = _hnGot[key]; cwHostNotePaint(_hnGot[key]); return; }
+  if (_hnAsked === key) { return; }
+  _hnAsked = key;
+  var askId = (ev.seriesId && eid.indexOf("recurring-") === 0) ? String(ev.seriesId) : eid;
+  fetch(GS_URL + "?action=getEventById&id=" + encodeURIComponent(askId) + "&regEventId=" + encodeURIComponent(eid) + "&appearId=" + encodeURIComponent(me) + "&meToken=" + encodeURIComponent(tok) + "&nocache=1")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var note = String((d && d.event && d.event.hostNote) || "").trim();
+      if (!note || !_currentEv || String(_currentEv.id) !== eid || !window._isRegistered) return;
+      _hnGot[key] = note;
+      ev.host_note = note;
+      cwHostNotePaint(note);
+    })
+    .catch(function () { _hnAsked = ""; });
+}
+function cwHostNotePaint(note) {
+  var box = document.getElementById("host-note-section");
+  if (!box) {
+    var home = document.getElementById("engagement-section");
+    if (!home) return;
+    box = document.createElement("div");
+    box.id = "host-note-section";
+    box.style.cssText = "margin-top:16px;padding:14px 16px;background:#E8F2F9;border-radius:10px;border:1.5px solid #1B6896;";
+    box.innerHTML = '<p style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1B6896;margin-bottom:8px;">Note from the host</p><p style="font-size:14px;color:#374151;line-height:1.6;white-space:pre-wrap;"></p>';
+    home.insertBefore(box, document.getElementById("room-gate-msg"));
+  }
+  box.lastElementChild.textContent = note;
+  box.style.display = "block";
+}
+
 function applyRegisteredUI() {
   try { var _wb = document.getElementById("interest-btn"); if (_wb) { _wb.classList.remove("cw-rsvp-wait"); _wb.style.animation = ""; } } catch (e) {}
   const btn = document.getElementById("interest-btn");
@@ -1551,6 +1587,7 @@ function applyRegisteredUI() {
   if (_boardOK === null) applyBoardGate();
   const hostNoteEl = document.getElementById("host-note-section");
   if (hostNoteEl) hostNoteEl.style.display = "block";
+  cwHostNoteFill();
   loadWhoIsGoing();
   maybeShowIntakePrompt();
 }
@@ -2799,7 +2836,7 @@ function cwSeenAsk(ev, preview, saved, fromRegister) {
   var stepName = function (fn) { return fn === s1 ? "How you show at this event" : fn === s2lb ? "Join the event on 2Gather" : fn === paintLv ? "Share your location" : "After the event"; };
   var nShow = function () { return flow().length + (HASLB && st.lobby ? 1 : 0); };
   var st = { step: 0, name: "full", photo: true, have: "", blob: null, img: "", lobby: false, match: false, level: "Not shared", text: "", postal: "", ok: false, prof: {},
-    connect: false, others: false, from: {}, onlyMine: false, mail: false, mine: false, same: false, done: false, lastWasReg: false };
+    connect: false, poss: "", others: false, from: {}, onlyMine: false, mail: false, mine: false, same: false, done: false, lastWasReg: false };
   var me = ""; try { me = getMemberId() || ""; } catch (e) {}
   var tok = ""; try { tok = localStorage.getItem("cw-token") || ""; } catch (e) {}
   var fill = function (s) {
@@ -2813,6 +2850,7 @@ function cwSeenAsk(ev, preview, saved, fromRegister) {
     else if (s.invite === true) st.from.everyone = true;
     st.onlyMine = s.inviteMatchOnly === true; st.mail = s.inviteEmail !== false; st.mine = s.inviteMyEvents !== false;
     st.carry = (s.carryOver === "yes" || s.carryOver === "later") ? s.carryOver : "";
+    if (s.possibilities === "yes" || s.possibilities === "no") st.poss = s.possibilities;
   };
   if (saved && saved.registered && (saved.answered || saved.nameShown)) fill(saved);
   var last = saved && saved.last && reg ? saved.last : null;
@@ -2941,7 +2979,10 @@ function cwSeenAsk(ev, preview, saved, fromRegister) {
         + '<p class="cw-sub" style="margin:10px 0 2px"><b>Location</b></p><input type="text" id="cw-lb-loc" maxlength="80" value="' + esc(st.lbLoc) + '" aria-label="Location" style="' + _fs + '">'
         + '<p class="cw-sub" style="margin:10px 0 2px"><b>Language(s)</b></p><input type="text" id="cw-lb-lang" maxlength="120" value="' + esc(st.lbLang) + '" aria-label="Language(s)" style="' + _fs + '"><p class="cw-sub" style="margin:4px 0 0">Your location and languages are also saved to your <a href="' + (/(^|\.)2gather\.network$/i.test(location.hostname) ? "https://2gather.network" : "https://2appear.network") + '/account/" target="_top" style="color:#1F699E;text-decoration:underline;">account</a>.</p>';
     }
+    if (st.lobby) h += '<p style="margin:14px 0 0;font-weight:700">Show my possibilities in this event’s lobby?</p><div class="cw-pills">'
+      + [["yes", "Yes"], ["no", "No"]].map(function (c) { return '<button type="button" class="cw-pill" data-ps="' + c[0] + '" aria-pressed="' + (st.poss === c[0]) + '">' + c[1] + '</button>'; }).join("") + '</div>';
     body.innerHTML = h + '</div>';
+    Array.prototype.forEach.call(body.querySelectorAll("[data-ps]"), function (b) { b.onclick = function () { st.poss = b.getAttribute("data-ps"); msg.textContent = ""; Array.prototype.forEach.call(body.querySelectorAll("[data-ps]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
     $("cw-lb-join").onclick = function () { st.lobby = !st.lobby; st.match = st.lobby; s2lb(); };
     if ($("cw-lb-loc")) $("cw-lb-loc").oninput = function () { st.lbLoc = this.value; };
     if ($("cw-lb-lang")) $("cw-lb-lang").oninput = function () { st.lbLang = this.value; };
@@ -3018,6 +3059,7 @@ function cwSeenAsk(ev, preview, saved, fromRegister) {
     var _cur = flow()[st.step];
     if (_cur === s2lb && st.lobby && st.name === "initials") return "To join 2Gather, pick at least first name and last initial and show your photo.";
     if (_cur === s2lb && st.lobby) { var _p = st.prof || {}; if (!(st.have || st.img || st.blob)) return "Add a profile photo to show it at this event and join 2Gather."; if (!String(st.lbLoc || "").trim()) return "Your name, photo, location, and languages are all needed to enter 2Gather."; if (!String(st.lbLang || "").trim()) return "Your name, photo, location, and languages are all needed to enter 2Gather."; }
+    if (_cur === s2lb && st.lobby && !st.poss) return "Choose Yes or No for your possibilities.";
     if (_cur === paintLv && st.level !== "Not shared") {
       if (!String(st.text).trim()) return st.level === "Neighborhood" ? "Type your neighborhood name." : "Type the place to show, or choose Not shared.";
       if (!st.ok) return "Answer Is that right? with Yes first.";
@@ -3050,7 +3092,8 @@ function cwSeenAsk(ev, preview, saved, fromRegister) {
       + "&invite=" + (st.others ? "true" : "false") + "&startGroup=" + (st.connect ? "true" : "false")
       + "&inviteFrom=" + encodeURIComponent(from.length ? from.join(",") : "none") + "&inviteEmail=" + (st.mail ? "true" : "false") + "&inviteMyEvents=" + (st.mine ? "true" : "false") + "&inviteMatchOnly=" + (st.from.everyone && st.onlyMine ? "true" : "false")
       + "&placeLevel=" + encodeURIComponent(st.level) + "&placeText=" + encodeURIComponent(st.text) + "&placePostal=" + encodeURIComponent(st.postal)
-      + (HASLB ? "&carryOver=" + encodeURIComponent(st.carry || "") : ""))
+      + (HASLB ? "&carryOver=" + encodeURIComponent(st.carry || "") : "")
+      + (lb && st.poss ? "&possibilities=" + st.poss : ""))
       .then(function (r) { return r.json(); })
       .then(function (d) { if (!d || d.status !== "ok") throw new Error((d && d.message) || "That did not save. Try again in a moment."); return d; });
   };
@@ -3597,17 +3640,17 @@ async function _loadSharedNotes(force) {
   var eid = String(_currentEv.id), me = "";
   try { me = getMemberId() || ""; } catch (e) {}
   if (!me) return;
-  var area = document.getElementById("shared-notes-area"), btn = document.getElementById("save-notes-btn");
+  var area = document.getElementById("shared-notes-area");
   if (!area) return;
   if (!force && (_notesLoading || area.dataset.for === eid + "|" + me)) return;
   _notesLoading = true;
   if (!area.dataset.for && !area.value) {
     var _sn = _evSavedGet("ev-notes-" + eid, function (s) { return typeof s.notes === "string"; });
-    if (_sn) { area.value = _sn.notes; area.placeholder = ""; _evUpd("notes", true); }
+    if (_sn) { area.value = _sn.notes; area.placeholder = ""; _notesFit(); _evUpd("notes", true); }
   }
   try {
     var d = await jsonp({ action: "getSharedNotes", eventId: eid, appearId: me, t: Date.now() });
-    area = document.getElementById("shared-notes-area"); btn = document.getElementById("save-notes-btn");
+    area = document.getElementById("shared-notes-area");
     if (!area) return;
     if (d && d.status === "ok" && d.allowed) {
       _notesFor = eid + "|" + me;
@@ -3616,11 +3659,11 @@ async function _loadSharedNotes(force) {
       area.value = d.notes || "";
       area.dataset.saved = area.value;
       area.placeholder = "";
+      _notesFit();
       _evSavedPut("ev-notes-" + eid, { notes: area.value });
       var viewing = false;
       try { viewing = _socWho().viewing; } catch (e) {}
       area.disabled = viewing;
-      if (btn) btn.disabled = viewing;
       _notesSay("");
       if (location.hash === "#notes-section") { try { document.getElementById("notes-section").scrollIntoView({ block: "center" }); } catch (e) {} }
     } else {
@@ -3639,47 +3682,74 @@ function _notesOpen(open) {
   var n = document.getElementById("notes-section"), b = document.getElementById("cw-notes-btn");
   if (n) n.classList.toggle("cw-notes-open", open);
   if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) _notesFit();
 }
-function cancelSharedNotes() {
-  var area = document.getElementById("shared-notes-area");
-  if (area && area.dataset.saved !== undefined) area.value = area.dataset.saved;
-  _notesSay("");
+function _notesFit() {
+  var a = document.getElementById("shared-notes-area");
+  if (!a || !a.offsetParent) return;
+  var y = window.scrollY;
+  a.style.height = "auto";
+  a.style.height = (a.scrollHeight + a.offsetHeight - a.clientHeight) + "px";
+  window.scrollTo(window.scrollX, y);
+}
+document.addEventListener("input", function (e) { if (e.target && e.target.id === "shared-notes-area") _notesFit(); });
+window.addEventListener("resize", _notesFit);
+function closeSharedNotes() {
+  saveSharedNotes();
   _notesOpen(false);
 }
+let _notesTimer = null, _notesSaving = false;
+function _notesDirty() {
+  var area = document.getElementById("shared-notes-area");
+  return !!(area && _currentEv && _notesBase !== null && !area.disabled && area.dataset.for === _notesFor && area.dataset.saved !== undefined && area.value !== area.dataset.saved);
+}
+document.addEventListener("input", function (e) {
+  if (!e.target || e.target.id !== "shared-notes-area") return;
+  clearTimeout(_notesTimer);
+  _notesTimer = setTimeout(saveSharedNotes, 1500);
+});
+document.addEventListener("focusout", function (e) { if (e.target && e.target.id === "shared-notes-area") saveSharedNotes(); });
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveSharedNotes(); });
 async function saveSharedNotes() {
-  const area = document.getElementById("shared-notes-area");
-  if (!area || !_currentEv || _notesBase === null) return;
+  clearTimeout(_notesTimer);
+  if (_notesSaving || !_notesDirty()) return;
+  var area = document.getElementById("shared-notes-area");
   const notes = area.value;
   if (notes.length > 5000) { _notesSay("Notes can be up to 5,000 characters."); return; }
-  const btn = document.getElementById("save-notes-btn");
-  if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+  const eid = String(_currentEv.id);
+  _notesSaving = true;
   _notesSay("");
+  var again = false;
   try {
     var me = ""; try { me = getMemberId() || ""; } catch (e) {}
     var tok = ""; try { tok = localStorage.getItem("cw-token") || ""; } catch (e) {}
     var real = ""; try { real = _socWho().real || ""; } catch (e) {}
-    var r = await fetch(GS_URL + "?action=saveSharedNotes&t=" + Date.now(), { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appearId: me, meToken: tok, realMe: real, eventId: String(_currentEv.id), notes: notes, base: _notesBase }) });
+    var r = await fetch(GS_URL + "?action=saveSharedNotes&t=" + Date.now(), { method: "POST", cache: "no-store", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ appearId: me, meToken: tok, realMe: real, eventId: eid, notes: notes, base: _notesBase }) });
     var d = JSON.parse(await r.text());
     if (d && d.status === "ok") {
       _notesBase = d.base || "";
-      area.value = d.notes != null ? d.notes : notes;
-      area.dataset.saved = area.value;
-      _evSavedPut("ev-notes-" + String(_currentEv.id), { notes: area.value });
+      var kept = d.notes != null ? d.notes : notes;
+      if (area.value === notes) { if (document.activeElement !== area) area.value = kept; area.dataset.saved = area.value; }
+      else { area.dataset.saved = notes; again = true; }
+      _evSavedPut("ev-notes-" + eid, { notes: kept });
       const msg = document.getElementById("notes-saved-msg");
       if (msg) { msg.style.display = "inline"; setTimeout(() => msg.style.display = "none", 2500); }
     } else if (d && d.code === "changed") {
       _notesBase = d.base || "";
       area.value = d.notes || "";
       area.dataset.saved = area.value;
-      _notesSay("Someone else saved first. Their notes are shown now. Add yours again and save.");
+      _notesOpen(true);
+      _notesFit();
+      _notesSay("Someone else saved first. Their notes are shown now. Add yours again.");
     } else if (d && d.code === "long") {
       _notesSay("Notes can be up to 5,000 characters.");
     } else {
       showToast("Could not save. Try again.");
     }
   } catch(e) { console.warn("Notes save failed", e); showToast("Could not save. Try again."); }
-  if (btn) { btn.disabled = false; btn.textContent = "Save"; }
+  _notesSaving = false;
+  if (again) saveSharedNotes();
 }
 
 

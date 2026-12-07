@@ -14,6 +14,7 @@
 <head>
   <script>try{var S='cw-signed-out-2026-09-20';if(localStorage.getItem(S)!=='1'){localStorage.setItem(S,'1');['cw-id','appear-id','cw-token','cw-super','cw-view-as','cw-view-as-name','cw-first','cw-photo','cw-photo-for','cw-photo-at','cw-lastEmail'].forEach(function(k){localStorage.removeItem(k)})}}catch(e){}</script>
 <meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
   <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <style>html { padding-top:env(safe-area-inset-top, 0px); padding-left:env(safe-area-inset-left, 0px); padding-right:env(safe-area-inset-right, 0px); }  .cw-ic.cw-ic { display:inline-block; overflow:hidden; width:18px; height:18px; font-size:0; line-height:0; vertical-align:-4px; margin:0 6px 0 0; padding:0; color:transparent; background-repeat:no-repeat; background-position:center; background-size:contain; }
@@ -206,6 +207,9 @@
     a:not(.btn):visited { color: var(--primary); }
   </style>
   <script src="/nav/identity.js?v=84"></script>
+<script src="/nav/saved-copy.js?v=1"></script>
+<style>.cw-ev-upd{color:#1F699E;font-size:14px;font-weight:400;text-align:right;margin:0 0 10px;animation:cw-ev-breathe 1.6s ease-in-out infinite;}@keyframes cw-ev-breathe{0%,100%{opacity:1}50%{opacity:.62}}</style>
+<style>html.cw-ev-stale #card button{visibility:hidden;}html.cw-ev-stale #cwh-wait-acts{display:none;}#card .card-body > #cw-ev-upd{order:4;align-self:stretch;}</style>
 <script src="/nav/hi-links.js?v=2" defer></script>
 <script src="/nav/event-categories.js?v=1"></script>
 <script src="/nav/event-star.js?v=3"></script>
@@ -221,7 +225,7 @@
 <div id="topnav" style="width:100%;max-width:560px;margin:0 auto;"></div>
 <div class="card" id="card">
   <div class="loading" id="ev-loading">
-    <span class="cw-loading">Loading this event</span>
+    <span class="cw-loading">Updating...</span>
   </div>
 </div>
 <script>
@@ -243,8 +247,8 @@
       return;
     }
     el.textContent = [
-      "Loading this event",
-      "Loading this event",
+      "Updating...",
+      "Updating...",
       priv ? "Checking that you can see this event\u2026" : "Still getting the details\u2026",
       priv ? "Almost there. Private events take a bit longer to open\u2026" : "Almost there\u2026",
       "Still working on it. Thanks for waiting\u2026"
@@ -303,16 +307,6 @@
   </div>
 </div>
 
-
-<div class="modal-overlay" id="read-notes-modal">
-  <div class="modal">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-      <div class="modal-title" style="margin-bottom:0;">📝 Shared notes</div>
-      <button onclick="closeReadNotes()" style="background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;padding:4px;">×</button>
-    </div>
-    <div id="read-notes-content" style="font-size:14px;color:var(--dark);line-height:1.7;white-space:pre-wrap;max-height:60vh;overflow-y:auto;"></div>
-  </div>
-</div>
 <div class="toast" id="toast"></div>
 <script>
 
@@ -478,6 +472,24 @@ function _recurWords(ev) {
 }
 
 const GS_URL = "https://cw-api-gate.jessieupp.workers.dev";
+var _evUpdOn = {}, _evUpdStale = {};
+function _evUpd(name, on, stale) {
+  if (on) { _evUpdOn[name] = 1; if (stale) { _evUpdStale[name] = 1; } } else { delete _evUpdOn[name]; delete _evUpdStale[name]; }
+  _evUpdPaint();
+}
+function _evUpdPaint() {
+  var busy = false; try { busy = (typeof isLoadingData !== "undefined") && isLoadingData; } catch (e) {}
+  var show = !busy && Object.keys(_evUpdOn).length > 0;
+  var at = (function () { var h = document.querySelector("#card .evt-head-row"); return h && h.nextElementSibling; })(), u = document.getElementById("cw-ev-upd");
+  if (show && at && at.parentNode) {
+    if (!u) { u = document.createElement("p"); u.id = "cw-ev-upd"; u.className = "cw-ev-upd"; u.setAttribute("role", "status"); u.textContent = "Updating..."; }
+    if (u.nextSibling !== at) { at.parentNode.insertBefore(u, at); }
+  } else if (u) { u.remove(); }
+  try { document.documentElement.classList.toggle("cw-ev-stale", !!(show && Object.keys(_evUpdStale).length)); } catch (e) {}
+}
+function _evSavedGet(name, ok) { try { var s = window.cwSaved ? cwSaved.get(name) : null; return (s && (!ok || ok(s))) ? s : null; } catch (e) { return null; } }
+function _evSavedPut(name, d) { try { if (window.cwSaved) { cwSaved.put(name, d); } } catch (e) {} }
+function _evSavedDrop(name) { try { if (window.cwSaved) { cwSaved.drop(name); } } catch (e) {} }
 
 function getMemberId() {
   if (window.CW && CW.me) {
@@ -573,6 +585,7 @@ async function _applyEventRole() {
     if (!_socListTouched && document.getElementById('cw-soc-list')) { _socPaintSwitch(e1.mySocializing === true ? e1.myShown === true : true); }
     _socPaintHostQ();
     _paintEventRole(role);
+    try { _paintBoard(); } catch (e) {}
   } catch (e) { _evRoleFailed = key; }
   _evRoleAsking = '';
   if (_evRoleDone) { _evRoleDone(); }
@@ -1024,6 +1037,7 @@ function toEv(r) {
     hostMemberCard: r.hostMemberCard||"", signupPotluck: r.signupPotluck||"",
     groupId: r.groupId||"", groupJoinOnRsvp: r.groupJoinOnRsvp||"",
     socializedBy: _socByList(r.socializedBy), socializerCount: Number(r.socializerCount) || 0,
+    isPrivate: String(r.isPrivate == null ? "" : r.isPrivate).trim().toLowerCase() === "true",
   };
 }
 function _socByList(v) {
@@ -1135,6 +1149,7 @@ window.claimPotluckAttendee=function(i){
 };
 
 function render(ev) {
+  try { setTimeout(_evUpdPaint, 0); } catch (e) {}
   if(!window._catsKicked){ window._catsKicked=true; loadCategories().then(function(){ if(_currentEv) render(_currentEv); }); }  
   const today = new Date(); today.setHours(0,0,0,0);
   const eventDay = ev.date ? new Date((ev.endDate && ev.endDate > ev.date ? ev.endDate : ev.date) + "T00:00:00") : null;
@@ -1351,12 +1366,13 @@ function render(ev) {
       ` : ""}
       ${hasNotes ? `
         <div id="notes-section" style="display:none;margin-top:16px;">
-          <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">📋 This is a shared notes board - anything you add is seen by the host and all participants.</p>
-          <textarea id="shared-notes-area" style="width:100%;min-height:110px;border:1.5px solid var(--border);border-radius:8px;padding:11px 14px;font-size:14px;font-family:inherit;resize:vertical;color:var(--dark);outline:none;">${esc(ev.sharedNotes||"")}</textarea>
-          <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
-            <button class="btn btn-outline" onclick="saveSharedNotes()" id="save-notes-btn" style="font-size:13px;padding:8px 16px;">Save</button>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">This is a shared notes board - anything you add is seen by the host and all participants.</p>
+          <textarea id="shared-notes-area" style="width:100%;min-height:110px;border:1.5px solid var(--border);border-radius:8px;padding:11px 14px;font-size:14px;font-family:inherit;resize:vertical;color:var(--dark);outline:none;" maxlength="5000" placeholder="Loading..." disabled></textarea>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;">
             <span id="notes-saved-msg" style="display:none;font-size:13px;color:#4CAF7D;font-weight:700;">✓ Saved</span>
+            <button type="button" class="btn btn-outline" onclick="closeSharedNotes()" id="close-notes-btn" style="font-size:13px;padding:8px 16px;border-radius:24px;border:1.5px solid #1F699E;color:#1F699E;background:#fff;">Close</button>
           </div>
+          <p id="notes-say" role="status" style="display:none;font-size:13px;color:var(--dark);margin:8px 0 0;"></p>
         </div>
       ` : ""}
     </div>` : "";
@@ -1366,7 +1382,7 @@ function render(ev) {
     ${ev.imageUrl ? `<img class="cover-img" src="${esc(ev.imageUrl)}" alt="" onerror="this.style.display='none'">` : ""}
     ${ev.cancelled ? `<div style="background:#FEE2E2;color:#c0392b;font-size:13px;font-weight:700;letter-spacing:0.07em;padding:10px 24px;border-bottom:1px solid #FECACA;text-align:center;">THIS EVENT HAS BEEN CANCELLED</div>` : ""}
     ${isPast ? `<div class="past-banner">PAST EVENT</div>` : ""}
-    ${ev.isPrivate ? `<div style="background:#FFF8E7;border-bottom:1px solid #F0B429;padding:8px 24px;font-size:12px;font-weight:700;color:#7B5800;letter-spacing:0.05em;">🔒 PRIVATE EVENT - Share this link only with your attendees</div>` : ""}
+    ${ev.isPrivate ? `<div style="background:#FFF8E7;border-bottom:1px solid #F0B429;padding:8px 24px;font-size:12px;font-weight:700;color:#7B5800;letter-spacing:0.05em;"><span style="color:#000;position:relative;left:-4px;">🔒 Private link: this event is not shared on the main calendar</span></div>` : ""}
     <div class="card-body">
       <div class="evt-head-row" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
         <h1 style="margin:0;flex:1;min-width:0;">${esc(ev.title)}</h1>
@@ -1458,7 +1474,7 @@ function cwLobbyOnly(ev) {
     row.parentNode.insertBefore(l, row.nextSibling);
     try { cwCarryAfter(ev, d, l); } catch (e) {}
     var v = document.createElement("a");
-    v.id = "cw-visit-2g"; v.href = "https://2gather.network/lobby/?id=" + encodeURIComponent(ev.id); v.target = "_blank"; v.rel = "noopener";
+    v.id = "cw-visit-2g"; v.href = "https://2gather.network/mockups/boardopps/board/?id=" + encodeURIComponent(ev.id); v.target = "_blank"; v.rel = "noopener";
     v.textContent = "Visit 2Gather";
     v.style.cssText = "display:inline-flex;align-items:center;height:36px;margin:8px 0 0;background:#1F699E;color:#fff;border-radius:24px;padding:0 16px;font-size:13px;font-weight:700;text-decoration:none;";
     l.appendChild(v);
@@ -1487,7 +1503,7 @@ function _cwGoingLine(on) {
             try { cwCarryAfter(_ev, d, l); } catch (e) {}
             if (!d || d.inLobby !== true || document.getElementById("cw-visit-2g")) return;
             var v = document.createElement("a");
-            v.id = "cw-visit-2g"; v.href = "https://2gather.network/attendees/?id=" + encodeURIComponent(_ev.id); v.target = "_blank"; v.rel = "noopener";
+            v.id = "cw-visit-2g"; v.href = "https://2gather.network/mockups/boardopps/board/?id=" + encodeURIComponent(_ev.id); v.target = "_blank"; v.rel = "noopener";
             v.textContent = "Visit 2Gather";
             v.style.cssText = "display:inline-flex;align-items:center;height:36px;margin:8px 0 0;background:#1F699E;color:#fff;border-radius:24px;padding:0 16px;font-size:13px;font-weight:700;text-decoration:none;";
             var wrap = document.createElement("div"); wrap.appendChild(v); l.insertAdjacentElement("afterend", wrap);
@@ -2360,7 +2376,7 @@ function _shareBase() {
     var id = String(window._currentEventId
               || (typeof _currentEv !== 'undefined' && _currentEv && _currentEv.id) || '').trim();
     var _site = /(^|\.)2gather\.network$/i.test(location.hostname) ? 'https://2gather.network' : 'https://2appear.network';
-    if (id) { return _site + '/event/?id=' + encodeURIComponent(id); }
+    if (id) { return _site + '/mockups/boardopps/?id=' + encodeURIComponent(id); }
   } catch (e) {}
   return 'https://2appear.network/events/';
 }
@@ -2984,7 +3000,7 @@ function cwSeenAsk(ev, preview, saved, fromRegister) {
     Array.prototype.forEach.call(body.querySelectorAll("[data-co]"), function (b) { b.onclick = function () { st.carry = b.getAttribute("data-co"); s3(); }; });
   };
   var s4 = function () {
-    var lobbyUrl = "https://2gather.network/attendees/?id=" + encodeURIComponent(ev.id);
+    var lobbyUrl = "https://2gather.network/mockups/boardopps/board/?id=" + encodeURIComponent(ev.id);
     var h = (st.offNote ? '<p class="cw-info">' + esc(st.offNote) + '</p>' : '');
     if (HASLB && st.lobby) {
       h += '<p style="margin:0 0 12px">You\u2019re on 2Gather. You\u2019ll be matched with other attendees.</p>'
@@ -3061,7 +3077,7 @@ function cwSeenAsk(ev, preview, saved, fromRegister) {
       var _w = setInterval(function () { if (!document.getElementById("cw-cal-ask")) { clearInterval(_w); afterCal(); } }, 300);
       return;
     }
-    if (st.done && st.phase === "lobby") { window.open("https://2gather.network/attendees/?id=" + encodeURIComponent(ev.id), "_blank", "noopener"); return; }
+    if (st.done && st.phase === "lobby") { window.open("https://2gather.network/mockups/boardopps/board/?id=" + encodeURIComponent(ev.id), "_blank", "noopener"); return; }
     if (st.done) { finish(); return; }
     var bad = check(); if (bad) { msg.textContent = bad; return; }
     if (st.step < flow().length - 1) { st.step++; paint(); return; }
@@ -3346,9 +3362,10 @@ function _paintBoard() {
   const msg = document.getElementById("room-gate-msg");
   const hide = (el) => { if (el) el.style.display = "none"; };
   if (!notes) return;
+  if (_notesHostView()) { notes.style.display = "block"; hide(msg); _loadSharedNotes(); return; }
   if (!window._isRegistered) { hide(notes); hide(msg); return; }
-  if (!_currentEv || !_currentEv.roomGated) { notes.style.display = "block"; hide(msg); return; }
-  if (_boardOK === true) { notes.style.display = "block"; hide(msg); return; }
+  if (!_currentEv || !_currentEv.roomGated) { notes.style.display = "block"; hide(msg); _loadSharedNotes(); return; }
+  if (_boardOK === true) { notes.style.display = "block"; hide(msg); _loadSharedNotes(); return; }
   if (_boardOK === false) { hide(notes); if (msg) msg.style.display = "block"; return; }
   hide(notes); hide(msg);
 }
@@ -3408,8 +3425,13 @@ function loadWhoIsGoing() {
   }
   if (!force && _wigDone && _wigDone.ev === ev && Date.now() - _wigDone.at < 60000) return _loadWhoIsGoingNow(_wigDone.data);
   const run = { ev: ev, p: null, again: false, paint: false };
-  run.p = _loadWhoIsGoingNow().then(function (data) { if (data) _wigDone = { ev: ev, at: Date.now(), data: data }; }, function () {})
+  if (!force && !(_wigDone && _wigDone.ev === ev)) {
+    const _sg = _evSavedGet("ev-going-" + ev, function (s) { return Array.isArray(s.attendees); });
+    if (_sg) { _loadWhoIsGoingNow(_sg); _evUpd("going", true); }
+  }
+  run.p = _loadWhoIsGoingNow().then(function (data) { if (data) { _wigDone = { ev: ev, at: Date.now(), data: data }; if (Array.isArray(data.attendees)) { _evSavedPut("ev-going-" + ev, { count: data.count, attendees: data.attendees.map(function (a) { return { name: a.name, photo: a.photo, appearId: a.appearId, vanity: a.vanity, code: a.code, noLink: a.noLink }; }) }); } } }, function () {})
     .then(function () {
+      _evUpd("going", false);
       if (_wigRun === run) _wigRun = null;
       if (run.again) { _wigForce = true; return loadWhoIsGoing(); }
       if (run.paint && _wigDone && _wigDone.ev === ev) return _loadWhoIsGoingNow(_wigDone.data);
@@ -3565,19 +3587,132 @@ async function cancelRsvp(asked) {
   setTimeout(() => { if (cancelledMsg) cancelledMsg.style.display = "none"; }, 4000);
 }
 
-async function saveSharedNotes() {
-  const area = document.getElementById("shared-notes-area");
-  if (!area || !_currentEv) return;
-  const notes = area.value;
-  const btn = document.getElementById("save-notes-btn");
-  if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+let _notesBase = null, _notesFor = "", _notesLoading = false;
+function _notesHostView() {
+  var k = _evRoleKnown;
+  return !!(_currentEv && k && k.id === String(_currentEv.id) && (k.hosts || k.role === "super"));
+}
+function _notesSay(t) {
+  var el = document.getElementById("notes-say");
+  if (!el) return;
+  el.textContent = t || "";
+  el.style.display = t ? "block" : "none";
+}
+async function _loadSharedNotes(force) {
+  if (!_currentEv) return;
+  var eid = String(_currentEv.id), me = "";
+  try { me = getMemberId() || ""; } catch (e) {}
+  if (!me) return;
+  var area = document.getElementById("shared-notes-area");
+  if (!area) return;
+  if (!force && (_notesLoading || area.dataset.for === eid + "|" + me)) return;
+  _notesLoading = true;
+  if (!area.dataset.for && !area.value) {
+    var _sn = _evSavedGet("ev-notes-" + eid, function (s) { return typeof s.notes === "string"; });
+    if (_sn) { area.value = _sn.notes; area.placeholder = ""; _notesFit(); _evUpd("notes", true); }
+  }
   try {
-    await jsonp({ action:"sharedNotes", id:_currentEv.id, notes });
-    _currentEv.sharedNotes = notes;
-    const msg = document.getElementById("notes-saved-msg");
-    if (msg) { msg.style.display = "inline"; setTimeout(() => msg.style.display = "none", 2500); }
+    var d = await jsonp({ action: "getSharedNotes", eventId: eid, appearId: me, t: Date.now() });
+    area = document.getElementById("shared-notes-area");
+    if (!area) return;
+    if (d && d.status === "ok" && d.allowed) {
+      _notesFor = eid + "|" + me;
+      area.dataset.for = _notesFor;
+      _notesBase = d.base || "";
+      area.value = d.notes || "";
+      area.dataset.saved = area.value;
+      area.placeholder = "";
+      _notesFit();
+      _evSavedPut("ev-notes-" + eid, { notes: area.value });
+      var viewing = false;
+      try { viewing = _socWho().viewing; } catch (e) {}
+      area.disabled = viewing;
+      _notesSay("");
+      if (location.hash === "#notes-section") { try { document.getElementById("notes-section").scrollIntoView({ block: "center" }); } catch (e) {} }
+    } else {
+      area.placeholder = "";
+      _notesSay("The notes did not load. Refresh to try again.");
+    }
+  } catch (e) {
+    if (area) area.placeholder = "";
+    _notesSay("The notes did not load. Refresh to try again.");
+  } finally {
+    _notesLoading = false;
+    _evUpd("notes", false);
+  }
+}
+function _notesOpen(open) {
+  var n = document.getElementById("notes-section"), b = document.getElementById("cw-notes-btn");
+  if (n) n.classList.toggle("cw-notes-open", open);
+  if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) _notesFit();
+}
+function _notesFit() {
+  var a = document.getElementById("shared-notes-area");
+  if (!a || !a.offsetParent) return;
+  var y = window.scrollY;
+  a.style.height = "auto";
+  a.style.height = (a.scrollHeight + a.offsetHeight - a.clientHeight) + "px";
+  window.scrollTo(window.scrollX, y);
+}
+document.addEventListener("input", function (e) { if (e.target && e.target.id === "shared-notes-area") _notesFit(); });
+window.addEventListener("resize", _notesFit);
+function closeSharedNotes() {
+  saveSharedNotes();
+  _notesOpen(false);
+}
+let _notesTimer = null, _notesSaving = false;
+function _notesDirty() {
+  var area = document.getElementById("shared-notes-area");
+  return !!(area && _currentEv && _notesBase !== null && !area.disabled && area.dataset.for === _notesFor && area.dataset.saved !== undefined && area.value !== area.dataset.saved);
+}
+document.addEventListener("input", function (e) {
+  if (!e.target || e.target.id !== "shared-notes-area") return;
+  clearTimeout(_notesTimer);
+  _notesTimer = setTimeout(saveSharedNotes, 1500);
+});
+document.addEventListener("focusout", function (e) { if (e.target && e.target.id === "shared-notes-area") saveSharedNotes(); });
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveSharedNotes(); });
+async function saveSharedNotes() {
+  clearTimeout(_notesTimer);
+  if (_notesSaving || !_notesDirty()) return;
+  var area = document.getElementById("shared-notes-area");
+  const notes = area.value;
+  if (notes.length > 5000) { _notesSay("Notes can be up to 5,000 characters."); return; }
+  const eid = String(_currentEv.id);
+  _notesSaving = true;
+  _notesSay("");
+  var again = false;
+  try {
+    var me = ""; try { me = getMemberId() || ""; } catch (e) {}
+    var tok = ""; try { tok = localStorage.getItem("cw-token") || ""; } catch (e) {}
+    var real = ""; try { real = _socWho().real || ""; } catch (e) {}
+    var r = await fetch(GS_URL + "?action=saveSharedNotes&t=" + Date.now(), { method: "POST", cache: "no-store", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ appearId: me, meToken: tok, realMe: real, eventId: eid, notes: notes, base: _notesBase }) });
+    var d = JSON.parse(await r.text());
+    if (d && d.status === "ok") {
+      _notesBase = d.base || "";
+      var kept = d.notes != null ? d.notes : notes;
+      if (area.value === notes) { if (document.activeElement !== area) area.value = kept; area.dataset.saved = area.value; }
+      else { area.dataset.saved = notes; again = true; }
+      _evSavedPut("ev-notes-" + eid, { notes: kept });
+      const msg = document.getElementById("notes-saved-msg");
+      if (msg) { msg.style.display = "inline"; setTimeout(() => msg.style.display = "none", 2500); }
+    } else if (d && d.code === "changed") {
+      _notesBase = d.base || "";
+      area.value = d.notes || "";
+      area.dataset.saved = area.value;
+      _notesOpen(true);
+      _notesFit();
+      _notesSay("Someone else saved first. Their notes are shown now. Add yours again.");
+    } else if (d && d.code === "long") {
+      _notesSay("Notes can be up to 5,000 characters.");
+    } else {
+      showToast("Could not save. Try again.");
+    }
   } catch(e) { console.warn("Notes save failed", e); showToast("Could not save. Try again."); }
-  if (btn) { btn.disabled = false; btn.textContent = "Save"; }
+  _notesSaving = false;
+  if (again) saveSharedNotes();
 }
 
 
@@ -3666,14 +3801,6 @@ function downloadQr() {
 }
 
 
-function openReadNotes() {
-  if (!_currentEv || !_currentEv.sharedNotes) return;
-  document.getElementById("read-notes-content").textContent = _currentEv.sharedNotes;
-  document.getElementById("read-notes-modal").classList.add("open");
-}
-function closeReadNotes() {
-  document.getElementById("read-notes-modal").classList.remove("open");
-}
 
 
 async function init() {
@@ -3763,15 +3890,26 @@ async function init() {
     if (_h && String(_h.id) === id && _h.row && (Date.now() - (Number(_h.at) || 0)) < 10 * 60 * 1000) { _fresh = _h.row; }
   } catch (e) {}
   if (_fresh) { try { render(toEv(_fresh)); } catch (e) {} }
+  let _kept = null, _rowRaw = null;
+  if (!_fresh) {
+    _kept = _evSavedGet("ev-one-" + id, function (s) { return s && String(s.id) === id; });
+    if (_kept) {
+      if (document.readyState === "loading") { await new Promise(function (r) { document.addEventListener("DOMContentLoaded", r, { once: true }); }); }
+      try { render(toEv(_kept)); _evUpd("one", true, true); } catch (e) { _kept = null; }
+    }
+  }
+  const _keptGone = function () { _evSavedDrop("ev-one-" + id); _evUpd("one", false); };
   try {
     const data = await fetchEvents(id, !!_fresh);
     const _rawRow = (data.events||[]).find(r => String(r.id) === id);
     if (_rawRow && String(_rawRow.archived).toLowerCase() === "true") {
+      _keptGone();
       try { sessionStorage.removeItem("cw-ev-fresh"); } catch (e) {}
       showError("This event was deleted.");
       return;
     }
     let ev = (data.events||[]).filter(r=>r.id).map(toEv).find(e=>e.id===id);
+    if (ev) { _rowRaw = _rawRow; }
     let _signinLapsed = false, _oneFailed = false;
     if (ev && _fresh) { try { sessionStorage.removeItem("cw-ev-fresh"); } catch (e) {} }
     if (!ev) {
@@ -3793,7 +3931,7 @@ async function init() {
             const oneRes = await fetch(GS_URL + "?action=getEventById&id=" + encodeURIComponent(id) + "&appearId=" + encodeURIComponent(_me) + "&nocache=1&t=" + Date.now(), _oneAc ? { signal: _oneAc.signal } : undefined);
             const one = await oneRes.json();
             if (_oneCap) clearTimeout(_oneCap);
-            if (one && one.event && one.event.row && String(one.event.row.id) === id) { ev = toEv(one.event.row); }
+            if (one && one.event && one.event.row && String(one.event.row.id) === id) { ev = toEv(one.event.row); _rowRaw = one.event.row; }
             else if (one && one.signinNeeded) { _signinLapsed = true; }
             else if (!one || one.status === "error" || (!one.event && one.found !== false)) { _oneFailed = true; }
           } catch (e) { _oneFailed = true; }
@@ -3803,11 +3941,14 @@ async function init() {
           const mine = await mineRes.json();
           if (mine && mine.status === "ok" && Array.isArray(mine.events)) {
             ev = mine.events.filter(r=>r.id).map(toEv).find(e=>e.id===id);
+            if (ev) { _rowRaw = mine.events.filter(r=>r.id && String(r.id) === id)[0] || null; }
           }
         }
       } catch (e) {}
     }
     if (!ev && _fresh) { return; }   
+    if (!ev && _kept && _oneFailed && !_signinLapsed) { _evUpd("one", false); return; }
+    if (!ev) { _keptGone(); }
     if (!ev && _oneFailed && !_signinLapsed) {
       document.getElementById("card").innerHTML = '<div class="error">This event did not load. The server is slow right now, so it may just need another try.'
         + '<br><br><a href="" onclick="location.reload();return false;" style="color:var(--primary);font-weight:700;">Try again</a>'
@@ -3830,8 +3971,11 @@ async function init() {
         .catch(function () {});
     }
     render(ev);
+    if (_rowRaw && String(_rowRaw.id) === id) { _evSavedPut("ev-one-" + id, _rowRaw); }
+    _evUpd("one", false);
   } catch(e) {
     if (_fresh) return;   
+    if (_kept) { _evUpd("one", false); return; }
     showError("Could not load event. Please try again.");
   }
 }
@@ -4792,6 +4936,46 @@ html.cw-look2 .cw-m2-icons { display:flex; align-items:center; gap:8px; margin-l
   }
   adminPen();
   setInterval(adminPen, 600);
+})();
+</script>
+<style>
+html body #ev-edit-head#ev-edit-head:not(#x):not(#y):not(#cw-m2-bar > *):not([style*="display: none"]):not([style*="display:none"]) {
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:6px !important;
+  width:auto !important; min-width:0 !important; max-width:none !important; height:38px !important; min-height:38px !important;
+  flex:0 0 auto !important; padding:0 14px !important; border-radius:20px !important; background:#fff !important;
+  border:1.5px solid #1F699E !important; color:#1F699E !important; font-size:13px !important; font-weight:700 !important; white-space:nowrap !important; }
+html body #ev-edit-head#ev-edit-head:not(#x):not(#y):not(#cw-m2-bar > *)::before { content:"Edit event" !important; display:block !important; position:static !important; width:auto !important; height:auto !important; background:none !important; transform:none !important; font-size:13px !important; }
+html body #ev-edit-head#ev-edit-head:not(#x):not(#y):not(#cw-m2-bar > *)::after { content:"" !important; display:block !important; position:static !important; transform:none !important; width:18px !important; height:18px !important;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4620A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E") center / contain no-repeat !important; }
+html.cw-is-host body #card [title="Hosting"][aria-haspopup]:not(#x):not(#y):not(#cw-m2-bar > *), html body #card #cw-admin-pen#cw-admin-pen:not(#x):not(#cw-m2-bar > *) {
+  width:auto !important; min-width:0 !important; max-width:none !important; flex:0 0 auto !important; padding:0 14px !important; gap:6px !important; border-radius:20px !important;
+  background:#fff !important; border:1.5px solid #1F699E !important; color:#1F699E !important; font-size:13px !important; font-weight:700 !important; white-space:nowrap !important; }
+html.cw-is-host body #card [title="Hosting"][aria-haspopup]:not(#x):not(#y):not(#cw-m2-bar > *)::before, html body #card #cw-admin-pen#cw-admin-pen:not(#x):not(#cw-m2-bar > *)::before { content:"Edit event" !important; display:block !important; position:static !important; width:auto !important; height:auto !important; background:none !important; -webkit-mask:none !important; mask:none !important; transform:none !important; font-size:13px !important; }
+#cw-notes-btn { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; flex:0 0 36px; width:36px; height:36px; padding:0; background:#fff; border:1.5px solid #1F699E; border-radius:50%; cursor:pointer; color:#1F699E; }
+#cw-notes-btn[aria-expanded="true"] { background:#1F699E; color:#fff; }
+#notes-section:not(.cw-notes-open) { display:none !important; }
+</style>
+<script>
+(function () {
+  var hashDone = false;
+  function place() {
+    var notes = document.getElementById("notes-section"), b = document.getElementById("cw-notes-btn");
+    var shown = function (el) { return !!(el && el.getClientRects().length); };
+    var pen = [document.querySelector('#card [title="Hosting"][aria-haspopup]'), document.getElementById("cw-admin-pen"), document.getElementById("ev-edit-head")].filter(function (el) { return shown(el) && !el.closest("#cw-m2-bar"); })[0];
+    var box = pen ? pen.parentNode : document.querySelector("#card .cw-m2-icons");
+    var on = !!(box && notes && notes.style.display !== "none");
+    if (on && !hashDone && location.hash === "#notes-section") { hashDone = true; setTimeout(function () { _notesOpen(true); document.getElementById("notes-section").scrollIntoView({ block: "center" }); }, 0); }
+    if (!on) { if (b) { b.remove(); } return; }
+    if (!b) {
+      b = document.createElement("button"); b.type = "button"; b.id = "cw-notes-btn"; b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h7"/></svg>';
+      b.setAttribute("aria-expanded", "false");
+      b.title = "Shared notes"; b.setAttribute("aria-label", "Shared notes");
+      b.onclick = function () { var n = document.getElementById("notes-section"); if (!n) { return; } var open = !n.classList.contains("cw-notes-open"); _notesOpen(open); if (open) { n.scrollIntoView({ behavior: "smooth", block: "center" }); } };
+    }
+    var next = pen ? pen.nextSibling : box.firstChild;
+    if (b.parentNode !== box || (pen ? b.previousSibling !== pen : box.firstChild !== b)) { box.insertBefore(b, next); }
+  }
+  setInterval(place, 600);
 })();
 </script>
 </body>
