@@ -4142,7 +4142,9 @@
     var ask=el('div','v2-qe-l'); ask.hidden=true;
     var keep=el('button','v2-qe-btn','Keep'), yes=el('button','v2-qe-btn solid','Yes, delete all my keywords'); keep.type=yes.type='button';
     ask.appendChild(el('span','v2-qe-lab','Delete all of these?')); ask.appendChild(keep); ask.appendChild(yes);
-    top.appendChild(all); top.appendChild(none); top.appendChild(wipe); box.appendChild(ask);
+    var addAll=el('button','v2-qe-btn solid',''); addAll.type='button'; addAll.hidden=true; var pend=0;
+    top.appendChild(all); top.appendChild(none); top.appendChild(addAll); top.appendChild(wipe); box.appendChild(ask);
+    function paintAdd(){ var n=words.filter(String).length; addAll.hidden=!n||all.getAttribute('aria-pressed')!=='true'; addAll.disabled=pend>0; addAll.textContent='Add '+n+' to my skills'; }
     var chips=el('div','v2-ok-chips'); box.appendChild(chips);
     var say=el('div','v2-qe-note'); say.setAttribute('role','status');
     var acts=el('div','v2-qe-acts'), left=el('div','v2-qe-l');
@@ -4157,11 +4159,12 @@
         if(demo){ say.textContent='This is a sample, so nothing was added.'; return; }
         var QS=window.CWQuickSave; if(!QS||!window.cwQuick||!window.cwQuick.addSkill){ say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; return; }
         var had=!!onPage(sec)[w1.toLowerCase()], undo=had?null:window.cwQuick.addSkill(w1);
-        words[i]=''; wrap.style.display='none';
-        var back=function(){ words[i]=w1; wrap.style.display=''; if(undo) undo(); say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; };
+        words[i]=''; wrap.style.display='none'; pend++; paintAdd();
+        var back=function(){ pend--; words[i]=w1; wrap.style.display=''; paintAdd(); if(undo) undo(); say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; };
         QS.run('joys',function(w){ var tx=w.document.getElementById('gp-intro-introSkills'); if(!tx) throw new Error('x'); var h={}; w.gpPickedWords('introSkills').forEach(function(x){ h[String(x).split(':')[0].trim().toLowerCase()]=1; }); if(h[w1.toLowerCase()]) return false; w.gpAddWord('introSkills',w1,'',tx); return true; })
         .then(function(r){
           if(r!=='ok'&&r!=='notes'&&r!=='dup'){ back(); return; }
+          pend--; paintAdd();
           try{ localStorage.setItem('cw-prof-fresh','1'); }catch(e){}
           send('legacyKeywordsAnswer',{choice:'drop',word:orig[i]});
         },back);
@@ -4169,7 +4172,7 @@
       x.setAttribute('aria-label','Remove '+w); x.title='Remove '+w;
       x.onclick=function(){
         x.disabled=true; say.className='v2-qe-note'; say.textContent='';
-        var gone=function(){ words[i]=''; if(wrap.parentNode) wrap.parentNode.removeChild(wrap); if(!words.some(String)&&box.parentNode) box.parentNode.removeChild(box); };
+        var gone=function(){ words[i]=''; if(wrap.parentNode) wrap.parentNode.removeChild(wrap); paintAdd(); if(!words.some(String)&&box.parentNode) box.parentNode.removeChild(box); };
         if(demo){ gone(); return; }
         send('legacyKeywordsAnswer',{choice:'drop',word:orig[i]}).then(function(d){ if(d&&d.status==='ok'&&d.dropped){ gone(); return; } x.disabled=false; say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not remove these just now. Try again.'; });
       };
@@ -4185,7 +4188,20 @@
       wrap.appendChild(pill); wrap.appendChild(pen); return wrap;
     }
     words.forEach(function(w,i){ chips.appendChild(chip(i)); });
-    var sel=function(on){ all.setAttribute('aria-pressed',on?'true':'false'); wipe.hidden=!on; ask.hidden=true; chips.querySelectorAll('.v2-ok-pill').forEach(function(x){ x.classList.toggle('on',on); }); };
+    var sel=function(on){ all.setAttribute('aria-pressed',on?'true':'false'); wipe.hidden=!on; ask.hidden=true; chips.querySelectorAll('.v2-ok-pill').forEach(function(x){ x.classList.toggle('on',on); }); paintAdd(); };
+    addAll.onclick=function(){
+      var picks=words.filter(String); if(!picks.length||pend) return; ask.hidden=true; say.className='v2-qe-note';
+      if(demo){ say.textContent='This is a sample, so nothing was added.'; return; }
+      var fail=function(){ addAll.disabled=all.disabled=none.disabled=wipe.disabled=false; chips.style.pointerEvents=''; say.className='v2-qe-note v2-qe-bad'; say.textContent='Could not add these just now. Try again.'; };
+      var QS=window.CWQuickSave; if(!QS){ fail(); return; }
+      addAll.disabled=all.disabled=none.disabled=wipe.disabled=true; chips.style.pointerEvents='none'; say.textContent='Adding…';
+      QS.run('joys',function(w){ var tx=w.document.getElementById('gp-intro-introSkills'); if(!tx) throw new Error('x'); var h={}; w.gpPickedWords('introSkills').forEach(function(x){ h[String(x).split(':')[0].trim().toLowerCase()]=1; }); var n=0; picks.forEach(function(p){ var k=p.toLowerCase(); if(h[k]) return; w.gpAddWord('introSkills',p,'',tx); h[k]=1; n++; }); return n?true:false; })
+      .then(function(r){
+        if(r!=='ok'&&r!=='notes'&&r!=='dup'){ fail(); return; }
+        try{ localStorage.setItem('cw-prof-fresh','1'); }catch(e){}
+        send('legacyKeywordsAnswer',{choice:'add',added:picks.length}).then(function(d){ if(d&&d.status==='ok'){ try{ CWPC.drop('oldskills'); }catch(e){} } window.location.reload(); });
+      },fail);
+    };
     all.onclick=function(){ say.textContent=''; sel(true); };
     none.onclick=function(){ say.textContent=''; sel(false); };
     wipe.onclick=function(){ ask.hidden=false; keep.focus(); };
