@@ -14,9 +14,10 @@
   window.cwShareInvite = function(o){
     var wrap = el('div', 'margin-top:14px;padding-top:14px;border-top:1.5px solid #DDE4EE;');
     var INNER = o.capsule === 'inner';
+    var W = o.words || {};
     var cap = el('div', INNER ? 'display:flex;gap:4px;border:1.5px solid #1F699E;border-radius:26px;padding:3px;background:#fff;' : 'display:flex;border:1.5px solid #1F699E;border-radius:24px;overflow:hidden;');
     var BS = INNER ? 'flex:1;font:inherit;font-size:13.5px;font-weight:700;padding:8px 6px;border:0;border-radius:22px;cursor:pointer;' : 'flex:1;font:inherit;font-size:13.5px;font-weight:700;padding:9px 6px;border:0;cursor:pointer;';
-    var bNet = el('button', BS, 'From network');
+    var bNet = el('button', BS, W.netTab || 'From network');
     var bNew = el('button', BS, 'Someone new');
     bNet.type = 'button'; bNew.type = 'button';
     cap.appendChild(bNet); cap.appendChild(bNew);
@@ -41,7 +42,7 @@
       list.innerHTML = '';
       if (!ALL) return;
       var q = String(find.value || '').trim().toLowerCase();
-      if (o.peopleOnly && !q) { netSay.textContent = ''; return; }
+      if ((o.peopleOnly || o.pick) && !q) { netSay.textContent = ''; return; }
       var matches = ALL.filter(function(p){ return !q || String(p.name || '').toLowerCase().indexOf(q) > -1; });
       matches.slice(0, 10).forEach(function(p){
         var row = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #DDE4EE;');
@@ -49,6 +50,7 @@
         nameBox.appendChild(el('span', 'font-size:14.5px;font-weight:700;color:#1A2E42;', p.name));
         if (p.invitedAt) { var dt = new Date(p.invitedAt); nameBox.appendChild(el('span', 'font-size:12px;color:#4B5A6D;margin-top:1px;', 'Invited ' + dt.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()])); }
         row.appendChild(nameBox);
+        if (o.pick) { pickRow(p, row); return; }
         if (p.done === 'Already in this group') { row.appendChild(el('span', 'font-size:13px;color:#2F3D4F;', p.done)); }
         else {
           var isInv = p.done === 'Invited' || p.done === 'Already invited';
@@ -109,13 +111,33 @@
         more.appendChild(ml); more.appendChild(document.createTextNode('.'));
         list.appendChild(more);
       }
-      if (!list.firstChild) netSay.textContent = (ALL.length || o.peopleOnly) ? '' : 'You have not bookmarked anyone yet. Open somebody’s profile and press Bookmark, and they will show up here.';
+      if (!list.firstChild) netSay.textContent = (ALL.length || o.peopleOnly || o.pick) ? '' : 'You have not bookmarked anyone yet. Open somebody’s profile and press Bookmark, and they will show up here.';
+    }
+    function pickRow(p, row){
+      if (p.done) { row.appendChild(el('span', 'font-size:13px;color:#2F3D4F;', p.done)); list.appendChild(row); return; }
+      var b = el('button', PILL, W.pickLabel || 'Share'); b.type = 'button'; b.setAttribute('aria-expanded', p.open ? 'true' : 'false');
+      b.addEventListener('click', function(){ p.open = !p.open; draw(); });
+      row.appendChild(b); list.appendChild(row);
+      if (!p.open) return;
+      var box = el('div', 'padding:10px 0 12px;');
+      box.appendChild(el('div', 'font-size:14px;font-weight:700;color:#1A2E42;margin-bottom:8px;', (W.ask || function(n){ return 'Share with ' + n + '?'; })(p.name)));
+      var yes = el('button', PILL + 'background:#1F699E;color:#fff;margin-right:8px;', W.yes || 'Yes, share'), no = el('button', PILL, 'Cancel');
+      yes.type = 'button'; no.type = 'button';
+      no.addEventListener('click', function(){ p.open = false; draw(); });
+      yes.addEventListener('click', function(){
+        yes.disabled = true; netSay.textContent = 'Sending…';
+        o.pick(p).then(function(r){
+          if (r.ok) { p.open = false; p.done = W.picked || 'Shared'; draw(); } else yes.disabled = false;
+          netSay.textContent = r.message;
+        }, function(){ yes.disabled = false; netSay.textContent = 'Could not reach the server. Try again in a moment.'; });
+      });
+      box.appendChild(yes); box.appendChild(no); list.appendChild(box);
     }
     find.addEventListener('input', draw);
     function loadNet(){
       if (ALL || loading) return;
       loading = true; netSay.textContent = 'Loading information...';
-      var _people = !!o.peopleOnly;
+      var _people = !!(o.peopleOnly || o.pick);
       fetch(_people
           ? o.GS_URL + '?action=getContacts&namesOnly=1&t=' + Date.now()
           : o.GS_URL + '?action=getBookmarks&appearId=' + encodeURIComponent(o.meId), _people ? { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getContacts', namesOnly: '1', appearId: o.meId, meToken: (o.token && o.token()) || '', groupId: o.groupId || '' }) } : undefined)
@@ -130,18 +152,18 @@
           ALL = arr.filter(function(p){ return norm(p.appearId) !== norm(o.meId); }).map(function(p){ return { appearId: p.appearId, name: p.name || p.first || 'Someone' }; });
           netSay.textContent = ''; draw();
         })
-        .catch(function(){ loading = false; netSay.textContent = 'Could not reach your bookmarks just now. Reload the page and it will try again.'; });
+        .catch(function(){ loading = false; netSay.textContent = W.loadFail || 'Could not reach your bookmarks just now. Reload the page and it will try again.'; });
     }
 
-    secNew.appendChild(el('div', 'font-weight:800;font-size:15px;color:#1A2E42;margin-bottom:4px;', 'Send it for them'));
-    secNew.appendChild(el('p', 'font-size:13.5px;color:#2F3D4F;margin:0 0 10px;', 'The same words, sent from 2Appear to one address.'));
+    secNew.appendChild(el('div', 'font-weight:800;font-size:15px;color:#1A2E42;margin-bottom:4px;', W.newHead || 'Send it for them'));
+    secNew.appendChild(el('p', 'font-size:13.5px;color:#2F3D4F;margin:0 0 10px;', W.newHelp || 'The same words, sent from 2Appear to one address.'));
     var first = el('input', FIELD); first.type = 'text'; first.placeholder = 'their first name'; first.maxLength = 40; first.setAttribute('aria-label', 'their first name');
     var last = el('input', FIELD); last.type = 'text'; last.placeholder = 'their last name (optional)'; last.maxLength = 60; last.setAttribute('aria-label', 'their last name (optional)');
     var mail = el('input', FIELD); mail.type = 'email'; mail.placeholder = 'their email address'; mail.setAttribute('aria-label', 'their email address');
     var btns = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;');
     var send = el('button', 'font:inherit;font-size:14px;font-weight:700;color:#fff;background:#1F699E;border:1.5px solid #1F699E;border-radius:24px;padding:10px 18px;cursor:pointer;', 'Send the invitation'); send.type = 'button';
     btns.appendChild(send);
-    if (PHONE) {
+    if (PHONE && !o.sendNew) {
       var txt = el('button', PILL + 'padding:10px 18px;font-size:14px;', 'Send a text instead'); txt.type = 'button';
       txt.addEventListener('click', function(){ window.location.href = 'sms:' + (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? '&' : '?') + 'body=' + encodeURIComponent((o.text ? o.text + ' ' : '') + o.url); });
       btns.appendChild(txt);
@@ -153,6 +175,12 @@
       if (!to) { newSay.textContent = 'Type their email address.'; return; }
       if (/[,;\s]/.test(to) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { newSay.textContent = 'Type one email address, like name@example.com.'; return; }
       send.disabled = true; newSay.textContent = 'Sending…';
+      if (o.sendNew) {
+        o.sendNew({ email: to, first: String(first.value || '').trim(), last: String(last.value || '').trim() }).then(function(r){
+          send.disabled = false; newSay.textContent = r.message; if (r.ok) { mail.value = ''; first.value = ''; last.value = ''; }
+        }, function(){ send.disabled = false; newSay.textContent = 'Could not reach the server. Try again in a moment.'; });
+        return;
+      }
       fetch(o.GS_URL + '?action=sendGroupInvite&t=' + Date.now(), { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sendGroupInvite', groupId: o.groupId, hostAppearId: o.meId, sessionToken: adminTok(o.groupId, o.meId), toEmail: to, toName: String(first.value || '').trim(), toLast: String(last.value || '').trim() }) })
         .then(function(r){ return r.json(); })
         .then(function(d){
@@ -164,6 +192,7 @@
         .catch(function(){ send.disabled = false; newSay.textContent = 'Could not reach the server. Try again in a moment.'; });
     });
 
+    if (o.pick) { find.placeholder = 'Search My people'; find.setAttribute('aria-label', 'Search My people'); }
     if (o.peopleOnly) {
       find.placeholder = 'Search My people'; find.setAttribute('aria-label', 'Search My people');
       var only = el('div', '');
