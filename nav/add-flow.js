@@ -163,7 +163,7 @@
        list.forEach(function(k){p.appendChild(btn(plab(path,k),'pill'+(S.tick[pkey(path.concat(k))]?' on':''),function(){toggle(path,k);}));});
        (S.own[pk]||[]).forEach(function(w,i){p.appendChild(btn(w,'pill on',function(){if(!last)rewind(E);S.own[pk].splice(i,1);render();}));});
        if(path.length>1&&!NOREASON)p.appendChild(btn('+ Other','pill'+(S.otherKey===pk?' on':' other'),function(){if(!last)rewind(E);S.otherKey=S.otherKey===pk?null:pk;render();}));
-       box.appendChild(p);if(!isWords&&('Things' in n)){var hp=el('div',{cls:'help'});[['People/skills','Opportunities for work or community connections'],['Things','Such as gear, tools, or supplies'],['Space','Where to go'],['Experiences','Where people, things, and spaces come together']].forEach(function(h){hp.appendChild(el('p',{style:'margin:2px 0'},[h[0]+': '+h[1]]));});box.appendChild(hp);}var ownL=S.own[pk]||[];if(ownL.length||(S.otherKey===pk&&last))box.appendChild(el('p',{cls:'prompt',style:'margin-top:12px'},['Specifically, '+WHAT[S.kind]+' in '+lc(path[path.length-1])+' is'+(ownL.length?' '+listAnd(ownL.map(lc))+'.':'...')]));if(S.otherKey===pk&&last)box.appendChild(otherBox());
+       box.appendChild(p);if(!isWords&&('Things' in n)){var hp=el('div',{cls:'help'});[['People/skills','Work or community connections'],['Things','Such as gear, tools, or supplies'],['Space','Where to go'],['Experiences','Where people, things, and spaces come together']].forEach(function(h){hp.appendChild(el('p',{style:'margin:2px 0'},[h[0]+': '+h[1]]));});box.appendChild(hp);}var ownL=S.own[pk]||[];if(ownL.length||(S.otherKey===pk&&last))box.appendChild(el('p',{cls:'prompt',style:'margin-top:12px'},['Specifically, '+WHAT[S.kind]+' in '+lc(path[path.length-1])+' is'+(ownL.length?' '+listAnd(ownL.map(lc))+'.':'...')]));if(S.otherKey===pk&&last)box.appendChild(otherBox());
        if(!isWords)list.forEach(function(k){if(S.tick[pkey(path.concat(k))]){var ind=el('div',{cls:'ind'});ind.appendChild(nodeSec(path.concat(k)));box.appendChild(ind);}});return box;}
       app.appendChild(nodeSec([cat]));
       app.appendChild(el('p',{cls:'prompt',style:'margin-top:22px'},['Would you like to add why you’re '+(S.kind==='offer'?'offering':'seeking')+' this? This includes connecting with people, growing yourself, or exchanging value within a community.']));
@@ -238,7 +238,7 @@
     }
     function steps() {
       var A = P.ans, out = [];
-      if (!A.kindKnown) out.push({ q: 'What kind of opportunity is it?', help: 'Pick the one that fits best.', key: 'kind', opts: KINDS });
+      if (!A.kindKnown) out.push({ q: 'What kind of possibility is it?', help: 'Pick the one that fits best.', key: 'kind', opts: KINDS });
       if (A.kind === 'Experience') {
         if (!A.subKnown) out.push({ q: 'Which kind of experience?', help: 'Pick the one that fits best.', key: 'sub', opts: A.work ? ['Job', 'Project', 'Volunteering'] : ['Gathering', 'Class or workshop', 'Performance or show', 'Outdoors', 'Trip', 'Retreat', 'Other'] });
         var MH = 'Pick any that fit.';
