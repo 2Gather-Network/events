@@ -679,9 +679,10 @@
     var meIdFor = String(o.meId || '').trim();
     if (!root) return { get: function(){ return { joys: '', skills: '', cares: '' }; }, set: function(){} };
     root.innerHTML = '';
-    var q = el('div', '', 'What kind of group is this?'); q.className = 'q';
+    var forOne = !!o.intention;
+    var q = el('div', '', forOne ? 'What kind of intention is this?' : 'What kind of group is this?'); q.className = 'q';
     root.appendChild(q);
-    var help = el('div', 'margin:0 0 8px;', o.steps ? 'Pick every type that fits your group. This helps us build a brief Q&A before your new members join. Not only do they get to know what this group is about, but they can share what they are interested in when joining.' : 'Pick every tag that fits your group, from any kind. Tap a kind to switch which ideas you are looking at. What you pick becomes the questions new members answer when they join, so you learn what each person is into.');
+    var help = el('div', 'margin:0 0 8px;', forOne ? 'Pick every type that fits your intention.' : o.steps ? 'Pick every type that fits your group. This helps us build a brief Q&A before your new members join. Not only do they get to know what this group is about, but they can share what they are interested in when joining.' : 'Pick every tag that fits your group, from any kind. Tap a kind to switch which ideas you are looking at. What you pick becomes the questions new members answer when they join, so you learn what each person is into.');
     help.className = 'help';
     root.appendChild(help);
     var chosen = {}, pillRow = null, stepStage = 'pick';
@@ -700,6 +701,10 @@
       'Professional': o.steps ? 'For people who work, learn, or build together - like a trade, a business, or a field of study.' : 'For people who work, learn or build together, like a trade, a business or a field of study.',
       'Eco/social cause': o.steps ? 'For people working on a cause, like housing, food security, or caring for a neighborhood.' : 'For people working on a cause, like clean water, housing or caring for the neighborhood.'
     };
+    if (forOne) {
+      KIND_HINTS.Recreational = 'For doing things just for the joy of it - like games, hiking, art, or cooking.';
+      KIND_HINTS.Professional = 'For working, learning, or building - like a trade, a business, or a field of study.';
+    }
     var kindHint = el('div', 'font-size:13.5px;color:var(--soft,#2F3D4F);margin:-6px 0 14px;', '');
     kindHint.style.display = 'none';
     var prog = el('div', 'font-size:13px;font-weight:700;color:#5A6878;margin:0 0 6px;', '');
@@ -709,7 +714,7 @@
     var holder = el('div', '');
     root.appendChild(holder);
     var prev = el('div', 'background:var(--panel,#F7FBFF);border:1.5px solid var(--panel-line,#C9DFF3);border-radius:12px;padding:14px 16px;margin:14px 0 6px;');
-    prev.appendChild(el('div', 'font-size:16px;font-weight:700;color:var(--ink,#1A2E42);margin:0 0 4px;letter-spacing:.03em;', o.steps ? 'YOUR GROUP TOPICS' : 'YOUR TAGS'));
+    prev.appendChild(el('div', 'font-size:16px;font-weight:700;color:var(--ink,#1A2E42);margin:0 0 4px;letter-spacing:.03em;', o.steps && !forOne ? 'YOUR GROUP TOPICS' : 'YOUR TAGS'));
     var prevSay = prev.appendChild(el('div', o.kindPills ? 'font-size:13.5px;color:#1A2E42;margin:0 0 10px;' : 'font-size:12.5px;color:var(--muted,#6B7A8D);margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid #DDE6EF;', o.steps ? 'When new members join, they will select which group topics you offer below.' : 'When new members join, they will select which tags you offer below.'));
     var prevBody = el('div', '');
     prev.appendChild(prevBody);
@@ -832,8 +837,8 @@
       wrap.appendChild(body);
       holder.appendChild(wrap);
       boxes[s.key].wrap = wrap; boxes[s.key].body = body;
-      s.selectAll = true;
-      if (s.key === 'joys') { s.tag = true; s.visible = function(n){ return !!joyKind() && kindOfTop(n) === joyKind(); }; s.heading = function(){ return 'Ideas for ' + String(joyKind() || '').toLowerCase() + ' groups'; }; }
+      s.selectAll = !forOne;
+      if (s.key === 'joys') { s.tag = true; s.visible = function(n){ return !!joyKind() && kindOfTop(n) === joyKind(); }; s.heading = function(){ return 'Ideas for ' + String(joyKind() || '').toLowerCase() + (forOne ? ' intentions' : ' groups'); }; }
       if (s.key === 'cares') s.accordion = true;
       if (s.key === 'joys') { s.hint = function(){ return KIND_HINTS[joyKind()] || ''; }; s.kindName = function(){ return joyKind() || ''; }; }
       if (s.key === 'cares' && o.steps) { kindHint.style.margin = '4px 0 12px'; wrap.insertBefore(kindHint, body); }
@@ -858,6 +863,7 @@
       if (!pillRow) return;
       pillRow.innerHTML = '';
       KINDS.forEach(function(k){
+        if (forOne && k.key !== 'joys') return;
         var b = document.createElement('button'); b.type = 'button'; b.className = chip + (chosen[k.label] ? ' on' : ''); b.textContent = k.label;
         b.setAttribute('aria-pressed', chosen[k.label] ? 'true' : 'false');
         b.addEventListener('click', function(){ chosen[k.label] = !chosen[k.label]; paintKindPills(); syncKindPills(); paintKinds(); layout(); });
@@ -889,7 +895,7 @@
         box.appendChild(h);
         var row = el('div', 'display:flex;flex-wrap:wrap;gap:4px;');
         var allT = kindTops(k);
-        var isAll = !!chosen[k.label] && (!picks.length || (allT.length > 1 && picks.length === allT.length && allT.every(function(t){ return picks.indexOf(t) > -1; })));
+        var isAll = !forOne && !!chosen[k.label] && (!picks.length || (allT.length > 1 && picks.length === allT.length && allT.every(function(t){ return picks.indexOf(t) > -1; })));
         if (isAll) {
           var ac = document.createElement('div'); ac.className = chip;
           ac.style.cssText = 'padding:2px 10px;font-size:12.5px;line-height:1.5;max-width:100%;';
@@ -994,11 +1000,12 @@
       foot.innerHTML = '';
       if (isPick) {
         foot.style.justifyContent = 'flex-end';
+        if (forOne) { foot.style.justifyContent = 'space-between'; foot.appendChild(stepBtn('Back', false, false, o.back)); }
         foot.appendChild(stepBtn('Continue', true, !n, function(){ goStage(0); }));
       } else {
         foot.style.justifyContent = 'space-between';
         foot.appendChild(stepBtn('Back', false, false, function(){ goStage(isRev ? (n > 0 ? n - 1 : 'pick') : (stepStage > 0 ? stepStage - 1 : 'pick')); }));
-        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isRev) nextQ(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
+        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isRev) nextQ(); else if (forOne && stepStage + 1 >= n) o.done(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
       }
     }
     paintKindPills(); syncKindPills();
@@ -1006,7 +1013,7 @@
     return {
       get: function(){
         var j = parts.joys.get(), c = parts.cares.get();
-        if (o.steps) {
+        if (o.steps && !forOne) {
           var jl = j ? j.split(';') : [];
           chosenList().forEach(function(k){
             if (picksOf(k).length) return;
@@ -1023,7 +1030,7 @@
         KINDS.forEach(function(k){ if (!first && k.key === 'joys' && jp.some(function(x){ return kindOfTop(x.split(SEP)[0]) === k.label; })) first = k.label; });
         if (!first && parts.cares.picks().length) first = 'Eco/social cause';
         if (first) { KINDS.forEach(function(k){ kindOn[k.label] = false; }); kindOn[first] = true; if (parts.joys) parts.joys.home(); }
-        if (o.kindPills) { KINDS.forEach(function(k){ if (kindCount(k)) chosen[k.label] = true; }); if (first) chosen[first] = true; if (o.steps) stepStage = anyChosen() ? 'review' : 'pick'; paintKindPills(); syncKindPills(); }
+        if (o.kindPills) { KINDS.forEach(function(k){ if (kindCount(k)) chosen[k.label] = true; }); if (first) chosen[first] = true; if (o.steps) stepStage = anyChosen() && !forOne ? 'review' : 'pick'; paintKindPills(); syncKindPills(); }
         if (o.steps) return;
         paintKinds(); layout(); preview();
       }
