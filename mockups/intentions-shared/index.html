@@ -51,12 +51,21 @@
   .btn[aria-expanded=true],.btn[aria-expanded=true]:hover{background:#1F699E;color:#fff}
   #share{margin-bottom:28px}
   #share>p{margin:0 0 12px}
-  #panel{max-width:420px;margin-top:4px}
-  #said{margin:12px 0 0;font-size:13.5px;color:#2F3D4F}
-  #readers h2{font-size:16px;margin:24px 0 4px}
-  .rd{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid #DDE4EE;font-weight:700}
-  .rd small{display:block;font-size:13.5px;font-weight:400;color:#2F3D4F}
-  .rd .btn{white-space:nowrap}
+  #panel{margin-top:18px}
+  .blk{margin:0 0 26px;padding-bottom:22px;border-bottom:1px solid #DDE4EE}
+  .blk:last-child{border-bottom:0;margin-bottom:0}
+  .q{font-size:16px;font-weight:700;margin:0 0 6px}
+  .lede{margin:0 0 10px;font-size:13.5px;color:#2F3D4F}
+  .fld{display:block;width:100%;max-width:300px;margin-bottom:8px;padding:10px 14px;border:1.5px solid #DDE4EE;border-radius:10px;background:#F7F9FC;font:400 14px 'Nunito Sans',system-ui,sans-serif;color:#1A2E42}
+  @media(max-width:767px){.fld{font-size:16px}}
+  #mount>div{margin-top:8px}
+  .btn.solid,.btn.solid:hover{background:#1F699E;color:#fff}
+  #said,#told{margin:10px 0 0;font-size:13.5px;color:#2F3D4F}
+  .rd{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #EEF1F5}
+  .rd>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+  .rd small{display:block;font-size:13px;color:#2F3D4F}
+  .pill{font-size:13px;font-weight:700;padding:3px 12px;border-radius:20px;border:1.5px solid #DDE4EE}
+  .tl{background:none;border:0;padding:0;cursor:pointer;font:400 13px 'Nunito Sans',system-ui,sans-serif;color:#1F699E}
   @media(max-width:600px){#share>.btn{width:100%}}
   .cardlist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
   @media(max-width:900px){.cardlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -95,7 +104,18 @@
       <div id="share" hidden>
         <p>If you'd like, share your intentions with someone to support your growth.</p>
         <button type="button" class="btn sm" id="do-share" aria-expanded="false">Share my intentions</button>
-        <div id="panel" hidden><p id="said" role="status" hidden></p><div id="readers" hidden></div></div>
+        <div id="panel" hidden>
+          <div class="blk"><div class="q">My people</div><div id="mount"></div><p id="said" role="status" hidden></p></div>
+          <div class="blk"><div class="q">&#127760; Send it for them</div>
+            <p class="lede">An invitation to read your intentions, sent to one address.</p>
+            <input type="text" class="fld" id="first" placeholder="their first name" aria-label="their first name" maxlength="40">
+            <input type="text" class="fld" id="last" placeholder="their last name (optional)" aria-label="their last name (optional)" maxlength="60">
+            <input type="email" class="fld" id="to" placeholder="their email address" aria-label="their email address">
+            <button type="button" class="btn sm solid" id="send">Send the invitation</button>
+            <p id="told" role="status" hidden></p>
+          </div>
+          <div class="blk" id="sent" hidden><div class="q">Invitations sent</div><p class="lede" id="lede"></p><div id="readers"></div></div>
+        </div>
       </div>
       <p class="note" id="note" role="status" hidden></p>
       <div id="list" hidden>
@@ -250,23 +270,35 @@
   var asked = false;
   function said(text) { var p = $('said'); p.textContent = text; p.hidden = !text; }
   function drawReaders(all) {
-    var b = $('readers'); b.textContent = ''; b.hidden = !all.length;
-    if (!all.length) { return; }
-    b.appendChild(el('h2', '', 'Shared with'));
+    var b = $('readers'); b.textContent = ''; $('sent').hidden = false;
+    $('lede').textContent = all.length ? all.length + (all.length === 1 ? ' invitation' : ' invitations') + ' sent by you.' : 'Nobody yet. People you share with are listed here.';
     all.forEach(function (x) {
-      var row = el('div', 'rd'), name = el('span', '', x.name), stop = el('button', 'btn sm', 'Stop sharing');
-      if (x.pending) { name.appendChild(el('small', '', 'Invitation sent')); }
-      stop.type = 'button';
+      var row = el('div', 'rd'), who = el('div'), meta = [];
+      who.appendChild(el('strong', '', x.name));
+      if (x.email && x.email !== x.name) { meta.push(x.email); }
+      if (day(x.sentAt)) { meta.push((x.pending ? 'Sent ' : 'Shared ') + day(x.sentAt)); }
+      if (meta.length) { who.appendChild(el('small', '', meta.join(' \u00b7 '))); }
+      row.appendChild(who); row.appendChild(el('span', 'pill', x.pending ? 'Pending' : 'Can read'));
+      if (x.pending) {
+        var cp = el('button', 'tl', 'Copy the invite link'); cp.type = 'button';
+        cp.onclick = function () {
+          var url = 'https://2appear.network/people/intentions/';
+          var done = function () { cp.textContent = 'Link copied'; setTimeout(function () { cp.textContent = 'Copy the invite link'; }, 2200); };
+          try { navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link', url); }); }
+          catch (e) { window.prompt('Copy this link', url); }
+        };
+        row.appendChild(cp);
+      }
+      var stop = el('button', 'tl', 'Remove'); stop.type = 'button';
       stop.onclick = function () {
-        stop.disabled = true;
+        stop.disabled = true; stop.textContent = 'Removing\u2026';
         call('stopIntentionShare', { share: x.share }).then(function (d) {
           if (!d || d.status !== 'ok') { throw new Error('stop'); }
           drawReaders(all.filter(function (y) { return y !== x; }));
-          $('panel').removeChild($('panel').firstChild); mount();
-          said('Stopped sharing with ' + x.name + '.');
-        }).catch(function () { stop.disabled = false; said('That did not go through. Try again.'); });
+          $('mount').textContent = ''; mount();
+        }).catch(function () { stop.disabled = false; stop.textContent = 'Try again'; });
       };
-      row.appendChild(name); row.appendChild(stop); b.appendChild(row);
+      row.appendChild(stop); b.appendChild(row);
     });
   }
   function readers() {
@@ -276,7 +308,7 @@
     }).catch(function () { said('We could not load who you share with.'); });
   }
   function mount() {
-    $('panel').insertBefore(window.cwShareInvite({
+    $('mount').appendChild(window.cwShareInvite({
       peopleOnly: true, GS_URL: GATE, meId: ME, token: token,
       words: { ask: function (n) { return 'Let ' + n + ' read all your intentions, including new ones?'; }, loadFail: 'Could not reach My people just now. Reload the page and it will try again.' },
       pick: function (p) {
@@ -286,7 +318,7 @@
           return { ok: ok, message: ok ? 'Saved. ' + p.name + ' can now read your intentions. We have not told them.' : (r && r.message) || 'That did not go through. Try again.' };
         });
       }
-    }), $('panel').firstChild);
+    }));
   }
   function panel() {
     if (asked) { return; }
@@ -297,13 +329,26 @@
     tag.onerror = function () { asked = false; tag.parentNode.removeChild(tag); said('We could not load sharing. Try again.'); };
     document.head.appendChild(tag);
   }
+  function told(text) { var p = $('told'); p.textContent = text; p.hidden = !text; }
+  $('send').onclick = function () {
+    var to = $('to').value.trim(), btn = this;
+    if (!to) { told('Type their email address.'); return; }
+    btn.disabled = true; told('Sending\u2026');
+    call('shareIntentionsByEmail', { email: to, first: $('first').value.trim(), last: $('last').value.trim() }).then(function (r) {
+      btn.disabled = false;
+      if (!r || r.status !== 'ok') { told((r && r.message) || 'That did not go through. Try again.'); return; }
+      told('If they accept invitations, yours is on its way.');
+      $('to').value = ''; $('first').value = ''; $('last').value = ''; readers();
+    }).catch(function () { btn.disabled = false; told('That did not go through. Try again.'); });
+  };
   $('do-share').onclick = function () {
     var on = $('panel').hidden; $('panel').hidden = !on; this.setAttribute('aria-expanded', on); said('');
     if (on) { panel(); readers(); }
   };
-  var READERS = [{ share: 's1', name: 'Sam Sample' }];
+  var READERS = [{ share: 's1', name: 'Sam Sample', sentAt: '2026-12-07T18:00:00Z' }, { share: 's2', name: 'Kim Example', email: 'kim@example.com', pending: true, sentAt: '2026-12-06T18:00:00Z' }];
   function call(action, body) {
     if (action === 'shareIntentions') { READERS = READERS.concat([{ share: body.toCode, name: body.toCode === 'bbbbb2' ? 'Ari Example' : 'Sam Sample' }]); }
+    if (action === 'shareIntentionsByEmail') { READERS = READERS.concat([{ share: body.email, name: body.first || body.email, email: body.email, pending: true, sentAt: new Date().toISOString() }]); }
     if (action === 'stopIntentionShare') { READERS = READERS.filter(function (x) { return x.share !== body.share; }); }
     return Promise.resolve({ status: 'ok', readers: READERS });
   }
