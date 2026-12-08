@@ -50,7 +50,7 @@
     (function walk(n){if(Array.isArray(n)){n.forEach(function(w){if(ALLWORDS.indexOf(w)<0)ALLWORDS.push(w);});return;}Object.keys(n).forEach(function(k){walk(n[k].k||n[k]);});})(TREE);
     Object.keys(XKIND).forEach(function(w){if(ALLWORDS.indexOf(w)<0)ALLWORDS.push(w);});
     ALLWORDS=ALLWORDS.filter(function(w){return ['Beginner','Experienced','Guide'].indexOf(w)<0;});
-    var S={tick:{},own:{},otherKey:null,lastN:0,hist:[],screen:'start',kind:dk,path:[],word:null,top:null,saved:[],exchange:null,skipEx:false,other:false,typed:'',lk:null,lj:null,lkApplied:{},askCat:false,pendingWord:null,level:null,way:null,ways:[],xt:{},xo:{},xtext:'',xother:null,wpick:{}};
+    var S={tick:{},own:{},otherKey:null,lastN:0,hist:[],screen:'start',kind:dk,path:[],word:null,top:null,saved:[],exchange:null,skipEx:false,other:false,typed:'',lk:null,lj:null,lkApplied:{},askCat:false,pendingWord:null,level:null,way:null,ways:[],xt:{},xo:{},xtext:'',xother:null,wpick:{},ljs:[],xOwnOpen:false};
     var root=null,app=null;
     function icon(k){var sp=el('span',{cls:'ico'});sp.innerHTML='<svg width="28" height="28" viewBox="0 0 24 24">'+ICON[k]+'</svg>';return sp;}
     function listOf(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1];}
@@ -70,6 +70,9 @@
     function prefix(path){if(path.length===4&&(path[3] in NSTEM))return prefix(path.slice(0,3)).replace(/…$/,'')+', '+(path[3]==='People/skills'&&S.kind==='offer'?'welcoming people who are':NSTEM[path[3]])+'…';var t=LEAD[S.kind]+' '+VERB[path[0]];
      if(path.length===1){var n=nodeAt(path);return t+(n&&!Array.isArray(n)&&('Analogue' in n)?' something…':'…');}
      path.slice(1).forEach(function(k,i){if(i===0)t+=(k==='Analogue'||k==='Digital')?' something '+lc(plab(path.slice(0,1),k)):' '+lc(k);else if(i===1)t+=' in: '+k;else t+=', '+lc(k);});return t+'…';}
+    function REDIR(){return S.lk==='Experience'&&!!S.lop&&S.kind==='seek'&&!NOREASON;}
+    function isWork(){return !(S.path&&S.path.length)&&S.lk==='Experience'&&!!S.lop;}
+    function pickWork(){S.word=listAnd(S.ljs.map(lc));S.wordFree=false;S.lastN=S.ljs.length;S.ljs.forEach(function(j){S.saved.push({word:j,kind:S.kind,free:!inVocab(j)});});go('review');}
     function isThingSeek(){return S.kind==='seek'&&!(S.path&&S.path.length)&&S.lk==='Thing';}
     function isThingOffer(){return S.kind==='offer'&&!(S.path&&S.path.length)&&S.lk==='Thing';}
     function isThing(){return !(S.path&&S.path.length)&&S.lk==='Thing';}
@@ -101,8 +104,8 @@
     function el(t,a,c){var e=document.createElement(t);if(a)for(var k in a){if(k==='on')for(var ev in a.on)e.addEventListener(ev,a.on[ev]);else if(k==='cls')e.className=a[k];else e.setAttribute(k,a[k]);}(c||[]).forEach(function(x){e.appendChild(typeof x==='string'?document.createTextNode(x):x);});return e;}
     function btn(txt,cls,fn){return el('button',{type:'button',cls:cls,on:{click:fn}},[txt]);}
     function inVocab(w){var L=String(w).toLowerCase().trim();return ALLWORDS.some(function(x){return x.toLowerCase()===L;});}
-    function finish(){var wl=(S.saved||[]).filter(function(x){return !x.free;}).map(function(x){return String(x.word||'');}).filter(function(w){return w&&['Beginner','Experienced','Guide'].indexOf(w)<0;});onDone({words:wl,freeWords:(S.saved||[]).filter(function(x){return x.free;}).map(function(x){return String(x.word||'');}).filter(Boolean),free:!!(S.wordFree||Object.keys(S.own).some(function(k){return (S.own[k]||[]).length;})||(S.xtext||'').trim()||Object.keys(S.xo).some(function(k){return (S.xo[k]||[]).length;})),dir:S.kind==='offer'?'Offering it':'Seeking it',kind:S.path.length?'':(S.lk||''),sub:!S.path.length&&S.lk==='Experience'?(S.lj||''):'',sentence:sentence(),level:isSvc()?(S.level||''):'',ways:(isSvc()||isThing())?S.ways.slice():null,anyWay:!!S.anyWay,cue:String(S.word||'')});}
-    function clearPick(){S.anyWay=false;S.wordFree=false;S.level=null;S.way=null;S.ways=[];S.exchange=null;S.skipEx=false;S.xt={};S.xo={};S.xtext='';S.word=null;S.saved=[];S.lastN=0;}
+    function finish(){var wl=(S.saved||[]).filter(function(x){return !x.free;}).map(function(x){return String(x.word||'');}).filter(function(w){return w&&['Beginner','Experienced','Guide'].indexOf(w)<0;});onDone({words:wl,freeWords:(S.saved||[]).filter(function(x){return x.free;}).map(function(x){return String(x.word||'');}).filter(Boolean),free:!!(S.wordFree||Object.keys(S.own).some(function(k){return (S.own[k]||[]).length;})||(S.xtext||'').trim()||Object.keys(S.xo).some(function(k){return (S.xo[k]||[]).length;})),dir:S.kind==='offer'?'Offering it':'Seeking it',kind:S.path.length?'':(S.lk||''),sub:!S.path.length&&S.lk==='Experience'?(S.lop&&S.ljs.length?S.ljs.join('|'):(S.lj||'')):'',sentence:sentence(),level:isSvc()?(S.level||''):'',ways:(isSvc()||isThing())?S.ways.slice():null,anyWay:!!S.anyWay,cue:String(S.word||'')});}
+    function clearPick(){S.anyWay=false;S.wordFree=false;S.level=null;S.way=null;S.ways=[];S.exchange=null;S.skipEx=false;S.xt={};S.xo={};S.xtext='';S.xOwnOpen=false;S.word=null;S.saved=[];S.lastN=0;}
     function go(s){if(s==='review'&&isSvc()){if(!S.level)s='level';else if(!S.way)s='way';}else if(s==='review'&&isThingOffer()){s=S.way?'vis':'way';}else if(s==='review'){if(S.skipEx||NOREASON)s='vis';else if(!S.exchange)s='exchange';}
      if(s==='review'){after();return;}
      if(s==='vis'){finish();return;}
@@ -135,17 +138,17 @@
      var HQ=NOREASON?{seek:'What are they seeking?',offer:'What are they offering?'}:{seek:'What are you seeking?',offer:'What are you offering?'};
      m.appendChild(el('p',{cls:'pq',style:'margin:0 0 4px'},[HQ[S.kind]]));m.appendChild(el('p',{cls:'help'},['Write it, select from a category, or explore more below.']));
      var spl=el('p',{cls:'fq',style:'margin-top:14px'},['What specifically '+(NOREASON?{seek:'are they seeking?',offer:'are they offering?'}:{seek:'are you seeking?',offer:'are you offering?'})[S.kind]]);if(!S.askCat)m.appendChild(spl);
-     var fi=el('input',{cls:'field',type:'text',placeholder:'Add a word or a sentence'});var fl=el('div');if(!S.askCat){m.appendChild(fi);m.appendChild(fl);suggestBox(fi,fl);}else{var chip=el('div',{cls:'aof'});var dn=S.kind==='offer';var ic='<span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">'+(dn?'<path d="M4 15v4h16v-4"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/>':'<path d="M4 12v8h16v-8"/><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>')+'</svg></span>';var cd=el('div',{cls:'scard',style:'margin:14px 0 6px'});cd.innerHTML=ic;var cp=el('p',{},[String(S.pendingWord||'')]);cd.appendChild(cp);chip.appendChild(cd);var x=btn('Remove','pill',function(){S.askCat=false;S.pendingWord=null;S.lk=null;S.lj=null;S.lx=null;S.lkApplied={};render();});chip.appendChild(x);m.appendChild(chip);}
+     var fi=el('input',{cls:'field',type:'text',placeholder:'Add a word or a sentence'});var fl=el('div');if(!S.askCat){m.appendChild(fi);m.appendChild(fl);suggestBox(fi,fl);}else{var chip=el('div',{cls:'aof'});var dn=S.kind==='offer';var ic='<span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">'+(dn?'<path d="M4 15v4h16v-4"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/>':'<path d="M4 12v8h16v-8"/><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>')+'</svg></span>';var cd=el('div',{cls:'scard',style:'margin:14px 0 6px'});cd.innerHTML=ic;var cp=el('p',{},[String(S.pendingWord||'')]);cd.appendChild(cp);chip.appendChild(cd);var x=btn('Remove','pill',function(){S.askCat=false;S.pendingWord=null;S.lk=null;S.lj=null;S.ljs=[];S.lx=null;S.lkApplied={};render();});chip.appendChild(x);m.appendChild(chip);}
      var LKS=[['Opportunity','<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'],['Experience','<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>'],['Skill or service','<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/>'],['Thing','<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/>'],['Place','<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>']];
      if(S.askCat)m.appendChild(el('p',{cls:'fq'},['Select a category for '+(S.pendingWord||'')+':']));var kr=el('div',{cls:'pills',style:'margin-top:16px'});
-     LKS.forEach(function(x){var isOp=x[0]==='Opportunity',key=isOp?'Experience':x[0],sel=isOp?(S.lk==='Experience'&&!!S.lop):(S.lk===key&&!S.lop);if(S.lk&&!sel)return;var kb=btn('','pill'+(sel?' on':''),function(){if(S.askCat){S.lk=key;S.lop=isOp;if(isOp)S.lx='Work';S.askCat=false;var pw=S.pendingWord;S.pendingWord=null;pick(pw);return;}if(sel){S.lk=null;S.lop=false;S.lx=null;}else{S.lk=key;S.lop=isOp;S.lx=isOp?'Work':null;}S.lj=null;S.lkApplied={};render();});kb.style.cssText='display:inline-flex;align-items:center;gap:8px';var sp=el('span',{cls:'ico'});sp.style.marginBottom='0';sp.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" style="stroke:'+(sel?'#fff':'#1F699E')+'">'+x[1]+'</svg>';kb.appendChild(sp);kb.appendChild(el('span',{},[isOp?'Work opportunities':x[0]]));kr.appendChild(kb);});m.appendChild(kr);
-     if(S.lk==='Experience'){var XG={'Work':['Job','Project','Volunteering'],'Events':['Gathering','Class or workshop','Performance or show'],'Adventures':['Outdoors','Trip','Retreat']};if(!S.lop){m.appendChild(el('p',{cls:'fq'},['Which kind of experience?']));var xr=el('div',{cls:'pills'});Object.keys(XG).forEach(function(g){xr.appendChild(btn(g,'pill'+(S.lx===g?' on':''),function(){S.lx=S.lx===g?null:g;S.lj=null;render();}));});m.appendChild(xr);}if(S.lx){var SUBQ={'Work':'What kind of work?','Events':'What kind of event?','Adventures':'What kind of adventure?'};m.appendChild(el('p',{cls:'fq',style:'margin:14px 0 8px'},[SUBQ[S.lx]||'Which one?']));var jr=el('div',{cls:'pills',style:'margin-top:0'});(S.lop?XG.Work.concat('Other'):XG[S.lx]).forEach(function(j){jr.appendChild(btn(S.lop&&j==='Volunteering'?'Volunteer':j,'pill'+(S.lj===j?' on':''),function(){S.lj=S.lj===j?null:j;render();}));});m.appendChild(jr);}}
-     if(S.lk){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);var needSub=S.lk==='Experience'&&!S.lj;var cb=btn('Continue','cw-btn solid form',function(){var v=fi.value.trim()||(S.lk==='Experience'?(S.lj==='Other'?'Work':S.lj):S.lk);if(!v||needSub)return;S.typed='';pick(v);});if(needSub){cb.style.opacity='.5';cb.setAttribute('aria-disabled','true');}cb.style.marginTop='14px';m.appendChild(cb);}
+     LKS.forEach(function(x){var isOp=x[0]==='Opportunity',key=isOp?'Experience':x[0],sel=isOp?(S.lk==='Experience'&&!!S.lop):(S.lk===key&&!S.lop);if(S.lk&&!sel)return;var kb=btn('','pill'+(sel?' on':''),function(){if(S.askCat){S.lk=key;S.lop=isOp;if(isOp)S.lx='Work';S.askCat=false;var pw=S.pendingWord;S.pendingWord=null;pick(pw);return;}if(sel){S.lk=null;S.lop=false;S.lx=null;}else{S.lk=key;S.lop=isOp;S.lx=isOp?'Work':null;}S.lj=null;S.ljs=[];S.lkApplied={};render();});kb.style.cssText='display:inline-flex;align-items:center;gap:8px';var sp=el('span',{cls:'ico'});sp.style.marginBottom='0';sp.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" style="stroke:'+(sel?'#fff':'#1F699E')+'">'+x[1]+'</svg>';kb.appendChild(sp);kb.appendChild(el('span',{},[isOp?'Work opportunities':x[0]]));kr.appendChild(kb);});m.appendChild(kr);
+     if(S.lk==='Experience'){var XG={'Work':['Job','Project','Volunteering'],'Events':['Gathering','Class or workshop','Performance or show'],'Adventures':['Outdoors','Trip','Retreat']};if(!S.lop){m.appendChild(el('p',{cls:'fq'},['Which kind of experience?']));var xr=el('div',{cls:'pills'});Object.keys(XG).forEach(function(g){xr.appendChild(btn(g,'pill'+(S.lx===g?' on':''),function(){S.lx=S.lx===g?null:g;S.lj=null;render();}));});m.appendChild(xr);}if(REDIR()){m.appendChild(el('p',{cls:'prompt',style:'margin:18px 0 14px'},['Offering your work is something you give to others, so it goes under Offering. You can also update your skills on your profile.']));var rb=el('div',{style:'display:flex;gap:10px;flex-wrap:wrap'});rb.appendChild(btn('Offer my work','cw-btn solid form',function(){S.kind='offer';S.ljs=[];S.lj=null;render();}));rb.appendChild(el('a',{cls:'cw-btn ghost form',href:'/me/?mine=1'},['Update my profile']));m.appendChild(rb);}else if(S.lop){m.appendChild(el('p',{cls:'fq',style:'margin:14px 0 8px'},['What kind of work?']));var wr=el('div',{cls:'pills',style:'margin-top:0'});XG.Work.forEach(function(j){var on=S.ljs.indexOf(j)>-1;wr.appendChild(btn(j==='Volunteering'?'Volunteer':j,'pill'+(on?' on':''),function(){var i=S.ljs.indexOf(j);if(i>-1)S.ljs.splice(i,1);else S.ljs.push(j);S.lj=S.ljs[0]||null;render();}));});m.appendChild(wr);}else if(S.lx){var SUBQ={'Work':'What kind of work?','Events':'What kind of event?','Adventures':'What kind of adventure?'};m.appendChild(el('p',{cls:'fq',style:'margin:14px 0 8px'},[SUBQ[S.lx]||'Which one?']));var jr=el('div',{cls:'pills',style:'margin-top:0'});XG[S.lx].forEach(function(j){jr.appendChild(btn(j,'pill'+(S.lj===j?' on':''),function(){S.lj=S.lj===j?null:j;render();}));});m.appendChild(jr);}}
+     if(S.lk&&S.lop){if(!REDIR()){if(S.kind!=='offer'){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);}if(S.ljs.length){var wb=btn('Continue','cw-btn solid form',function(){var v=S.kind==='offer'?'':fi.value.trim();if(v){S.typed='';pick(v);return;}pickWork();});wb.style.marginTop='14px';m.appendChild(wb);}}}else if(S.lk){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);var needSub=S.lk==='Experience'&&!S.lj;var cb=btn('Continue','cw-btn solid form',function(){var v=fi.value.trim()||(S.lk==='Experience'?(S.lj==='Other'?'Work':S.lj):S.lk);if(!v||needSub)return;S.typed='';pick(v);});if(needSub){cb.style.opacity='.5';cb.setAttribute('aria-disabled','true');}cb.style.marginTop='14px';m.appendChild(cb);}
      var exBox=el('div');var r2=el('div',{cls:'pills',style:'display:flex;flex-direction:column;align-items:flex-start;gap:10px'});
      if(!S.lk&&!S.askCat){exBox.appendChild(el('p',{cls:'fq',style:'margin:18px 0 10px'},[NOREASON?(S.kind==='offer'?"They're offering to...":"They're seeking to..."):(S.kind==='offer'?"I'm offering to...":"I'm seeking to...")]));
       [['create something','Creating'],['play something','Playing'],['experience something','Experiencing'],['care for something','Caring'],['fix something','Fixing']].forEach(function(x){r2.appendChild(btn(x[0],'pill',function(){S.top=x[1];S.path=[x[1]];S.word=null;S.tick={};S.own={};S.otherKey=null;S.hist=[{s:'add',chosen:x[1],fromMenu:true},{s:'explore'}];S.screen='explore';render();}));});
       exBox.appendChild(r2);m.appendChild(exBox);fi.addEventListener('input',function(){exBox.style.display=fi.value.trim()?'none':'';});}
-     S.startBack=function(){if(S.lk||S.askCat||S.pendingWord){S.lk=null;S.lj=null;S.askCat=false;S.pendingWord=null;S.lkApplied={};render();return;}if(fi.value.trim()){render();return;}onCancel();};
+     S.startBack=function(){if(S.lk||S.askCat||S.pendingWord){S.kind=dk;S.lk=null;S.lj=null;S.ljs=[];S.askCat=false;S.pendingWord=null;S.lkApplied={};render();return;}if(fi.value.trim()){render();return;}onCancel();};
      app.appendChild(m);}
     function section(E,last){var s=E.s;
      if(s==='add'){
@@ -166,17 +169,19 @@
      if(s==='review'){var cd=makeCard();if(cd){cd.style.marginTop='0';app.appendChild(cd);}app.appendChild(el('p',{cls:'pq',style:'margin-top:22px'},['Look good?']));app.appendChild(el('div',{cls:'pills'},[btn('Yes','pill',function(){after();})]));return;}
      if(s==='exchange'){
       app.appendChild(el('p',{cls:'prompt'},[build(false).split('. This includes')[0].replace(/\.$/,'')+(isThingSeek()?' because I’d like it for…':' because I’d like to…')]));
-      var xi=el('input',{cls:'field',type:'text',placeholder:'In my own words',value:S.xtext||''});xi.addEventListener('input',function(){S.xtext=xi.value;var cp=root.querySelector('.sec:last-child .scard p');if(cp)cp.textContent=sentence();});xi.style.marginBottom='16px';app.appendChild(xi);app.appendChild(el('p',{cls:'prompt',style:'margin:0 0 10px'},['Or select from the following:']));
+      var WK=isWork(),xc=null;var xi=el('input',{cls:'field',type:'text',placeholder:'In my own words',value:S.xtext||''});xi.addEventListener('input',function(){S.xtext=xi.value;var cp=root.querySelector('.sec:last-child .scard p');if(cp)cp.textContent=sentence();if(xc)xc.style.display=becWords().length?'':'none';});if(!WK){xi.style.marginBottom='16px';app.appendChild(xi);app.appendChild(el('p',{cls:'prompt',style:'margin:0 0 10px'},['Or select from the following:']));}
       function bsec(path){var n=bnode(path);var list=Array.isArray(n)?n:Object.keys(n);var pk=path.join('>');var box=el('div',{cls:'nsec'});var p=el('div',{cls:'pills'});
        list.forEach(function(k){var key=pk?pk+'>'+k:k;p.appendChild(btn(k,'pill'+(S.xt[key]?' on':''),function(){if(S.xt[key]){Object.keys(S.xt).forEach(function(x){if(x===key||x.indexOf(key+'>')===0)delete S.xt[x];});}else S.xt[key]=true;render();}));});
        (S.xo[pk]||[]).forEach(function(w,i){p.appendChild(btn(w,'pill on',function(){S.xo[pk].splice(i,1);render();}));});
        if(path.length)p.appendChild(btn('+ Other','pill other',function(){S.xother=S.xother===pk?null:pk;render();}));
+       if(WK&&!path.length)p.appendChild(btn('Other','pill'+(S.xOwnOpen?' on':''),function(){S.xOwnOpen=!S.xOwnOpen;if(!S.xOwnOpen)S.xtext='';render();}));
        box.appendChild(p);
        if(S.xother===pk){var inp=el('input',{cls:'field',placeholder:'My own words'});inp.addEventListener('keydown',function(e){if(e.key==='Enter'&&inp.value.trim()){var w=inp.value.trim();w=w.charAt(0).toUpperCase()+w.slice(1);(S.xo[pk]=S.xo[pk]||[]).push(w);S.xother=null;render();}});box.appendChild(inp);setTimeout(function(){inp.focus();},0);}
        if(!Array.isArray(n)||path.length===0)list.forEach(function(k){var key=pk?pk+'>'+k:k;var sv=n[k];if(S.xt[key]&&sv&&(!Array.isArray(sv)||sv.length)){var ind=el('div',{cls:'ind'});ind.appendChild(el('p',{cls:'prompt',style:'margin:0 0 10px;font-weight:700'},[k]));ind.appendChild(bsec(path.concat(k)));box.appendChild(ind);}});
        return box;}
-      app.appendChild(bsec([]));
-      app.appendChild(el('div',{cls:'foot'},[el('span',{cls:'r'},[btn('Skip','link',function(){S.exchange='skipped';pick3();}),btn('Continue','cw-btn solid form',function(){S.exchange=becWords().join(', ')||'skipped';pick3();})])]));return;}
+      app.appendChild(bsec([]));if(WK&&S.xOwnOpen){xi.style.marginTop='14px';app.appendChild(xi);setTimeout(function(){xi.focus();},0);}
+      xc=btn('Continue','cw-btn solid form',function(){if(WK&&!becWords().length)return;S.exchange=becWords().join(', ')||'skipped';pick3();});if(WK&&!becWords().length)xc.style.display='none';else if(!WK)xc=null;
+      app.appendChild(el('div',{cls:'foot'},[el('span',{cls:'r'},[btn('Skip','link',function(){S.exchange='skipped';pick3();}),xc||btn('Continue','cw-btn solid form',function(){S.exchange=becWords().join(', ')||'skipped';pick3();})])]));return;}
      if(s==='level'){app.appendChild(el('p',{cls:'pq'},[NOREASON?(S.kind==='offer'?'What is their level?':'What level are they seeking?'):(S.kind==='offer'?'What is my level?':'What level am I seeking?')]));var p=el('div',{cls:'pills'});['Beginner','Experienced','Guide'].forEach(function(o){p.appendChild(btn(o,'pill'+(S.level===o?' on':''),function(){if(!last)return;S.level=o;go('review');}));});app.appendChild(p);return;}
      if(s==='way'){var ANY='Any of these';if(!Object.keys(S.wpick).some(function(k){return S.wpick[k];}))S.wpick[ANY]=true;app.appendChild(el('p',{cls:'pq'},[NOREASON?'Which of the following would they consider?':'Which of the following would you consider?']));var p2=el('div',{cls:'pills'});waysFor().concat([ANY]).forEach(function(o){p2.appendChild(btn(o,'pill'+(S.wpick[o]?' on':''),function(){if(!last)return;if(o===ANY){S.wpick={};S.wpick[ANY]=true;}else{S.wpick[o]=!S.wpick[o];S.wpick[ANY]=false;if(!waysFor().some(function(k){return S.wpick[k];}))S.wpick[ANY]=true;}render();}));});app.appendChild(p2);
       app.appendChild(el('div',{cls:'foot'},[el('span',{cls:'r'},[btn('Skip','link',function(){S.way='skipped';S.ways=[];S.anyWay=false;S.wpick={};wayNext();}),btn('Continue','cw-btn solid form',function(){var any=!!S.wpick['Any of these'];S.anyWay=any;var keys=any?waysFor().slice():waysFor().filter(function(k){return S.wpick[k];});var w=keys.map(function(k){return isThing()?TW[S.kind][k]:lc(k);});S.ways=keys;S.way=w.length?listOf(w):'skipped';S.wpick={};wayNext();})])]));return;}
@@ -191,37 +196,42 @@
     var dk = o.dir === 'offer' ? 'offer' : 'seek';
     var someone = !!o.someone;
     var P = { screen: someone ? 'who' : 'flow', step: 0, note: '', busy: false, cats: null, savedDraft: false, flow: null, who: null, people: null, whoQ: '' };
-    P.ans = { dir: dk === 'offer' ? 'Offering it' : 'Seeking it', kind: '', sub: '', paid: 'Paid', roles: [], type: '', where: '', pay: '', how: '', time: '', cat: '', cats: [], catGuess: '', catTouched: false, detailOn: '', detail: '', local: false, anyWay: false, ex: 'Volunteer', needs: '', stay: 'Show my name to people who know me', kindKnown: false, subKnown: false, exAsked: false, ways: [], level: '', sentence: '', words: [], forceAnon: false };
+    P.ans = { dir: dk === 'offer' ? 'Offering it' : 'Seeking it', kind: '', sub: '', paid: [], roles: [], type: [], where: [], pay: [], how: [], time: [], cat: '', cats: [], catGuess: '', catTouched: false, detailOn: '', detail: '', local: false, anyWay: false, ex: ['Volunteer'], needs: '', stay: 'Show my name to people who know me', kindKnown: false, subKnown: false, exAsked: false, ways: [], level: '', sentence: '', words: [], forceAnon: false };
     var E = o.edit || null;
     if (E) {
       var A0 = P.ans, ea = {};
       try { ea = typeof E.answers === 'string' ? JSON.parse(E.answers || '{}') : (E.answers || {}); } catch (e) { ea = {}; }
-      A0.kind = String(E.kind || ''); A0.sub = String(E.sub || ''); A0.kindKnown = !!A0.kind; A0.subKnown = !!A0.sub; A0.time = String(E.time || '');
+      A0.kind = String(E.kind || ''); A0.sub = String(E.sub || ''); A0.kindKnown = !!A0.kind; A0.subKnown = !!A0.sub; A0.time = String(E.time || '').split('|').filter(Boolean);
       A0.cats = (E.categories && E.categories.length ? E.categories : [E.category]).map(String).filter(Boolean); A0.cat = A0.cats[0] || ''; A0.catGuess = A0.cat; A0.catTouched = !!A0.cats.length; A0.sentence = A0.needs = String(E.needs || '');
       A0.words = String(E.words || '').split('|').filter(Boolean);
-      Object.keys(ea || {}).forEach(function (k) { if (k === 'local') A0.local = ea.local === 'Local'; else if (k in A0 && k !== 'stay') A0[k] = ea[k]; });
+      Object.keys(ea || {}).forEach(function (k) { if (k === 'local') A0.local = ea.local === 'Local'; else if (k in A0 && k !== 'stay') A0[k] = ['paid', 'roles', 'type', 'where', 'pay', 'how'].indexOf(k) > -1 ? arr(ea[k]) : ea[k]; });
       var ex0 = String(E.ex || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-      if (ex0.length > 1 || A0.kind === 'Skill or service' || A0.kind === 'Thing') { A0.exAsked = true; A0.ways = ex0; } else if (ex0.length) A0.ex = ex0[0];
+      if (A0.kind === 'Skill or service' || A0.kind === 'Thing') { A0.exAsked = true; A0.ways = ex0; } else if (ex0.length) A0.ex = ex0;
       A0.stay = String(E.stayAnonymous) === 'TRUE' ? 'Keep me anonymous until we both say yes' : 'Show my name to people who know me';
       if (someone) P.who = E.viaFor ? { code: String(E.viaFor), name: String(E.viaName || '') } : null;
       P.screen = 'post';
     }
     root.classList.add('cwadd');
     function top() { try { window.scrollTo(0, 0); } catch (e) {} }
-    function timeAsked() { var A = P.ans; return A.kind === 'Experience' && (A.sub === 'Job' || A.sub === 'Project'); }
+    function arr(v) { return Array.isArray(v) ? v : (v ? [v] : []); }
+    function hasSub(x) { return String(P.ans.sub || '').split('|').indexOf(x) > -1; }
+    function rolesFor(pd) { var out = []; arr(pd).forEach(function (x) { (ROLES[x] || []).forEach(function (r) { if (r !== 'Other' && out.indexOf(r) < 0) out.push(r); }); }); return out.length ? out.concat('Other') : ROLES.Paid; }
+    function howOpts() { return (hasSub('Project') ? PHOW : []).concat(hasSub('Job') ? JOB.how : []); }
+    function one(v) { return v.length > 1 ? v : v[0]; }
+    function timeAsked() { var A = P.ans; return A.kind === 'Experience' && (hasSub('Job') || hasSub('Project')); }
     function svcAnswers() { var A = P.ans, x = {}; if (A.level) x.level = A.level; if (A.local && A.detailOn === 'Yes') x.local = 'Local'; return Object.keys(x).length ? JSON.stringify(x) : ''; }
     function answersJson() {
       var A = P.ans, x = {};
       if (A.kind !== 'Experience') return '';
-      if (A.sub === 'Project') { x.paid = A.paid; var allowed = ROLES[A.paid] || []; var rl = (A.roles || []).filter(function (r) { return allowed.indexOf(r) > -1; }); if (rl.length) x.roles = rl; if (PHOW.indexOf(A.how) > -1) x.how = A.how; }
-      else if (A.sub === 'Job') { ['type', 'where', 'pay'].forEach(function (k) { if (A[k]) x[k] = A[k]; }); if (JOB.how.indexOf(A.how) > -1) x.how = A.how; }
-      else return '';
-      return JSON.stringify(x);
+      if (hasSub('Project')) { var pd = arr(A.paid); if (pd.length) x.paid = one(pd); var allowed = rolesFor(A.paid); var rl = arr(A.roles).filter(function (r) { return allowed.indexOf(r) > -1; }); if (rl.length) x.roles = rl; }
+      if (hasSub('Job')) ['type', 'where', 'pay'].forEach(function (k) { var v = arr(A[k]); if (v.length) x[k] = one(v); });
+      var hw = arr(A.how).filter(function (h) { return howOpts().indexOf(h) > -1; }); if (hw.length) x.how = one(hw);
+      return Object.keys(x).length ? JSON.stringify(x) : '';
     }
     function reviewPicks() {
       var A = P.ans, r = [];
-      if (A.sub === 'Project') { r.push(A.paid); (A.roles || []).forEach(function (x) { r.push(x); }); if (PHOW.indexOf(A.how) > -1) r.push(A.how); }
-      else { [A.type, A.where, A.pay].forEach(function (x) { if (x) r.push(x); }); if (JOB.how.indexOf(A.how) > -1) r.push(A.how); }
+      var x = {}; try { x = JSON.parse(answersJson() || '{}'); } catch (e) {}
+      ['paid', 'roles', 'type', 'where', 'pay', 'how'].forEach(function (k) { arr(x[k]).forEach(function (v) { r.push(v); }); });
       return r;
     }
     function steps() {
@@ -229,20 +239,21 @@
       if (!A.kindKnown) out.push({ q: 'What kind of opportunity is it?', help: 'Pick the one that fits best.', key: 'kind', opts: KINDS });
       if (A.kind === 'Experience') {
         if (!A.subKnown) out.push({ q: 'Which kind of experience?', help: 'Pick the one that fits best.', key: 'sub', opts: ['Job', 'Project', 'Volunteering', 'Gathering', 'Class or workshop', 'Performance or show', 'Outdoors', 'Trip', 'Retreat'] });
-        if (A.sub === 'Project') {
-          out.push({ q: 'Is the project paid or unpaid?', help: 'Pick the one that fits best.', key: 'paid', opts: ['Paid', 'Unpaid'] });
-          out.push({ q: 'What kind of project is it?', help: 'Pick any that fit.', key: 'roles', multi: true, opts: ROLES[A.paid] || ROLES.Paid });
-          out.push({ q: 'How is the work done?', help: 'Pick the one that fits best.', key: 'how', opts: PHOW });
-        } else if (A.sub === 'Job') {
-          out.push({ q: 'What type of job is it?', help: 'Pick the one that fits best.', key: 'type', opts: JOB.type });
-          out.push({ q: 'Where is the work?', help: 'Pick the one that fits best.', key: 'where', opts: JOB.where });
-          out.push({ q: 'Is the job paid?', help: 'Pick the one that fits best.', key: 'pay', opts: JOB.pay });
-          out.push({ q: 'How is the work done?', help: 'Pick the one that fits best.', key: 'how', opts: JOB.how });
+        var MH = 'Pick any that fit.';
+        if (hasSub('Project')) {
+          out.push({ q: A.dir === 'Offering it' ? 'Are you open to paid or unpaid?' : 'Is the project paid or unpaid?', help: MH, key: 'paid', multi: true, opts: ['Paid', 'Unpaid'] });
+          out.push({ q: 'What kind of project is it?', help: MH, key: 'roles', multi: true, opts: rolesFor(A.paid) });
         }
+        if (hasSub('Job')) {
+          out.push({ q: 'What type of job is it?', help: MH, key: 'type', multi: true, opts: JOB.type });
+          out.push({ q: 'Where is the work?', help: MH, key: 'where', multi: true, opts: JOB.where });
+          out.push({ q: 'Is the job paid?', help: MH, key: 'pay', multi: true, opts: JOB.pay });
+        }
+        if (howOpts().length) out.push({ q: 'How is the work done?', help: MH, key: 'how', multi: true, opts: howOpts() });
       }
-      if (timeAsked()) out.push({ q: 'How much time does it take?', help: 'Pick the one that fits best.', key: 'time', opts: TIMES });
+      if (timeAsked()) out.push({ q: 'How much time does it take?', help: 'Pick any that fit.', key: 'time', multi: true, opts: TIMES });
       out.push({ q: A.catGuess ? 'Is this the right category?' : 'Which categories fit?', help: A.catGuess ? 'Pick any others that fit.' : 'Pick any that fit.', key: 'cats', multi: true, emo: true, search: true, opts: (P.cats || []).map(function (c) { return c.label; }) });
-      if (!A.exAsked) out.push({ q: 'How is it exchanged?', help: 'Pick the one that fits best. You can add more later.', key: 'ex', opts: WAYS8 });
+      if (!A.exAsked) out.push({ q: 'How is it exchanged?', help: 'Pick any that fit.', key: 'ex', multi: true, opts: WAYS8 });
       if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
       return out;
     }
@@ -325,9 +336,9 @@
       } else {
         var parts = [];
         if (!A.kindKnown) parts.push('Kind: ' + A.kind.toLowerCase() + (A.kind === 'Experience' ? ', ' + A.sub.toLowerCase() : ''));
-        if (A.kind === 'Experience' && reviewPicks().length) parts.push(A.sub + ': ' + reviewPicks().join(', ').toLowerCase());
-        if (!A.exAsked) parts.push('Exchange: ' + A.ex.toLowerCase());
-        if (timeAsked()) parts.push('Time: ' + A.time.toLowerCase());
+        if (A.kind === 'Experience' && reviewPicks().length) parts.push(String(A.sub).split('|').join(', ') + ': ' + reviewPicks().join(', ').toLowerCase());
+        if (!A.exAsked) parts.push('Exchange: ' + arr(A.ex).join(', ').toLowerCase());
+        if (timeAsked()) parts.push('Time: ' + arr(A.time).join(', ').toLowerCase());
         if (A.forceAnon) parts.push('This post stays private because of the reason you picked. It is not matched with anyone');
         h += (someone ? '<p class="cw-pq">Here is your share</p><p class="cw-fhelp" style="margin:-6px 0 12px">(it will only show to people you know)</p>' : '<p class="cw-pq">Here is your post</p>') + postCard(true) + '<p class="cw-statement">' + esc(parts.concat(['Matching starts as soon as you publish']).join('. ')) + '.</p>';
       }
@@ -344,7 +355,7 @@
     function save(draft) {
       var A = P.ans;
       P.busy = draft ? 'draft' : true; draw();
-      var body = { dir: A.dir, kind: A.kind, sub: A.kind === 'Experience' ? A.sub : '', time: timeAsked() ? A.time : '', category: A.cats[0] || '', categories: A.cats.join('|'), answers: A.kind === 'Skill or service' ? svcAnswers() : answersJson(), ex: A.exAsked ? A.ways.join(', ') : A.ex, words: (A.words || []).join('|'), needs: String(A.needs + (A.detailOn === 'Yes' && String(A.detail || '').trim() ? ' ' + String(A.detail).trim() : '')).slice(0, 600), who: 'Anyone', stayAnonymous: A.stay.indexOf('anonymous') > -1 ? 'TRUE' : 'FALSE', groupId: o.group || '', draft: draft ? 'TRUE' : '' };
+      var body = { dir: A.dir, kind: A.kind, sub: A.kind === 'Experience' ? A.sub : '', time: timeAsked() ? arr(A.time).join('|') : '', category: A.cats[0] || '', categories: A.cats.join('|'), answers: A.kind === 'Skill or service' ? svcAnswers() : answersJson(), ex: A.exAsked ? A.ways.join(', ') : arr(A.ex).join(', '), words: (A.words || []).join('|'), needs: String(A.needs + (A.detailOn === 'Yes' && String(A.detail || '').trim() ? ' ' + String(A.detail).trim() : '')).slice(0, 600), who: 'Anyone', stayAnonymous: A.stay.indexOf('anonymous') > -1 ? 'TRUE' : 'FALSE', groupId: o.group || '', draft: draft ? 'TRUE' : '' };
       if (someone && P.who) { body.via = 'someone'; body.viaFor = P.who.code; body.stayAnonymous = 'FALSE'; }
       if (E) body.editId = String(E.postId || '');
       Promise.resolve(o.send('saveOpportunity', body)).then(function (j) { P.busy = false; if (j && j.ok && E && o.onEdited) { try { o.onEdited(); } catch (e) {} return; } if (j && j.ok) { P.savedDraft = draft; P.screen = 'done'; P.note = ''; if (o.onSaved) { try { o.onSaved({ draft: draft }); } catch (e) {} } top(); } else P.note = j && j.error === 'word' ? 'That word can\'t be used on a post about someone else. Pick a word from the list.' : 'That did not save. Please try again.'; draw(); }).catch(function () { P.busy = false; P.note = 'That did not save. Please try again.'; draw(); });
@@ -385,7 +396,7 @@
     });
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
     P.flow = flowOf(dk, function (r) {
-      var A = P.ans; A.dir = r.dir; A.kind = r.kind; A.sub = r.sub; A.kindKnown = !!r.kind; A.subKnown = !!r.sub; A.sentence = r.sentence; A.needs = r.sentence; A.level = r.level; A.exAsked = !!r.ways; A.ways = r.ways || []; A.anyWay = !!r.anyWay; A.time = timeAsked() ? 'One-time' : '';
+      var A = P.ans; A.dir = r.dir; A.kind = r.kind; A.sub = r.sub; A.kindKnown = !!r.kind; A.subKnown = !!r.sub; A.sentence = r.sentence; A.needs = r.sentence; A.level = r.level; A.exAsked = !!r.ways; A.ways = r.ways || []; A.anyWay = !!r.anyWay; A.time = [];
       if (!(A.catTouched && A.cats.length)) { A.cats = []; A.cat = ''; A.catGuess = ''; P.catKind = ''; guessCat((r.words || []).concat(r.cue ? [r.cue] : [])); }
       A.words = (r.words || []).concat(someone ? (r.freeWords || []) : []);
       var t = ' ' + String(r.sentence || '').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
