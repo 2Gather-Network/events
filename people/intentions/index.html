@@ -52,8 +52,11 @@
   #share{margin-bottom:28px}
   #share>p{margin:0 0 12px}
   #panel{margin-top:18px}
-  .blk{margin:0 0 26px;padding-bottom:22px;border-bottom:1px solid #DDE4EE}
-  .blk:last-child{border-bottom:0;margin-bottom:0}
+  .blk{margin:0 0 26px}
+  .blk:last-child{margin-bottom:0}
+  .mail{max-width:420px;margin:0 0 12px;padding:12px 14px;border:1.5px solid #DDE4EE;border-radius:10px;font-size:13.5px;color:#1A2E42;overflow-wrap:anywhere}
+  .mail p{margin:0 0 8px}
+  .mail p:last-child{margin:0}
   .q{font-size:16px;font-weight:700;margin:0 0 6px}
   .lede{margin:0 0 10px;font-size:13.5px;color:#2F3D4F}
   .fld{display:block;width:100%;max-width:300px;margin-bottom:8px;padding:10px 14px;border:1.5px solid #DDE4EE;border-radius:10px;background:#F7F9FC;font:400 14px 'Nunito Sans',system-ui,sans-serif;color:#1A2E42}
@@ -105,12 +108,14 @@
         <p>If you'd like, share your intentions with someone to support your growth.</p>
         <button type="button" class="btn sm" id="do-share" aria-expanded="false">Share my intentions</button>
         <div id="panel" hidden>
-          <div class="blk"><div class="q">My people</div><div id="mount"></div><p id="said" role="status" hidden></p></div>
-          <div class="blk"><div class="q">&#127760; Send it for them</div>
-            <p class="lede">An invitation to read your intentions, sent to one address.</p>
-            <input type="text" class="fld" id="first" placeholder="their first name" aria-label="their first name" maxlength="40">
-            <input type="text" class="fld" id="last" placeholder="their last name (optional)" aria-label="their last name (optional)" maxlength="60">
+          <div class="blk"><div class="q">My people</div><div id="mount"></div><p id="said" role="status" hidden></p>
+            <div id="none" role="status" hidden><p class="lede">Not found in My people. Did you want to send an invite to them?</p><button type="button" class="btn sm" id="yes">Yes</button> <button type="button" class="btn sm" id="no">No</button></div>
+          </div>
+          <div class="blk" id="inv" hidden><div class="q">&#127760; Send it for them</div>
+            <p class="lede">An invitation to read your intentions.</p>
             <input type="email" class="fld" id="to" placeholder="their email address" aria-label="their email address">
+            <p class="lede">What they will see:</p>
+            <div class="mail" id="mail"></div>
             <button type="button" class="btn sm solid" id="send">Send the invitation</button>
             <p id="told" role="status" hidden></p>
           </div>
@@ -307,9 +312,24 @@
       drawReaders(r.readers);
     }).catch(function () { said('We could not load who you share with.'); });
   }
+  var typed = '';
+  function drawMail() {
+    var me = '';
+    try { me = String(localStorage.getItem('cw-name') || '').trim(); } catch (e) {}
+    me = me || 'Your name';
+    var first = typed.split(/\s+/)[0], box = $('mail');
+    box.textContent = '';
+    ['From: 2Balance', 'Subject: ' + me + ' invites you to read their intentions', 'Hi' + (first ? ' ' + first : '') + ',', me + ' invites you to read their intentions on 2Balance.', 'Sign in or sign up with this email address to read them:', 'https://2appear.network/people/intentions/', 'Only ' + me + ' can change them.'].forEach(function (line) { box.appendChild(el('p', '', line)); });
+  }
+  function unfound() { typed = ''; $('none').hidden = true; $('inv').hidden = true; told(''); }
+  $('yes').onclick = function () { $('none').hidden = true; drawMail(); $('inv').hidden = false; $('to').focus(); };
+  $('no').onclick = unfound;
   function mount() {
+    unfound();
     $('mount').appendChild(window.cwShareInvite({
-      peopleOnly: true, GS_URL: GATE, meId: ME, token: token,
+      peopleOnly: true, searchButton: true, GS_URL: GATE, meId: ME, token: token,
+      onSeek: unfound,
+      onNone: function (name) { typed = name; $('none').hidden = false; },
       words: { ask: function (n) { return 'Let ' + n + ' read all your intentions, including new ones?'; }, loadFail: 'Could not reach My people just now. Reload the page and it will try again.' },
       pick: function (p) {
         return call('shareIntentions', { toCode: p.code }).then(function (r) {
@@ -324,7 +344,7 @@
     if (asked) { return; }
     asked = true;
     var tag = document.createElement('script');
-    tag.src = 'https://2gather.network/group/share-invite.js?v=14';
+    tag.src = 'https://2gather.network/group/share-invite.js?v=15';
     tag.onload = mount;
     tag.onerror = function () { asked = false; tag.parentNode.removeChild(tag); said('We could not load sharing. Try again.'); };
     document.head.appendChild(tag);
@@ -334,11 +354,12 @@
     var to = $('to').value.trim(), btn = this;
     if (!to) { told('Type their email address.'); return; }
     btn.disabled = true; told('Sending\u2026');
-    call('shareIntentionsByEmail', { email: to, first: $('first').value.trim(), last: $('last').value.trim() }).then(function (r) {
+    var parts = typed.split(/\s+/);
+    call('shareIntentionsByEmail', { email: to, first: parts[0], last: parts.slice(1).join(' ') }).then(function (r) {
       btn.disabled = false;
       if (!r || r.status !== 'ok') { told((r && r.message) || 'That did not go through. Try again.'); return; }
       told('If they accept invitations, yours is on its way.');
-      $('to').value = ''; $('first').value = ''; $('last').value = ''; readers();
+      $('to').value = ''; readers();
     }).catch(function () { btn.disabled = false; told('That did not go through. Try again.'); });
   };
   $('do-share').onclick = function () {
