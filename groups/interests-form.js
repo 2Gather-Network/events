@@ -67,7 +67,7 @@
     { key: 'joys', title: 'Interests', head: 'Recreational, personal and professional', sub: '', own: 'Something else?' },
     { key: 'cares', title: 'Interests', head: 'Eco/Social Causes', sub: '', own: 'Something else under Eco/Social Causes?' }
   ];
-  var KINDS = [
+  var BASE_KINDS = [
     { label: 'Recreational', key: 'joys' },
     { label: 'Personal', key: 'joys' },
     { label: 'Professional', key: 'joys' },
@@ -77,10 +77,22 @@
     Recreational: ['Play', 'Outdoors', 'Movement', 'Arts & Expression', 'Food & Drink', 'Travel'],
     Personal: ['Home Life', 'Animals', 'Rest & Recovery', 'Personal Care & Beauty', 'Medical', 'Personal security', 'Belief & Meaning']
   };
-  function kindOfTop(name){
+  var AREA_TOPS = {
+    Health: ['Movement', 'Outdoors', 'Food & Drink', 'Rest & Recovery', 'Medical', 'Personal Care & Beauty'],
+    Relationships: ['Home Life', 'Community & Culture', 'Communications', 'Play', 'Animals'],
+    Abundance: ['Finance', 'Professional', 'Building & Repurposing', 'Technology', 'Transportation', 'Travel', 'Personal security'],
+    Purpose: ['Belief & Meaning', 'Arts & Expression', 'Science', 'Eco/Social Causes']
+  };
+  function areaOfTop(name){
     name = String(name || '').trim();
     if (name === 'Personal Care') name = 'Personal Care & Beauty';
-    if (KINDS.some(function(k){ return k.label === name; })) return name;
+    if (AREA_TOPS[name]) return name;
+    return Object.keys(AREA_TOPS).filter(function(a){ return AREA_TOPS[a].indexOf(name) > -1; })[0] || 'Purpose';
+  }
+  function baseKindOfTop(name){
+    name = String(name || '').trim();
+    if (name === 'Personal Care') name = 'Personal Care & Beauty';
+    if (BASE_KINDS.some(function(k){ return k.label === name; })) return name;
     if (KIND_TOPS.Recreational.indexOf(name) > -1) return 'Recreational';
     if (KIND_TOPS.Personal.indexOf(name) > -1) return 'Personal';
     return 'Professional';
@@ -617,7 +629,7 @@
     }
     add.addEventListener('click', addOwn);
     inp.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); addOwn(); } });
-    TREES[sec.key]().then(function(t){ tree = t || []; draw(); })
+    TREES[sec.key]().then(function(t){ tree = (t || []).concat(sec.extra || []); draw(); })
       .catch(function(){ cats.innerHTML = '<span style="font-size:13px;color:#7A2410;">The list did not load. Reload the page to try again.</span>'; });
     return {
       picks: function(){ return order.filter(function(k){ return on[k]; }); },
@@ -687,6 +699,8 @@
     if (!root) return { get: function(){ return { joys: '', skills: '', cares: '' }; }, set: function(){} };
     root.innerHTML = '';
     var forOne = !!o.intention;
+    var KINDS = forOne ? Object.keys(AREA_TOPS).map(function(a){ return { label: a, key: 'joys' }; }) : BASE_KINDS;
+    var kindOfTop = forOne ? areaOfTop : baseKindOfTop;
     var q = el('div', '', forOne ? 'What kind of intention is this?' : 'What kind of group is this?'); q.className = 'q';
     root.appendChild(q);
     var help = el('div', 'margin:0 0 8px;', forOne ? 'Pick every type that fits your intention.' : o.steps ? 'Pick every type that fits your group. This helps us build a brief Q&A before your new members join. Not only do they get to know what this group is about, but they can share what they are interested in when joining.' : 'Pick every tag that fits your group, from any kind. Tap a kind to switch which ideas you are looking at. What you pick becomes the questions new members answer when they join, so you learn what each person is into.');
@@ -842,7 +856,7 @@
       holder.appendChild(wrap);
       boxes[s.key].wrap = wrap; boxes[s.key].body = body;
       s.selectAll = !forOne;
-      if (s.key === 'joys') { s.tag = true; s.visible = function(n){ return !!joyKind() && kindOfTop(n) === joyKind(); }; s.one = forOne; s.heading = function(){ return forOne ? String(o.title || '') : 'Ideas for ' + String(joyKind() || '').toLowerCase() + ' groups'; }; }
+      if (s.key === 'joys') { s.tag = true; s.visible = function(n){ return !!joyKind() && kindOfTop(n) === joyKind(); }; s.one = forOne; s.extra = forOne ? [{ name: 'Eco/Social Causes', emoji: '', kids: [] }] : null; s.heading = function(){ return forOne ? String(o.title || '') : 'Ideas for ' + String(joyKind() || '').toLowerCase() + ' groups'; }; }
       if (s.key === 'cares') s.accordion = true;
       if (s.key === 'joys') { s.hint = function(){ return forOne ? 'Tag which category this intention belongs. Select all that apply.' : KIND_HINTS[joyKind()] || ''; }; s.kindName = function(){ return joyKind() || ''; }; }
       if (s.key === 'cares' && o.steps) { kindHint.style.margin = '4px 0 12px'; wrap.insertBefore(kindHint, body); }
@@ -1034,7 +1048,7 @@
         KINDS.forEach(function(k){ if (!first && k.key === 'joys' && jp.some(function(x){ return kindOfTop(x.split(SEP)[0]) === k.label; })) first = k.label; });
         if (!first && parts.cares.picks().length) first = 'Eco/social cause';
         if (first) { KINDS.forEach(function(k){ kindOn[k.label] = false; }); kindOn[first] = true; if (parts.joys) parts.joys.home(); }
-        if (o.kindPills) { KINDS.forEach(function(k){ if (kindCount(k)) chosen[k.label] = true; }); if (first) chosen[first] = true; if (o.steps) stepStage = anyChosen() && !forOne ? 'review' : 'pick'; paintKindPills(); syncKindPills(); }
+        if (o.kindPills) { KINDS.forEach(function(k){ if (kindCount(k)) chosen[k.label] = true; }); if (first) chosen[first] = true; if (forOne) (o.picked || []).forEach(function(a){ if (AREA_TOPS[a]) chosen[a] = true; }); if (o.steps) stepStage = anyChosen() && !forOne ? 'review' : 'pick'; paintKindPills(); syncKindPills(); }
         if (o.steps) return;
         paintKinds(); layout(); preview();
       }
