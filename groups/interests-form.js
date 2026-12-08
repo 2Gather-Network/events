@@ -563,7 +563,14 @@
       }
       list.filter(function(n){ return n.kids.length; }).concat(list.filter(function(n){ return !n.kids.length; })).forEach(function(n){
         var key = at.concat(n.name).join(SEP);
-        if (n.kids.length) {
+        if (sec.one && n.kids.length) {
+          var top = pill((n.emoji ? n.emoji + ' ' : '') + n.name, !!on[key] || under(key), function(){
+            if (on[key] || under(key)) order.slice().forEach(function(x){ if (x === key || x.indexOf(key + SEP) === 0) unmark(x); });
+            else mark(key);
+            draw(); onChange();
+          });
+          r.appendChild(top);
+        } else if (n.kids.length) {
           var d = document.createElement('div'); d.className = chip + ' cwpk';
           d.style.cssText = 'color:#1A2E42;border-color:#C9D6E2;';
           d.textContent = (n.emoji ? n.emoji + ' ' : '') + n.name;
@@ -631,7 +638,7 @@
       home: function(){ at = []; otherOpen = false; draw(); },
       tops: function(){ return (tree || []).filter(function(n){ return n.kids && n.kids.length; }).map(function(n){ return n.name; }); },
       get: function(){ if (String(inp.value || '').trim()) addOwn(); return order.filter(function(k){ return on[k]; }).join(';'); },
-      set: function(v){ on = {}; order = []; own = {}; splitList(v).forEach(function(k){ k = normalise(k); if (k) mark(k, k.indexOf(SEP) === -1); }); draw(); }
+      set: function(v){ on = {}; order = []; own = {}; splitList(v).forEach(function(k){ k = normalise(k); if (k) { mark(k, k.indexOf(SEP) === -1); if (sec.one && k.indexOf(SEP) > -1) addRecent(k); } }); draw(); }
     };
   }
 
@@ -701,10 +708,6 @@
       'Professional': o.steps ? 'For people who work, learn, or build together - like a trade, a business, or a field of study.' : 'For people who work, learn or build together, like a trade, a business or a field of study.',
       'Eco/social cause': o.steps ? 'For people working on a cause, like housing, food security, or caring for a neighborhood.' : 'For people working on a cause, like clean water, housing or caring for the neighborhood.'
     };
-    if (forOne) {
-      KIND_HINTS.Recreational = 'For doing things just for the joy of it - like games, hiking, art, or cooking.';
-      KIND_HINTS.Professional = 'For working, learning, or building - like a trade, a business, or a field of study.';
-    }
     var kindHint = el('div', 'font-size:13.5px;color:var(--soft,#2F3D4F);margin:-6px 0 14px;', '');
     kindHint.style.display = 'none';
     var prog = el('div', 'font-size:13px;font-weight:700;color:#5A6878;margin:0 0 6px;', '');
@@ -722,6 +725,7 @@
     var rev = el('div', ''), foot = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;');
     rev.style.display = 'none';
     if (o.steps) { root.appendChild(rev); root.appendChild(foot); }
+    if (forOne) prev.hidden = true;
     var parts = {}, boxes = {}, open = {}, kindOn = {}, openCols = {};
     function boxOpen(key){ return KINDS.some(function(k){ return k.key === key && kindOn[k.label]; }); }
     function gname(){ return (nm && String(nm.value || '').trim()) || 'this group'; }
@@ -838,9 +842,9 @@
       holder.appendChild(wrap);
       boxes[s.key].wrap = wrap; boxes[s.key].body = body;
       s.selectAll = !forOne;
-      if (s.key === 'joys') { s.tag = true; s.visible = function(n){ return !!joyKind() && kindOfTop(n) === joyKind(); }; s.heading = function(){ return 'Ideas for ' + String(joyKind() || '').toLowerCase() + (forOne ? ' intentions' : ' groups'); }; }
+      if (s.key === 'joys') { s.tag = true; s.visible = function(n){ return !!joyKind() && kindOfTop(n) === joyKind(); }; s.one = forOne; s.heading = function(){ return forOne ? String(o.title || '') : 'Ideas for ' + String(joyKind() || '').toLowerCase() + ' groups'; }; }
       if (s.key === 'cares') s.accordion = true;
-      if (s.key === 'joys') { s.hint = function(){ return KIND_HINTS[joyKind()] || ''; }; s.kindName = function(){ return joyKind() || ''; }; }
+      if (s.key === 'joys') { s.hint = function(){ return forOne ? 'Tag which category this intention belongs. Select all that apply.' : KIND_HINTS[joyKind()] || ''; }; s.kindName = function(){ return joyKind() || ''; }; }
       if (s.key === 'cares' && o.steps) { kindHint.style.margin = '4px 0 12px'; wrap.insertBefore(kindHint, body); }
       s.noFind = true;
       s.meId = meIdFor;
