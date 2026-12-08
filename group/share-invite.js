@@ -37,11 +37,26 @@
     var list = el('div', ''), netSay = el('div', 'font-size:13px;color:#2F3D4F;margin-top:8px;');
     netSay.setAttribute('role', 'status');
     secNet.appendChild(find); secNet.appendChild(list); secNet.appendChild(netSay);
-    var ALL = null, loading = false;
+    var ALL = null, loading = false, SB = !!o.searchButton, sought = '';
+    function busy(on){
+      if (on && !document.getElementById('cwsi-css')) { var st = el('style', '', '@keyframes cwsi-breathe{0%,100%{opacity:1}50%{opacity:.62}}@media(prefers-reduced-motion:reduce){[data-cwsi-busy]{animation:none!important}}'); st.id = 'cwsi-css'; document.head.appendChild(st); }
+      netSay.textContent = on ? 'Searching...' : '';
+      netSay.style.color = on ? '#1F699E' : '#2F3D4F';
+      netSay.style.animation = on ? 'cwsi-breathe 1.6s ease-in-out infinite' : '';
+      if (on) netSay.setAttribute('data-cwsi-busy', ''); else netSay.removeAttribute('data-cwsi-busy');
+    }
+    function seek(){
+      var q = String(find.value || '').trim();
+      if (!q) return;
+      sought = q; list.innerHTML = '';
+      if (o.onSeek) o.onSeek();
+      if (!ALL) { busy(true); loadNet(); return; }
+      draw();
+    }
     function draw(){
       list.innerHTML = '';
       if (!ALL) return;
-      var q = String(find.value || '').trim().toLowerCase();
+      var q = String((SB ? sought : find.value) || '').trim().toLowerCase();
       if ((o.peopleOnly || o.pick) && !q) { netSay.textContent = ''; return; }
       var matches = ALL.filter(function(p){ return !q || String(p.name || '').toLowerCase().indexOf(q) > -1; });
       matches.slice(0, 10).forEach(function(p){
@@ -111,6 +126,7 @@
         more.appendChild(ml); more.appendChild(document.createTextNode('.'));
         list.appendChild(more);
       }
+      if (SB && !matches.length && o.onNone) o.onNone(sought);
       if (!list.firstChild) netSay.textContent = (ALL.length || o.peopleOnly || o.pick) ? '' : 'You have not bookmarked anyone yet. Open somebody’s profile and press Bookmark, and they will show up here.';
     }
     function pickRow(p, row){
@@ -133,10 +149,17 @@
       });
       box.appendChild(yes); box.appendChild(no); list.appendChild(box);
     }
-    find.addEventListener('input', draw);
+    find.addEventListener('input', SB ? function(){ sought = ''; list.innerHTML = ''; busy(false); if (o.onSeek) o.onSeek(); } : draw);
+    if (SB) {
+      var row = el('div', 'display:flex;gap:8px;margin-bottom:8px;'), go = el('button', PILL + 'background:#1F699E;color:#fff;padding:7px 18px;', 'Search'); go.type = 'button';
+      find.style.marginBottom = '0'; find.style.minWidth = '0';
+      secNet.insertBefore(row, find); row.appendChild(find); row.appendChild(go);
+      go.addEventListener('click', seek);
+      find.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); seek(); } });
+    }
     function loadNet(){
       if (ALL || loading) return;
-      loading = true; netSay.textContent = 'Loading information...';
+      loading = true; if (!SB) netSay.textContent = 'Loading information...';
       var _people = !!(o.peopleOnly || o.pick);
       fetch(_people
           ? o.GS_URL + '?action=getContacts&namesOnly=1&t=' + Date.now()
@@ -146,13 +169,13 @@
           loading = false;
           if (_people) {
             ALL = ((d && d.people) || []).map(function(p){ return { code: p.person, name: p.name || 'Someone' }; });
-            netSay.textContent = ''; draw(); return;
+            busy(false); draw(); return;
           }
           var arr = (d && d.bookmarks) || [];
           ALL = arr.filter(function(p){ return norm(p.appearId) !== norm(o.meId); }).map(function(p){ return { appearId: p.appearId, name: p.name || p.first || 'Someone' }; });
           netSay.textContent = ''; draw();
         })
-        .catch(function(){ loading = false; netSay.textContent = W.loadFail || 'Could not reach your bookmarks just now. Reload the page and it will try again.'; });
+        .catch(function(){ loading = false; busy(false); netSay.textContent = W.loadFail || 'Could not reach your bookmarks just now. Reload the page and it will try again.'; });
     }
 
     secNew.appendChild(el('div', 'font-weight:800;font-size:15px;color:#1A2E42;margin-bottom:4px;', W.newHead || 'Send it for them'));
