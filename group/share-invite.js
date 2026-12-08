@@ -151,7 +151,7 @@
     }
     find.addEventListener('input', SB ? function(){ sought = ''; list.innerHTML = ''; busy(false); if (o.onSeek) o.onSeek(); } : draw);
     if (SB) {
-      var row = el('div', 'display:flex;gap:8px;margin-bottom:8px;'), go = el('button', PILL + 'background:#1F699E;color:#fff;padding:7px 18px;', 'Search'); go.type = 'button';
+      var row = el('div', 'display:flex;gap:8px;margin-bottom:8px;'), go = el('button', PILL + 'background:#1F699E;color:#fff;padding:7px 18px;', W.go || 'Search'); go.type = 'button';
       find.style.marginBottom = '0'; find.style.minWidth = '0';
       secNet.insertBefore(row, find); row.appendChild(find); row.appendChild(go);
       go.addEventListener('click', seek);
