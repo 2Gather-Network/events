@@ -1066,7 +1066,6 @@
       .then(function (d) {
         if (!d || d.status !== 'ok') { tileDone(gid); return; }
         var slim = { threads: (d.threads || []).map(function (t) {
-          if (!window.cwEbOn) return { unread: t.unread || 0 };
           var o = t.other || {};
           return { unread: t.unread || 0, name: o.name || '', code: o.code || '', photo: o.photo || '', body: (t.last && t.last.body) || '' };
         }) };
@@ -1112,16 +1111,7 @@
     });
     box.appendChild(wrap);
   }
-  function drawTile(d) {
-        if (window.cwEbOn) { ebTile(d); return; }
-        var n = document.getElementById('gp-tile-gmsg-n'), sub = document.getElementById('gp-tile-gmsg-sub');
-        if (!n || !d) return;
-        var ts = d.threads || [];
-        var un = ts.reduce(function (a, t) { return a + (t.unread || 0); }, 0);
-        if (!ts.length) { n.textContent = ''; if (sub) sub.style.display = ''; return; }
-        if (sub) sub.style.display = 'none';
-        n.textContent = un ? (un + (un === 1 ? ' unread message' : ' unread messages')) : 'No unread messages';
-  }
+  function drawTile(d) { ebTile(d); }
   window.cwGroupChat = {
     tileOnly: function (c) {
       if (!ctx) ctx = c;
