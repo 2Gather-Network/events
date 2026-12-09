@@ -595,7 +595,8 @@
       jumpLog(reloaded && tabAsked ? 'not signed in here; page reloaded, asking the service again' : 'not signed in here; asking the service');
       w._cwJumping = true;
       try { w.stop(); } catch (e) {}
-      w.location.replace(SERVICE + '/jump?to=' + site + '&state=' + st);
+      var openProfile = /^\/(hi\/(\?(name=)?[A-Za-z0-9._-]{1,60}=?|[A-Za-z0-9._-]{1,60}\/?)?|me\/\?p=[0-9A-Za-z]{6}(&hi=[A-Za-z0-9._-]{1,60})?)$/.test(comeBack);
+      w.location.replace(SERVICE + '/jump?to=' + site + '&state=' + st + (openProfile ? '&next=' + encodeURIComponent(comeBack) : ''));
       return;
     }
 
