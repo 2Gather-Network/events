@@ -301,16 +301,45 @@ label:has(> input[type="checkbox"]){min-height:44px;}
       .catch(function(){ _eDone(); });
   }
   if (isNew) { var sk = document.getElementById('ev-skip'); sk.setAttribute('data-nav', groupHref); sk.style.display = ''; }
-  evLoad();
+  var fg = null;
+  try { var _fgS = JSON.parse(sessionStorage.getItem('cw-fg') || 'null'); if (params.get('fromGroup') === '1' && _fgS && _fgS.newId === groupId && (_fgS.people || []).length) fg = _fgS; } catch (e) {}
+  function fgDraw(){
+    var list = document.getElementById('ev-list');
+    document.getElementById('ev-title').textContent = 'Invite people from ' + (fg.name || 'your group');
+    document.getElementById('ev-lede').textContent = 'These are the people you picked. Untick anyone you do not want to invite. Each gets an invitation, and nobody joins unless they say yes.';
+    fg.people.forEach(function(p){
+      var row = document.createElement('label'); row.className = 'ev-person';
+      var box = document.createElement('input'); box.type = 'checkbox'; box.value = p.code; box.checked = true;
+      var nm = document.createElement('span'); nm.textContent = p.name;
+      row.appendChild(box); row.appendChild(nm); list.appendChild(row);
+      box.addEventListener('change', fgCount);
+    });
+    document.getElementById('ev-card').style.display = '';
+    fgCount();
+  }
+  function fgCount(){
+    var n = evPicked().length;
+    document.getElementById('ev-count').textContent = n + ' of ' + fg.people.length + ' picked';
+    document.getElementById('ev-send').disabled = !n;
+  }
+  if (fg) fgDraw(); else evLoad();
   document.getElementById('ev-send').addEventListener('click', function(){
     var picks = evPicked(), btn = this;
     if (!picks.length) { evSay('err', 'Pick at least one person.'); return; }
     btn.disabled = true; evSay('ok', 'Sending\u2026');
-    fetch(GS_URL + '?action=inviteToGroup&fromEvent=1&groupId=' + encodeURIComponent(groupId)
+    fetch(GS_URL + '?action=inviteToGroup&' + (fg ? 'fromGroup' : 'fromEvent') + '=1&groupId=' + encodeURIComponent(groupId)
       + '&invitedById=' + encodeURIComponent(meId) + '&picks=' + encodeURIComponent(picks.join('|')))
       .then(function(r){ return r.json(); })
       .then(function(d){
         if (!d || d.status !== 'ok') { btn.disabled = false; evSay('err', (d && d.message) || 'That did not go through. Try again.'); return; }
+        if (fg) {
+          evSay('ok', 'If they accept invitations, yours is on its way.');
+          btn.style.display = 'none';
+          try { sessionStorage.removeItem('cw-fg'); } catch (e) {}
+          var _go = document.getElementById('ev-skip'); _go.textContent = 'Go to my group';
+          loadSent();
+          return;
+        }
         var n = Number(d.sent || 0);
         evSay('ok', (n === 1 ? '1 invitation sent.' : n + ' invitations sent.') + (d.leftOut ? ' ' + d.leftOut + ' were left out, because 10 is the most from one event.' : ''));
         if (isNew) { var sk = document.getElementById('ev-skip'); sk.textContent = 'Go to my group'; }
