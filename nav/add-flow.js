@@ -16,6 +16,7 @@
   var PIN = '<svg class="cw-pin" width="18" height="18" viewBox="0 0 24 24" stroke="#1F699E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0z" fill="#1F699E"/><circle cx="12" cy="11" r="2.6" fill="#fff" stroke="none"/></svg>';
   function flowOf(dk, onDone, onCancel, fo) {
     var NOREASON = !!(fo && fo.noReason);
+    var SHORT = !!(fo && fo.short);
     var TREE={
      Creating:{q:'Analogue or digital?',k:{
       Analogue:{'Art and music':['Instruments','Art supplies','Singing lessons'],'Food and drink':{'People/skills':['Beginner','Experienced','Guide'],'Things':['Kitchen supplies'],'Space':['A kitchen to use','A place to cook together'],'Experiences':['Cooking classes']},'Building':['Power tools','Plumber','Woodworking']},
@@ -105,7 +106,7 @@
     function inVocab(w){var L=String(w).toLowerCase().trim();return ALLWORDS.some(function(x){return x.toLowerCase()===L;});}
     function finish(){var wl=(S.saved||[]).filter(function(x){return !x.free;}).map(function(x){return String(x.word||'');}).filter(function(w){return w&&['Beginner','Experienced','Guide'].indexOf(w)<0;});onDone({words:wl,freeWords:(S.saved||[]).filter(function(x){return x.free;}).map(function(x){return String(x.word||'');}).filter(Boolean),free:!!(S.wordFree||Object.keys(S.own).some(function(k){return (S.own[k]||[]).length;})||(S.xtext||'').trim()||Object.keys(S.xo).some(function(k){return (S.xo[k]||[]).length;})||Object.keys(S.xpend).some(function(k){return String(S.xpend[k]||'').trim();})),dir:S.kind==='offer'?'Offering it':'Seeking it',work:!!S.lop,kind:S.path.length?'':(S.lk||''),sub:!S.path.length&&S.lk==='Experience'?(S.lop&&S.ljs.length?S.ljs.join('|'):(S.lj||'')):'',sentence:sentence(),level:isSvc()?(S.level||''):'',ways:(isSvc()||isThing())?S.ways.slice():null,anyWay:!!S.anyWay,cue:String(S.word||''),receive:!!S.xt['Receive resources'],money:!!S.xt['Receive resources>Earn money'],value:!!S.xt['Receive resources>Exchange value']});}
     function clearPick(){S.anyWay=false;S.wordFree=false;S.level=null;S.way=null;S.ways=[];S.exchange=null;S.skipEx=false;S.xt={};S.xo={};S.xpend={};S.xother=null;S.xtext='';S.xOwnOpen=false;S.word=null;S.saved=[];S.lastN=0;}
-    function go(s){if(s==='review'&&isSvc()){if(!S.level)s='level';else if(!S.way)s='way';}else if(s==='review'&&isThingOffer()){s=S.way?'vis':'way';}else if(s==='review'){if(S.skipEx||NOREASON)s='vis';else if(!S.exchange)s='exchange';}
+    function go(s){if(SHORT&&s==='review')s='vis';if(s==='review'&&isSvc()){if(!S.level)s='level';else if(!S.way)s='way';}else if(s==='review'&&isThingOffer()){s=S.way?'vis':'way';}else if(s==='review'){if(S.skipEx||NOREASON)s='vis';else if(!S.exchange)s='exchange';}
      if(s==='review'){after();return;}
      if(s==='vis'){finish();return;}
      S.other=false;S.hist.push({s:s});S.screen=s;render();}
@@ -259,7 +260,7 @@
       if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
       return out;
     }
-    function askEx() { var A = P.ans; return !A.exAsked && (someone || A.kind === 'Place' || A.receive); }
+    function askEx() { var A = P.ans; return !o.draftOnly && !A.exAsked && (someone || A.kind === 'Place' || A.receive); }
     function exOpts() { var A = P.ans; if (someone || A.kind === 'Place' || A.editEx) return WAYS8; var out = []; if (A.money || !A.value) out = ['Paid', 'Hourly', 'On call', 'Salary']; if (A.value || !A.money) out = out.concat(['Trade', 'Time bank', 'Gift']); return out; }
     function exPicked() { if (!askEx()) return []; var ok = exOpts(); return arr(P.ans.ex).filter(function (x) { return ok.indexOf(x) > -1; }); }
     function openTo() { var A = P.ans; return (A.exAsked ? A.ways : exPicked()).join(', '); }
@@ -407,7 +408,7 @@
       A.forceAnon = REASONS.some(function (w) { return t.indexOf(' ' + w + ' ') > -1; });
       A.stay = A.forceAnon ? 'Keep me anonymous until we both say yes' : 'Show my name to people who know me';
       P.screen = 'post'; P.step = 0; P.note = ''; draw(); top();
-    }, function () { if (E) { P.screen = 'post'; P.step = 0; P.note = ''; draw(); top(); } else if (someone) { P.screen = 'who'; draw(); top(); } else if (o.onExit) o.onExit(); }, { noReason: someone, what: o.onWhat });
+    }, function () { if (E) { P.screen = 'post'; P.step = 0; P.note = ''; draw(); top(); } else if (someone) { P.screen = 'who'; draw(); top(); } else if (o.onExit) o.onExit(); }, { noReason: someone, what: o.onWhat, short: !!o.draftOnly });
     loadCats();
     if (someone) loadPeople();
     draw();
