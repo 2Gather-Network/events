@@ -257,7 +257,8 @@
       out.push({ q: A.catGuess ? 'Is this the right category?' : 'Which categories fit?', help: A.catGuess ? 'Pick any others that fit.' : 'Pick any that fit.', key: 'cats', multi: true, emo: true, search: true, opts: (P.cats || []).map(function (c) { return c.label; }) });
       if (askEx()) out.push({ q: someone ? 'What are they open to?' : 'What are you open to?', help: 'Pick any that fit.', key: 'ex', multi: true, opts: exOpts() });
       if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
-      return out;
+      var ti = out.map(function (q) { return q.key; }).indexOf('type');
+      return ti < 0 ? out : out.slice(0, ti).concat([{ key: 'rest', qs: out.slice(ti) }]);
     }
     function askEx() { var A = P.ans; return !A.exAsked && (someone || A.kind === 'Place' || A.receive); }
     function exOpts() { var A = P.ans; if (someone || A.kind === 'Place' || A.editEx) return WAYS8; var out = []; if (A.money || !A.value) out = ['Paid', 'Hourly', 'On call', 'Salary']; if (A.value || !A.money) out = out.concat(['Trade', 'Time bank', 'Gift']); return out; }
@@ -313,18 +314,9 @@
         P.peopleFail = !!(j && j.status === 'error'); P.people = out; if (P.screen === 'who') draw();
       }).catch(function () { P.peopleFail = true; P.people = []; if (P.screen === 'who') draw(); });
     }
-    function postHtml() {
-      if (P.screen === 'who') return whoHtml();
-      var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
-      if (P.screen === 'done') {
-        if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My possibilities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my possibilities</a>';
-        if (P.mailOff === undefined) { P.mailOff = null; try { o.send('getMyOpportunities', {}).then(function (j) { P.mailOff = !!(j && j.ok && j.mailOff); draw(); }).catch(function () { P.mailOff = false; draw(); }); } catch (e) { P.mailOff = false; } }
-        var mailSw = P.mailOff === null ? '' : '<div class="sw"><span class="tg' + (P.mailOff ? '' : ' on') + '" role="switch" aria-checked="' + (P.mailOff ? 'false' : 'true') + '" tabindex="0" data-cwa="mailsw"></span><span>' + (P.mailOff ? 'Don\'t notify me' : 'Notify via email') + '</span></div>';
-        return '<p class="cw-pq">Your possibility is being shared with people you know in their feed as well as shared groups and events.</p><p class="cw-statement">Visit <a data-cwa="mine" style="color:#1F699E;font-weight:700;cursor:pointer;text-decoration:none">My possibilities</a> to see people interested.</p>' + mailSw + '<p class="cw-statement">If someone is interested, you\'ll be notified via email. ' + (someone ? 'Your name and photo show with it in your groups. The person you\'re sharing for is never named.' : A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="cw-btn solid sm" data-cwa="mine">My possibilities</a><a class="cw-btn ghost sm" data-cwa="list">All possibilities</a></div>';
-      }
-      h += '<p class="cw-fhelp" style="margin:0 0 8px;font-weight:700">Step ' + (Math.min(s, N) + 1) + (A.kind && (A.kind !== 'Experience' || A.sub) ? ' of ' + (N + 1) : '') + '</p>';
-      if (s < N) {
-        var q = ST[s]; h += postCard(false) + '<p class="cw-pq">' + q.q + '</p>' + (q.help ? '<p class="cw-fhelp">' + q.help + '</p>' : '');
+    function qHtml(q) {
+      var A = P.ans;
+        var h = '<p class="cw-pq">' + q.q + '</p>' + (q.help ? '<p class="cw-fhelp">' + q.help + '</p>' : '');
         if (q.search) h += '<div class="cw-search" style="max-width:none;margin:0 0 12px"><input id="cwa-catq" placeholder="Search categories" autocomplete="off"></div>';
         if (q.detail) {
           h += '<div class="cw-fchips">' + ['Yes', 'No'].map(function (v) { return '<button type="button" class="cw-fchip' + (A.detailOn === v ? ' on' : '') + '" data-cwa="pick" data-k="detailOn" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>';
@@ -338,6 +330,20 @@
           }
           h += '<div class="cw-fchips">'; opts.forEach(function (v) { var on = q.multi ? (A[q.key] || []).indexOf(v) > -1 : A[q.key] === v, em = q.emo ? catEmoji(v) : '', kd = isC && isTop(v) ? catKind(v) : ''; h += '<button type="button" class="cw-fchip' + (on ? ' on' : '') + '" data-cwa="' + (q.multi ? 'pickm' : 'pick') + '" data-k="' + q.key + '" data-v="' + esc(v) + '" data-txt="' + esc(v.toLowerCase()) + '"' + (kd ? ' data-kind="' + kd + '"' + (kd !== P.catOpen ? ' style="display:none"' : '') : '') + '>' + (em ? '<span aria-hidden="true">' + esc(em) + '</span>' : '') + esc(v) + '</button>'; }); h += '</div>';
         }
+      return h;
+    }
+    function postHtml() {
+      if (P.screen === 'who') return whoHtml();
+      var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
+      if (P.screen === 'done') {
+        if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My possibilities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my possibilities</a>';
+        if (P.mailOff === undefined) { P.mailOff = null; try { o.send('getMyOpportunities', {}).then(function (j) { P.mailOff = !!(j && j.ok && j.mailOff); draw(); }).catch(function () { P.mailOff = false; draw(); }); } catch (e) { P.mailOff = false; } }
+        var mailSw = P.mailOff === null ? '' : '<div class="sw"><span class="tg' + (P.mailOff ? '' : ' on') + '" role="switch" aria-checked="' + (P.mailOff ? 'false' : 'true') + '" tabindex="0" data-cwa="mailsw"></span><span>' + (P.mailOff ? 'Don\'t notify me' : 'Notify via email') + '</span></div>';
+        return '<p class="cw-pq">Your possibility is being shared with people you know in their feed as well as shared groups and events.</p><p class="cw-statement">Visit <a data-cwa="mine" style="color:#1F699E;font-weight:700;cursor:pointer;text-decoration:none">My possibilities</a> to see people interested.</p>' + mailSw + '<p class="cw-statement">If someone is interested, you\'ll be notified via email. ' + (someone ? 'Your name and photo show with it in your groups. The person you\'re sharing for is never named.' : A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="cw-btn solid sm" data-cwa="mine">My possibilities</a><a class="cw-btn ghost sm" data-cwa="list">All possibilities</a></div>';
+      }
+      h += '<p class="cw-fhelp" style="margin:0 0 8px;font-weight:700">Step ' + (Math.min(s, N) + 1) + (A.kind && (A.kind !== 'Experience' || A.sub) ? ' of ' + (N + 1) : '') + '</p>';
+      if (s < N) {
+        var q = ST[s]; h += postCard(false) + (q.qs || [q]).map(function (x, i) { return '<div data-qk="' + x.key + '"' + (i ? ' style="margin-top:32px"' : '') + '>' + qHtml(x) + (q.qs && P.note && P.noteAt === x.key ? '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>' : '') + '</div>'; }).join('');
       } else {
         var parts = [];
         if (!A.kindKnown) parts.push('Kind: ' + A.kind.toLowerCase() + (A.kind === 'Experience' ? ', ' + A.sub.toLowerCase() : ''));
@@ -346,7 +352,7 @@
         if (A.forceAnon) parts.push('This post stays private because of the reason you picked. It is not matched with anyone');
         h += (someone ? '<p class="cw-pq">Here is your share</p><p class="cw-fhelp" style="margin:-6px 0 12px">(it will show to people you know and members of your groups)</p>' : '<p class="cw-pq">Here is your post</p>') + postCard(true) + '<p class="cw-statement">' + esc(parts.concat(['Matching starts as soon as you publish']).join('. ')) + '.</p>';
       }
-      if (P.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>';
+      if (P.note && !(s < N && ST[s].qs)) h += '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>';
       return h + '<div class="cw-foot" style="margin-top:44px;justify-content:flex-end">' + (s === N && !(E && E.status !== 'draft') ? '<a class="cw-btn ghost form" data-cwa="savenow">' + (P.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-cwa="next">' + (s === N ? (P.busy === true ? 'Saving...' : 'Publish') : 'Continue') + '</a></div>';
     }
     var flowBox = null;
@@ -381,12 +387,13 @@
       else if (a === 'whochange') { P.screen = 'who'; P.whoQ = ''; if (!P.people) loadPeople(); top(); }
       else if (a === 'next') {
         var ST = steps(), q = ST[P.step] || {};
-        if (q.key === 'cats' && !A.cats.length) P.note = 'Pick a category.';
-        else if (P.step < ST.length && q.opts && q.key !== 'ex' && q.key !== 'cats' && (q.multi ? !(A[q.key] && A[q.key].length) : !A[q.key])) P.note = 'Pick one to continue.';
+        var bad = P.step < ST.length ? (q.qs || [q]).filter(function (x) { return x.key === 'cats' ? !A.cats.length : x.opts && x.key !== 'ex' && (x.multi ? !(A[x.key] && A[x.key].length) : !A[x.key]); })[0] : q.key === 'cats' && !A.cats.length ? q : null;
+        if (bad) { P.note = bad.key === 'cats' ? 'Pick a category.' : 'Pick one to continue.'; P.noteAt = bad.key; }
         else if (P.step < ST.length) { P.step++; P.note = ''; }
         else { save(false); return; }
       }
       draw();
+      if (a === 'next' && P.note && P.noteAt) { var miss = root.querySelector('[data-qk="' + P.noteAt + '"]'); if (miss && miss.scrollIntoView) miss.scrollIntoView({ block: 'nearest' }); }
     });
     root.addEventListener('input', function (e) {
       if (!e.target) return;
