@@ -1065,13 +1065,55 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d || d.status !== 'ok') { tileDone(gid); return; }
-        var slim = { threads: (d.threads || []).map(function (t) { return { unread: t.unread || 0 }; }) };
+        var slim = { threads: (d.threads || []).map(function (t) {
+          if (!window.cwEbOn) return { unread: t.unread || 0 };
+          var o = t.other || {};
+          return { unread: t.unread || 0, name: o.name || '', code: o.code || '', photo: o.photo || '', body: (t.last && t.last.body) || '' };
+        }) };
         if (window.cwSaved) cwSaved.put('gp-threads-' + gid, slim);
         drawTile(slim);
         tileDone(gid);
       }).catch(function () { tileDone(gid); });
   }
+  function ebTile(d) {
+    var n = document.getElementById('gp-tile-gmsg-n');
+    if (!n || !d) return;
+    var box = n.parentNode.parentNode;
+    var mine = window.CW && CW.me && CW.me().viewing;
+    var ts = mine ? [] : (d.threads || []).filter(function (t) { return t.name || t.body; });
+    var old = box.querySelector('.gp-eb-msg');
+    if (old) old.remove();
+    if (!ts.length) { box.style.display = 'none'; return; }
+    var href = document.getElementById('gp-tile-gmsg-btn');
+    var view = (href && href.getAttribute('data-nav')) || 'https://2appear.network/messages/';
+    Array.prototype.forEach.call(box.children, function (c) { if (!c.classList.contains('cw-sc-upd')) c.style.display = 'none'; });
+    box.style.cssText = 'position:relative;display:block;background:#fff;border:1.5px solid #C9DFF3;border-radius:14px 16.5px 14px 14px;padding:14px 16px 16px;min-width:0;';
+    var wrap = el('div', '');
+    wrap.className = 'gp-eb-msg';
+    var h = el('div', 'display:flex;align-items:center;gap:8px;min-height:30px;padding-right:76px;font-size:16px;font-weight:800;color:#1A2E42;', 'Direct messages');
+    var un = ts.reduce(function (a, t) { return a + (t.unread || 0); }, 0);
+    if (un) h.appendChild(el('span', 'display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;box-sizing:border-box;border-radius:11px;background:#1F699E;color:#fff;font-size:12px;font-weight:800;', un > 99 ? '99+' : String(un)));
+    wrap.appendChild(h);
+    var v = el('a', 'position:absolute;top:-1.5px;right:-1.5px;height:33px;display:flex;align-items:center;font-size:13.5px;font-weight:700;color:#1F699E;background:#fff;border:1.5px solid #C9DFF3;border-radius:16.5px;padding:0 14px;text-decoration:none;', 'View');
+    v.href = view;
+    wrap.appendChild(v);
+    ts.slice(0, 3).forEach(function (t) {
+      var name = String(t.name || '').trim() || 'Someone';
+      var line = el('div', 'display:flex;align-items:flex-start;gap:10px;margin-top:10px;font-size:14px;line-height:1.5;color:#2F3D4F;');
+      var face = el('span', 'width:30px;height:30px;flex:none;border-radius:50%;overflow:hidden;background:#EEF1F5;color:#1F699E;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;', t.photo ? '' : name.charAt(0).toUpperCase());
+      if (t.photo) { var i = el('img', 'width:100%;height:100%;object-fit:cover;'); i.alt = ''; i.src = t.photo; face.appendChild(i); }
+      line.appendChild(face);
+      var tx = el('div', 'flex:1;min-width:0;overflow-wrap:anywhere;', name + ' ');
+      var a = el('a', 'color:#1F699E;text-decoration:none;', t.body || 'New message');
+      a.href = t.code ? 'https://2appear.network/messages/?to=' + encodeURIComponent('c:' + t.code) : view;
+      tx.appendChild(a);
+      line.appendChild(tx);
+      wrap.appendChild(line);
+    });
+    box.appendChild(wrap);
+  }
   function drawTile(d) {
+        if (window.cwEbOn) { ebTile(d); return; }
         var n = document.getElementById('gp-tile-gmsg-n'), sub = document.getElementById('gp-tile-gmsg-sub');
         if (!n || !d) return;
         var ts = d.threads || [];
@@ -1081,6 +1123,15 @@
         n.textContent = un ? (un + (un === 1 ? ' unread message' : ' unread messages')) : 'No unread messages';
   }
   window.cwGroupChat = {
+    tileOnly: function (c) {
+      if (!ctx) ctx = c;
+      var gid = String(c.groupId || '');
+      var kept = window.cwSaved ? cwSaved.get('gp-threads-' + gid) : null;
+      if (kept) drawTile(kept);
+      var k = keptSession();
+      if (k) { session = session || k; me = me || k.split('.')[0]; tilePeek(gid); }
+      else start().then(function (ok) { if (ok) tilePeek(gid); }).catch(function () {});
+    },
     init: function (c) {
       chat.ctx = c;
       if (!ctx) ctx = c;
