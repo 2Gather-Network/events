@@ -90,8 +90,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
 <body>
 <div class="wrap">
   <div class="cw-breadcrumb" id="crumb"><a href="https://2appear.network/events/" style="color:#fff;text-decoration:none">Events</a> / <span id="crev"></span> / <span class="now">Sign-up sheet (test)</span></div>
-  <div id="app"><div class="cw-card"><p class="cw-fhelp" style="margin:0">Loading...</p></div></div>
+  <div id="app"><div class="cw-card"><p class="cw-sc-upd" style="margin:0" role="status">Updating...</p></div></div>
 </div>
+<script src="/nav/saved-copy.js?v=1"></script>
 <script src="/nav/add-flow.js?v=29"></script>
 <script>
 (function () {
@@ -103,7 +104,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   try { var m = CW.me(); me = m.known ? m.id : ''; viewing = !!m.viewing; real = String((CW.realMe && CW.realMe().id) || ''); } catch (e) {}
   try { tok = localStorage.getItem('cw-token') || ''; } catch (e) {}
   var S = { sheet: null, title: '', err: '', msg: '', setup: false, f: { unit: 'day', n: 7, anchor: '' }, adding: false, last: null, pend: { spots: 1, cols: [] }, edit: null };
-  window.__S = S;
+  var W = document.querySelector('.wrap');
+  function wait(on) { try { if (window.cwSaved) { cwSaved.mark(W, on); } } catch (e) {} }
   var signin = 'https://2appear.network/signin/?next=' + encodeURIComponent(location.href);
   function get(action, q) {
     var u = GS + '?action=' + action + '&eventId=' + encodeURIComponent(id) + '&appearId=' + encodeURIComponent(me) + '&meToken=' + encodeURIComponent(tok) + '&realMe=' + encodeURIComponent(viewing ? real : '') + (q || '') + '&t=' + Date.now();
@@ -112,13 +114,20 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   function send(action, body) {
     var b = { appearId: me, meToken: tok, realMe: viewing ? real : '', eventId: id };
     Object.keys(body || {}).forEach(function (k) { b[k] = body[k] == null ? '' : (typeof body[k] === 'object' ? JSON.stringify(body[k]) : String(body[k])); });
-    return fetch(GS + '?action=' + action + '&t=' + Date.now(), { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); });
+    return fetch(GS + '?action=' + action + '&t=' + Date.now(), { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }, function (e) { wait(false); throw e; });
   }
-  function load() {
-    return get('getEventSheet').then(function (d) { if (d && d.ok) { S.sheet = d; S.err = ''; } else { S.err = d && d.error === 'signin' ? 'signin' : 'notfound'; } draw(); }).catch(function () { window.__e = String(e && e.stack || e); S.err = 'fail'; draw(); });
+  function load(fresh) {
+    var key = 'evsheet-' + id;
+    var p = window.cwSaved ? cwSaved.load(key, function () { return get('getEventSheet'); }, function (d) { S.sheet = d; S.err = ''; draw(); }, {
+      fresh: fresh, box: W,
+      good: function (d) { return !!(d && d.ok); },
+      fail: function (d) { S.err = d && d.error === 'signin' ? 'signin' : (d ? 'notfound' : 'fail'); draw(); }
+    }) : get('getEventSheet').then(function (d) { if (d && d.ok) { S.sheet = d; S.err = ''; } else { S.err = d && d.error === 'signin' ? 'signin' : 'notfound'; } draw(); }).catch(function () { S.err = 'fail'; draw(); });
+    return p.then(function (r) { if (fresh) { wait(false); } return r; }, function (e) { if (fresh) { wait(false); } throw e; });
   }
+  try { var ct = window.cwSaved && cwSaved.get('evtitle-' + id); if (ct) { S.title = String(ct); $('crev').textContent = S.title; } } catch (e) {}
   fetch(GS + '?action=getEventById&id=' + encodeURIComponent(id) + '&appearId=' + encodeURIComponent(me) + '&meToken=' + encodeURIComponent(tok) + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
-    .then(function (d) { var t = d && d.event && d.event.row && d.event.row.title; if (t) { S.title = String(t); $('crev').textContent = S.title; draw(); } }).catch(function () {});
+    .then(function (d) { var t = d && d.event && d.event.row && d.event.row.title; if (t) { S.title = String(t); $('crev').textContent = S.title; try { if (window.cwSaved) { cwSaved.put('evtitle-' + id, S.title); } } catch (e) {} draw(); } }).catch(function () {});
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function makeCols(unit, n, anchor) {
     var out = [], base = /^\d{4}-\d{2}-\d{2}$/.test(anchor) ? new Date(anchor + 'T12:00:00') : null;
@@ -162,6 +171,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
     });
     a.innerHTML = h;
     if (d.host && S.adding) mountAdd();
+    try { if (window.cwSaved) { cwSaved.remark(W); } } catch (e) {}
   }
   function setupCard(d) {
     var f = S.f;
@@ -200,29 +210,29 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
     if (a === 'unit') { S.f.unit = v; var fn = $('fn'), fa = $('fa'); if (fn) S.f.n = +fn.value || 7; if (fa) S.f.anchor = fa.value; draw(); return; }
     if (a === 'savecols') {
       S.f.n = Math.max(1, Math.min(60, +$('fn').value || 7)); S.f.anchor = $('fa').value || '';
-      send('saveEventSheet', { unit: S.f.unit, anchor: S.f.anchor, cols: makeCols(S.f.unit, S.f.n, S.f.anchor), paused: [] }).then(function (j) { S.msg = j && j.ok ? 'Saved.' : 'That did not save. Try again.'; S.setup = false; return load(); }); return;
+      wait(true); send('saveEventSheet', { unit: S.f.unit, anchor: S.f.anchor, cols: makeCols(S.f.unit, S.f.n, S.f.anchor), paused: [] }).then(function (j) { S.msg = j && j.ok ? 'Saved.' : 'That did not save. Try again.'; S.setup = false; return load(true); }); return;
     }
-    if (a === 'pause') { var np = d.paused.indexOf(v) > -1 ? d.paused.filter(function (x) { return x !== v; }) : d.paused.concat([v]); send('saveEventSheet', { unit: d.unit, anchor: d.anchor, cols: d.cols, paused: np }).then(function () { return load(); }); return; }
+    if (a === 'pause') { var np = d.paused.indexOf(v) > -1 ? d.paused.filter(function (x) { return x !== v; }) : d.paused.concat([v]); wait(true); send('saveEventSheet', { unit: d.unit, anchor: d.anchor, cols: d.cols, paused: np }).then(function () { return load(true); }); return; }
     if (a === 'allcols') { var all = S.pend.cols.length === d.cols.length; S.pend.cols = all ? [] : d.cols.slice(); var sp = $('sp'); if (sp) S.pend.spots = +sp.value || 1; draw(); return; }
     if (a === 'pcol') { var i = S.pend.cols.indexOf(v); if (i > -1) S.pend.cols.splice(i, 1); else S.pend.cols.push(v); var sp2 = $('sp'); if (sp2) S.pend.spots = +sp2.value || 1; draw(); return; }
     if (a === 'saveneed') {
       var sp3 = $('sp'); S.pend.spots = Math.max(1, Math.min(50, +sp3.value || 1));
-      send('saveEventNeed', { title: S.last.title, kind: S.last.kind, spots: S.pend.spots, cols: d.cols.filter(function (c) { return S.pend.cols.indexOf(c) > -1; }), postId: S.last.postId }).then(function (j) { S.msg = j && j.ok ? 'Added to the sheet.' : 'That did not save. Try again.'; S.adding = false; S.last = null; return load(); }); return;
+      wait(true); send('saveEventNeed', { title: S.last.title, kind: S.last.kind, spots: S.pend.spots, cols: d.cols.filter(function (c) { return S.pend.cols.indexOf(c) > -1; }), postId: S.last.postId }).then(function (j) { S.msg = j && j.ok ? 'Added to the sheet.' : 'That did not save. Try again.'; S.adding = false; S.last = null; return load(true); }); return;
     }
-    if (a === 'rm') { send('saveEventNeed', { needId: v, remove: '1' }).then(function () { return load(); }); return; }
+    if (a === 'rm') { wait(true); send('saveEventNeed', { needId: v, remove: '1' }).then(function () { return load(true); }); return; }
     if (a === 'slot') {
       if (t.disabled || viewing) return;
       var n = d.needs.filter(function (x) { return x.id === t.getAttribute('data-n'); })[0], c = t.getAttribute('data-c'); if (!n) return;
       S.msg = ''; var mine = n.mine[c];
-      t.disabled = true;
+      t.disabled = true; wait(true);
       send(mine ? 'giveEventSpot' : 'takeEventSpot', { needId: n.id, col: c }).then(function (j) {
         if (j && j.ok) S.msg = mine ? 'Your spot is open for someone else.' : "You're in.";
         else if (j && j.error === 'full') S.msg = 'That spot was just taken.';
         else if (j && j.error === 'paused') S.msg = 'That time is paused.';
         else if (j && j.error === 'signin') { location.href = signin; return; }
         else S.msg = 'That did not save. Try again.';
-        return load();
-      }).catch(function () { S.msg = 'That did not save. Try again.'; return load(); });
+        return load(true);
+      }).catch(function () { S.msg = 'That did not save. Try again.'; return load(true); });
     }
   });
   if (me) load(); else draw();
