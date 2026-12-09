@@ -27,7 +27,7 @@
   function post(action, extra) {
     var body = { appearId: who(), meToken: tok() };
     Object.keys(extra || {}).forEach(function (k) { body[k] = extra[k]; });
-    return fetch(GATE + '?action=' + action, { method: 'POST', body: JSON.stringify(body), cache: 'no-store', referrerPolicy: 'no-referrer' })
+    return fetch(GATE + '?action=' + action + (action === 'saveContactLinks' ? '&appearId=' + encodeURIComponent(who()) : ''), { method: 'POST', body: JSON.stringify(body), cache: 'no-store', referrerPolicy: 'no-referrer' })
       .then(function (r) { return r.json(); });
   }
   function kept() { try { return window.CWPC ? CWPC.get('links') : null; } catch (e) { return null; } }
