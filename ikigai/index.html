@@ -538,7 +538,8 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
   }
 
   var _gpOtw = { paid: {}, unpaidTime: {}, unpaid: {}, gig: {} };
-  var GP_WQ3 = /[?&]wq=3(&|$)/.test(location.search);
+  var GP_WQ4 = /[?&]wq=4(&|$)/.test(location.search);
+  var GP_WQ3 = GP_WQ4 || /[?&]wq=3(&|$)/.test(location.search);
   var GP_WQ2 = GP_WQ3 || /[?&]wq=2(&|$)/.test(location.search);
   var GP_WQ = GP_WQ2 || /[?&]wq=1(&|$)/.test(location.search);
   var _gpWqPay = {};
@@ -563,7 +564,51 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     GP_WQ_PAY.forEach(function(x){ if (wk[x]) { _gpWqPay[x] = true; } delete wk[x]; });
     if (gpWqList('paidHow').length) { _gpWqPay.Paid = true; }
     if (uh.Volunteer) { _gpWqPay.Unpaid = true; }
-    if (gpWqList('unpaidHow').some(function(v){ return v !== 'Volunteer'; })) { _gpWqPay.Exchange = true; }
+    if (GP_WQ4) {
+      delete _gpWqPay.Unpaid; delete _gpWqPay.Exchange;
+      if (wk.Jobs || wk.Projects || wk['Guide others']) { _gpWqPay.Paid = true; }
+      gpWqList('unpaidHow').forEach(function(v){ if (GP_WQ_EXCH.indexOf(v) > -1) { _gpWqPay.Exchange = true; } else { _gpWqPay.Unpaid = true; } });
+      if (wk.Unpaid) { _gpWqPay.Unpaid = true; } if (wk.Exchange) { _gpWqPay.Exchange = true; }
+    } else if (gpWqList('unpaidHow').some(function(v){ return v !== 'Volunteer'; })) { _gpWqPay.Exchange = true; }
+  }
+  var GP_WQ_EXCH = ['Trade', 'Time bank', 'Gift'];
+  function gpWq4Paint(g){
+    var rd = window._gpRd || {};
+    var arr = function(k, d){ return Array.isArray(rd[k]) && rd[k].length ? rd[k].map(function(x){ return String(x).trim(); }).filter(Boolean) : d; };
+    var withSaved = function(list, map, skip){ var l = list.slice(); Object.keys(map).forEach(function(v){ if (map[v] && l.indexOf(v) < 0 && (!skip || skip.indexOf(v) < 0)) { l.push(v); } }); return l; };
+    var head = function(host, t, sub){ var a = document.createElement('div'); a.className = 'gp-ofh'; a.style.cssText = 'font-size:' + (sub ? '15px' : '17px') + ';font-weight:800;color:#1A2E42;margin:' + (host.childNodes.length ? '16px' : '0') + ' 0 10px;'; a.textContent = t; host.appendChild(a); };
+    var q = function(host, t, list, map, other, sub){ head(host, t, sub); var pr = gpPickRow(list, map, 0); host.appendChild(other ? gpOtherFor(pr, map, list) : pr.row); return pr; };
+    var box = function(host){ var b = document.createElement('div'); b.style.cssText = 'margin:14px 0 0;padding:0 0 0 14px;border-left:3px solid #C9DFF3;'; host.appendChild(b); return b; };
+    var repaintOn = function(pr, tidy){ pr.row.addEventListener('click', function(e){ if (!e.target || e.target.tagName !== 'BUTTON') { return; } setTimeout(function(){ if (tidy) { tidy(); } gpWqPaint(); }, 0); }); };
+    var W = _gpWq, wk = W.workKinds, L = GP_WQ_LISTS;
+    var pay = q(g, 'Are you open to paid, unpaid, or exchange work?', GP_WQ_PAY, _gpWqPay);
+    repaintOn(pay, function(){
+      if (!_gpWqPay.Paid) { ['Jobs', 'Projects', 'Guide others'].forEach(function(k){ delete wk[k]; }); W.jobTypes = {}; W.jobWhere = {}; W.jobHow = {}; W.projectKinds = {}; W.projectHow = {}; W.guideHow = {}; W.paidHow = {}; }
+      if (!_gpWqPay.Unpaid) { Object.keys(W.unpaidHow).forEach(function(v){ if (GP_WQ_EXCH.indexOf(v) < 0) { delete W.unpaidHow[v]; } }); }
+      if (!_gpWqPay.Exchange) { GP_WQ_EXCH.forEach(function(v){ delete W.unpaidHow[v]; }); }
+    });
+    if (_gpWqPay.Paid) {
+      var pb = box(g);
+      var kinds = q(pb, 'What kind of work are you open to?', withSaved(['Jobs', 'Projects', 'Guide others'], wk, ['Advise', 'Contribute']), wk, false, true);
+      repaintOn(kinds, function(){
+        if (!wk.Jobs) { W.jobTypes = {}; W.jobWhere = {}; W.jobHow = {}; }
+        if (!wk.Projects) { W.projectKinds = {}; W.projectHow = {}; }
+        if (!wk['Guide others']) { W.guideHow = {}; }
+      });
+      if (wk.Jobs) { var jb = box(pb); q(jb, 'How much time?', withSaved(arr('paidWorkTypes', ['Full-time', 'Part-time', 'One-time']), W.jobTypes), W.jobTypes, false, true); q(jb, 'Where would you like to work?', withSaved(L.jobWhere, W.jobWhere), W.jobWhere, false, true); q(jb, 'How would you work?', withSaved(L.jobHow, W.jobHow), W.jobHow, true, true); }
+      if (wk.Projects) { var rb = box(pb); q(rb, 'What kind of project?', withSaved(L.projectKinds, W.projectKinds), W.projectKinds, true, true); q(rb, 'How would you work?', withSaved(L.projectHow, W.projectHow), W.projectHow, false, true); }
+      if (wk['Guide others']) { q(box(pb), 'How would you guide others?', withSaved(GP_GUIDE_ROLES, W.guideHow), W.guideHow, true, true); }
+      q(pb, 'How do you prefer being paid?', withSaved(['Hourly', 'Salary', 'Per project'], W.paidHow), W.paidHow, false, true);
+    }
+    if (_gpWqPay.Unpaid) {
+      var ub = box(g), ut = arr('unpaidWorkTypes', ['Mentor', 'Advisor', 'Board member', 'Tutor', 'Volunteer', 'Intern', 'Host a job shadow']), uhint = arr('unpaidWorkHints', []);
+      var up = q(ub, 'What kind of unpaid work?', withSaved(ut, W.unpaidHow, GP_WQ_EXCH), W.unpaidHow, true, true);
+      var hints = document.createElement('div'); hints.style.cssText = 'margin:10px 0 0;font-size:13.5px;color:#2F3D4F;line-height:1.45;'; ub.appendChild(hints);
+      var paintHints = function(){ hints.innerHTML = ''; ut.forEach(function(w, i){ if (!W.unpaidHow[w] || !uhint[i]) { return; } var p = document.createElement('div'); p.style.margin = '0 0 4px'; var b = document.createElement('b'); b.textContent = w + ': '; p.appendChild(b); p.appendChild(document.createTextNode(uhint[i])); hints.appendChild(p); }); };
+      paintHints(); up.row.addEventListener('click', function(){ setTimeout(paintHints, 0); });
+    }
+    if (_gpWqPay.Exchange) { q(box(g), 'What kind of exchange?', withSaved(['Trade', 'Time bank'], W.unpaidHow, null).filter(function(v){ return GP_WQ_EXCH.indexOf(v) > -1; }), W.unpaidHow, false, true); }
+    if (!window._gpRd && !gpWq4Paint._wait) { gpWq4Paint._wait = 1; var n = 0, t = setInterval(function(){ if (window._gpRd || ++n > 40) { clearInterval(t); if (window._gpRd) { gpWqPaint(); } } }, 250); }
   }
   function gpWq2Paint(g){
     var q = function(host, t, list, map, other, sub){
@@ -627,6 +672,7 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     if (g.parentNode !== ws) { ws.appendChild(g); }
     gpWqOrder();
     g.innerHTML = '';
+    if (GP_WQ4) { gpWq4Paint(g); return; }
     if (GP_WQ2) { gpWq2Paint(g); return; }
     var q = function(host, t, k, other, sub){
       var a = document.createElement('div'); a.className = 'gp-ofh';
