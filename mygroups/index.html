@@ -44,6 +44,7 @@
   .rail{background:#fff;border-radius:14px;padding:8px;height:fit-content;}
   .layout.pending #rail, .layout.pending #rail-folded, .layout.pending #panel-doors{display:none !important;}
   .layout.pending{grid-template-columns:1fr;}
+  .frow .cw-sc-upd{align-self:center;}
   .layout.pending .detail{background:transparent;padding:0;min-height:52vh;display:flex;align-items:center;justify-content:center;}
   .layout.pending #loading-note{display:flex;align-items:center;justify-content:center;}
   
@@ -224,7 +225,7 @@
       <span class="chev">&#8964;</span>
       <span id="rail-folded-label">View all groups</span>
     </button>
-    <div class="rail" id="rail" data-sc-at=".railtools > .swrap">
+    <div class="rail" id="rail" data-sc-at="#seg-all">
       <div class="railtools">
         <input type="search" id="rail-filter" class="find" autocomplete="off" placeholder="Search" aria-label="Search groups">
         <span class="swrap">
@@ -294,10 +295,36 @@
     var m = document.querySelectorAll('.gpanel'); for (var i = 0; i < m.length; i++) m[i].remove();
     var b = document.querySelectorAll('.gdots[aria-expanded="true"]'); for (var j = 0; j < b.length; j++) b[j].setAttribute('aria-expanded', 'false');
   }
+  var _warmed = {};
+  function _warmGroup(g){
+    var id = String((g && g.groupId) || '');
+    if (!id || _warmed[id] || !window.cwSaved || !cwSaved.allowed()) return Promise.resolve();
+    _warmed[id] = 1;
+    var at = groupUrl(g, 'group');
+    if (at.indexOf('/group/?') === -1) { try { fetch(at, { method: 'HEAD' }).catch(function(){}); } catch (e) {} }
+    var name = 'gp-bundle-' + id;
+    if (cwSaved.get(name)) return Promise.resolve();
+    return fetch(GS_URL + '?action=getGroupBundle&groupId=' + encodeURIComponent(id) + '&me=' + encodeURIComponent(meId))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d || d.status === 'error' || !d.group || !(d.meRegistered === true || d.meIsHost === true)) return;
+        if (cwSaved.get(name) || JSON.stringify(d).length > 400000) return;
+        cwSaved.put(name, d);
+      })
+      .catch(function(){ delete _warmed[id]; });
+  }
+  function _warmGroups(){
+    var list = _groups.slice().sort(function(a, b){ return (b.starred ? 1 : 0) - (a.starred ? 1 : 0); }).slice(0, 8);
+    (function next(){
+      var g = list.shift();
+      if (g) _warmGroup(g).then(next, next);
+    })();
+  }
   function gopenMenu(g, card, btn) {
     var was = btn.getAttribute('aria-expanded') === 'true';
     gcloseMenus();
     if (was) return;
+    _warmGroup(g);
     var p = document.createElement('div'); p.className = 'gpanel';
     var h = document.createElement('div'); h.className = 'gpname'; h.textContent = g.name || 'Group'; p.appendChild(h);
     var cols = document.createElement('div'); cols.className = 'gpcols';
@@ -1211,6 +1238,7 @@
       _mgUnmark();
       var _ln2 = document.getElementById('loading-note');
       if (_ln2) { _ln2.style.display = 'none'; }
+      _warmGroups();
     })
     .catch(function(){
       _stopWait();
