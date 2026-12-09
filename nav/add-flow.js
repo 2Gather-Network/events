@@ -73,7 +73,7 @@
      path.slice(1).forEach(function(k,i){if(i===0)t+=(k==='Analogue'||k==='Digital')?' something '+lc(plab(path.slice(0,1),k)):' '+lc(k);else if(i===1)t+=' in: '+k;else t+=', '+lc(k);});return t+'…';}
     function REDIR(){return S.lk==='Experience'&&!!S.lop&&S.kind==='seek'&&!NOREASON;}
     function isWork(){return !(S.path&&S.path.length)&&S.lk==='Experience'&&!!S.lop;}
-    function pickWork(){S.word=listAnd(S.ljs.map(lc));S.wordFree=false;S.lastN=S.ljs.length;S.ljs.forEach(function(j){S.saved.push({word:j,kind:S.kind,free:!inVocab(j)});});go('review');}
+    function pickWork(){if(S.kind==='offer'&&!NOREASON&&!SHORT&&window.CWPostJob&&(S.ljs.indexOf('Job')>-1||S.ljs.indexOf('Project')>-1)){onDone({posting:true,sub:S.ljs.join('|')});return;}S.word=listAnd(S.ljs.map(lc));S.wordFree=false;S.lastN=S.ljs.length;S.ljs.forEach(function(j){S.saved.push({word:j,kind:S.kind,free:!inVocab(j)});});go('review');}
     function isThingSeek(){return S.kind==='seek'&&!(S.path&&S.path.length)&&S.lk==='Thing';}
     function isThingOffer(){return S.kind==='offer'&&!(S.path&&S.path.length)&&S.lk==='Thing';}
     function isThing(){return !(S.path&&S.path.length)&&S.lk==='Thing';}
@@ -144,9 +144,9 @@
      var fi=el('input',{cls:'field',type:'text',placeholder:'Add a word or a sentence'});var fl=el('div');if(!S.askCat){m.appendChild(fi);m.appendChild(fl);suggestBox(fi,fl);}else{var chip=el('div',{cls:'aof'});var dn=S.kind==='offer';var ic='<span class="ico"><svg width="28" height="28" viewBox="0 0 24 24">'+(dn?'<path d="M4 15v4h16v-4"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/>':'<path d="M4 12v8h16v-8"/><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>')+'</svg></span>';var cd=el('div',{cls:'scard',style:'margin:14px 0 6px'});cd.innerHTML=ic;var cp=el('p',{},[String(S.pendingWord||'')]);cd.appendChild(cp);chip.appendChild(cd);var x=btn('Remove','pill',function(){S.askCat=false;S.pendingWord=null;S.lk=null;S.lj=null;S.ljs=[];S.lx=null;S.lkApplied={};render();});chip.appendChild(x);m.appendChild(chip);}
      var LKS=[['Opportunity','<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'],['Experience','<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>'],['Skill or service','<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/>'],['Thing','<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/>'],['Place','<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>']];
      if(S.askCat)m.appendChild(el('p',{cls:'fq'},['Select a category for '+(S.pendingWord||'')+':']));var kr=el('div',{cls:'pills',style:'margin-top:16px'});
-     LKS.forEach(function(x){var isOp=x[0]==='Opportunity',key=isOp?'Experience':x[0],sel=isOp?(S.lk==='Experience'&&!!S.lop):(S.lk===key&&!S.lop);if(S.lk&&!sel)return;var kb=btn('','pill'+(sel?' on':''),function(){if(S.askCat){S.lk=key;S.lop=isOp;if(isOp)S.lx='Work';S.askCat=false;if(REDIR()){S.pendingWord=null;render();return;}var pw=S.pendingWord;S.pendingWord=null;pick(pw);return;}if(sel){S.lk=null;S.lop=false;S.lx=null;}else{S.lk=key;S.lop=isOp;S.lx=isOp?'Work':null;}S.lj=null;S.ljs=[];S.lkApplied={};render();});kb.style.cssText='display:inline-flex;align-items:center;gap:8px';var sp=el('span',{cls:'ico'});sp.style.marginBottom='0';sp.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" style="stroke:'+(sel?'#fff':'#1F699E')+'">'+x[1]+'</svg>';kb.appendChild(sp);kb.appendChild(el('span',{},[isOp?'Work opportunities':x[0]]));kr.appendChild(kb);});m.appendChild(kr);
-     if(S.lk==='Experience'){var XG={'Work':['Job','Project','Volunteering'],'Events':['Gathering','Class or workshop','Performance or show'],'Adventures':['Outdoors','Trip','Retreat']};if(!S.lop){m.appendChild(el('p',{cls:'fq'},['Which kind of experience?']));var xr=el('div',{cls:'pills'});['Events','Adventures','Other'].forEach(function(g){xr.appendChild(btn(g,'pill'+(S.lx===g?' on':''),function(){S.lx=S.lx===g?null:g;S.lj=S.lx==='Other'?'Other':null;render();}));});m.appendChild(xr);}if(S.lop){m.appendChild(el('p',{cls:'fq',style:'margin:14px 0 8px'},['What kind of work?']));var wr=el('div',{cls:'pills',style:'margin-top:0'});XG.Work.forEach(function(j){var on=S.ljs.indexOf(j)>-1;wr.appendChild(btn(j==='Volunteering'?'Volunteer':j,'pill'+(on?' on':''),function(){var i=S.ljs.indexOf(j);if(i>-1)S.ljs.splice(i,1);else S.ljs.push(j);S.lj=S.ljs[0]||null;render();}));});m.appendChild(wr);}else if(S.lx&&S.lx!=='Other'){var SUBQ={'Work':'What kind of work?','Events':'What kind of event?','Adventures':'What kind of adventure?'};m.appendChild(el('p',{cls:'fq',style:'margin:14px 0 8px'},[SUBQ[S.lx]||'Which one?']));var jr=el('div',{cls:'pills',style:'margin-top:0'});XG[S.lx].concat('Other').forEach(function(j){jr.appendChild(btn(j,'pill'+(S.lj===j?' on':''),function(){S.lj=S.lj===j?null:j;render();}));});m.appendChild(jr);}}
-     if(S.lk&&S.lop){if(S.kind==='offer'){spl.remove();fi.remove();fl.remove();}else{m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);}if(S.ljs.length){var wb=btn('Continue','cw-btn solid form',function(){var v=S.kind==='offer'?'':fi.value.trim();if(v){S.typed='';pick(v);return;}pickWork();});wb.style.marginTop='14px';m.appendChild(rt(wb));}}else if(S.lk==='Experience'){if(S.lj==='Other'){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);var ob=btn('Continue','cw-btn solid form',function(){var v=fi.value.trim();if(!v)return;S.typed='';pick(v);});ob.style.marginTop='14px';ob.style.display='none';fi.addEventListener('input',function(){ob.style.display=fi.value.trim()?'':'none';});m.appendChild(rt(ob));}else{spl.remove();fi.remove();fl.remove();if(S.lj){var eb=btn('Continue','cw-btn solid form',function(){S.typed='';pick(S.lj);});eb.style.marginTop='14px';m.appendChild(rt(eb));}}}else if(S.lk){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);var needSub=S.lk==='Experience'&&!S.lj;var cb=btn('Continue','cw-btn solid form',function(){var v=fi.value.trim()||(S.lk==='Experience'?(S.lj==='Other'?'Work':S.lj):S.lk);if(!v||needSub)return;S.typed='';pick(v);});if(needSub){cb.style.opacity='.5';cb.setAttribute('aria-disabled','true');}cb.style.marginTop='14px';m.appendChild(rt(cb));}
+     LKS.forEach(function(x){var isOp=x[0]==='Opportunity',key=isOp?'Experience':x[0],sel=isOp?(S.lk==='Experience'&&!!S.lop):(S.lk===key&&!S.lop);if(S.lk&&!sel)return;var kb=btn('','pill'+(sel?' on':''),function(){if(S.askCat){S.lk=key;S.lop=isOp;if(isOp)S.lx='Work';S.askCat=false;if(REDIR()){S.pendingWord=null;render();return;}var pw=S.pendingWord;S.pendingWord=null;pick(pw);return;}if(sel){S.lk=null;S.lop=false;S.lx=null;}else{S.lk=key;S.lop=isOp;S.lx=isOp?'Work':null;}S.lj=null;S.ljs=[];S.lkApplied={};render();});kb.style.cssText='display:inline-flex;align-items:center;gap:8px';var sp=el('span',{cls:'ico'});sp.style.marginBottom='0';sp.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" style="stroke:'+(sel?'#fff':'#1F699E')+'">'+x[1]+'</svg>';kb.appendChild(sp);kb.appendChild(el('span',{},[isOp?'Work opportunity':x[0]]));kr.appendChild(kb);});m.appendChild(kr);
+     if(S.lk==='Experience'){var XG={'Work':['Job','Project','Volunteering'],'Events':['Gathering','Class or workshop','Performance or show'],'Adventures':['Outdoors','Trip','Retreat']};if(!S.lop){m.appendChild(el('p',{cls:'fq'},['Which kind of experience?']));var xr=el('div',{cls:'pills'});['Events','Adventures','Other'].forEach(function(g){xr.appendChild(btn(g,'pill'+(S.lx===g?' on':''),function(){S.lx=S.lx===g?null:g;S.lj=S.lx==='Other'?'Other':null;render();}));});m.appendChild(xr);}if(S.lop){m.appendChild(el('p',{cls:'fq',style:'margin:14px 0 8px'},['What kind of work?']));var wr=el('div',{cls:'pills',style:'margin-top:0'});XG.Work.concat('Other').forEach(function(j){var on=S.ljs.indexOf(j)>-1;wr.appendChild(btn(j==='Volunteering'?'Volunteer':j,'pill'+(on?' on':''),function(){var i=S.ljs.indexOf(j);if(i>-1)S.ljs.splice(i,1);else if(j==='Other')S.ljs=['Other'];else{var oi=S.ljs.indexOf('Other');if(oi>-1)S.ljs.splice(oi,1);S.ljs.push(j);}S.lj=S.ljs[0]||null;render();}));});m.appendChild(wr);}else if(S.lx&&S.lx!=='Other'){var SUBQ={'Work':'What kind of work?','Events':'What kind of event?','Adventures':'What kind of adventure?'};m.appendChild(el('p',{cls:'fq',style:'margin:14px 0 8px'},[SUBQ[S.lx]||'Which one?']));var jr=el('div',{cls:'pills',style:'margin-top:0'});XG[S.lx].concat('Other').forEach(function(j){jr.appendChild(btn(j,'pill'+(S.lj===j?' on':''),function(){S.lj=S.lj===j?null:j;render();}));});m.appendChild(jr);}}
+     if(S.lk&&S.lop&&S.ljs[0]!=='Other'){if(S.kind==='offer'){spl.remove();fi.remove();fl.remove();}else{m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);}if(S.ljs.length){var wb=btn('Continue','cw-btn solid form',function(){var v=S.kind==='offer'?'':fi.value.trim();if(v){S.typed='';pick(v);return;}pickWork();});wb.style.marginTop='14px';m.appendChild(rt(wb));}}else if(S.lk==='Experience'){if(S.lj==='Other'){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);var ob=btn('Continue','cw-btn solid form',function(){var v=fi.value.trim();if(!v)return;S.typed='';pick(v);});ob.style.marginTop='14px';ob.style.display='none';fi.addEventListener('input',function(){ob.style.display=fi.value.trim()?'':'none';});m.appendChild(rt(ob));}else{spl.remove();fi.remove();fl.remove();if(S.lj){var eb=btn('Continue','cw-btn solid form',function(){S.typed='';pick(S.lj);});eb.style.marginTop='14px';m.appendChild(rt(eb));}}}else if(S.lk){m.appendChild(spl);m.appendChild(fi);m.appendChild(fl);var needSub=S.lk==='Experience'&&!S.lj;var cb=btn('Continue','cw-btn solid form',function(){var v=fi.value.trim()||(S.lk==='Experience'?(S.lj==='Other'?'Work':S.lj):S.lk);if(!v||needSub)return;S.typed='';pick(v);});if(needSub){cb.style.opacity='.5';cb.setAttribute('aria-disabled','true');}cb.style.marginTop='14px';m.appendChild(rt(cb));}
      var exBox=el('div');var r2=el('div',{cls:'pills',style:'display:flex;flex-direction:column;align-items:flex-start;gap:10px'});
      if(!S.lk&&!S.askCat){exBox.appendChild(el('p',{cls:'fq',style:'margin:18px 0 10px'},[NOREASON?(S.kind==='offer'?"They're offering to...":"They're seeking to..."):(S.kind==='offer'?"I'm offering to...":"I'm seeking to...")]));
       [['create something','Creating'],['play something','Playing'],['experience something','Experiencing'],['care for something','Caring'],['fix something','Fixing']].forEach(function(x){r2.appendChild(btn(x[0],'pill',function(){S.top=x[1];S.path=[x[1]];S.word=null;S.tick={};S.own={};S.otherKey=null;S.hist=[{s:'add',chosen:x[1],fromMenu:true},{s:'explore'}];S.screen='explore';render();}));});
@@ -258,7 +258,8 @@
       out.push({ q: A.catGuess ? 'Is this the right category?' : 'Which categories fit?', help: A.catGuess ? 'Pick any others that fit.' : 'Pick any that fit.', key: 'cats', multi: true, emo: true, search: true, opts: (P.cats || []).map(function (c) { return c.label; }) });
       if (askEx()) out.push({ q: someone ? 'What are they open to?' : 'What are you open to?', help: 'Pick any that fit.', key: 'ex', multi: true, opts: exOpts() });
       if (A.kind === 'Skill or service') out.push({ q: 'Do you want to add any detail?', help: '', key: 'detailOn', detail: true, opts: ['Yes', 'No'] });
-      return out;
+      var ti = out.map(function (q) { return q.key; }).indexOf('type');
+      return ti < 0 ? out : out.slice(0, ti).concat([{ key: 'rest', qs: out.slice(ti) }]);
     }
     function askEx() { var A = P.ans; return !o.draftOnly && !A.exAsked && (someone || A.kind === 'Place' || A.receive); }
     function exOpts() { var A = P.ans; if (someone || A.kind === 'Place' || A.editEx) return WAYS8; var out = []; if (A.money || !A.value) out = ['Paid', 'Hourly', 'On call', 'Salary']; if (A.value || !A.money) out = out.concat(['Trade', 'Time bank', 'Gift']); return out; }
@@ -314,18 +315,9 @@
         P.peopleFail = !!(j && j.status === 'error'); P.people = out; if (P.screen === 'who') draw();
       }).catch(function () { P.peopleFail = true; P.people = []; if (P.screen === 'who') draw(); });
     }
-    function postHtml() {
-      if (P.screen === 'who') return whoHtml();
-      var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
-      if (P.screen === 'done') {
-        if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My possibilities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my possibilities</a>';
-        if (P.mailOff === undefined) { P.mailOff = null; try { o.send('getMyOpportunities', {}).then(function (j) { P.mailOff = !!(j && j.ok && j.mailOff); draw(); }).catch(function () { P.mailOff = false; draw(); }); } catch (e) { P.mailOff = false; } }
-        var mailSw = P.mailOff === null ? '' : '<div class="sw"><span class="tg' + (P.mailOff ? '' : ' on') + '" role="switch" aria-checked="' + (P.mailOff ? 'false' : 'true') + '" tabindex="0" data-cwa="mailsw"></span><span>' + (P.mailOff ? 'Don\'t notify me' : 'Notify via email') + '</span></div>';
-        return '<p class="cw-pq">Your possibility is being shared with people you know in their feed as well as shared groups and events.</p><p class="cw-statement">Visit <a data-cwa="mine" style="color:#1F699E;font-weight:700;cursor:pointer;text-decoration:none">My possibilities</a> to see people interested.</p>' + mailSw + '<p class="cw-statement">If someone is interested, you\'ll be notified via email. ' + (someone ? 'Your name and photo show with it in your groups. The person you\'re sharing for is never named.' : A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="cw-btn solid sm" data-cwa="mine">My possibilities</a><a class="cw-btn ghost sm" data-cwa="list">All possibilities</a></div>';
-      }
-      h += '<p class="cw-fhelp" style="margin:0 0 8px;font-weight:700">Step ' + (Math.min(s, N) + 1) + (A.kind && (A.kind !== 'Experience' || A.sub) ? ' of ' + (N + 1) : '') + '</p>';
-      if (s < N) {
-        var q = ST[s]; h += postCard(false) + '<p class="cw-pq">' + q.q + '</p>' + (q.help ? '<p class="cw-fhelp">' + q.help + '</p>' : '');
+    function qHtml(q) {
+      var A = P.ans;
+        var h = '<p class="cw-pq">' + q.q + '</p>' + (q.help ? '<p class="cw-fhelp">' + q.help + '</p>' : '');
         if (q.search) h += '<div class="cw-search" style="max-width:none;margin:0 0 12px"><input id="cwa-catq" placeholder="Search categories" autocomplete="off"></div>';
         if (q.detail) {
           h += '<div class="cw-fchips">' + ['Yes', 'No'].map(function (v) { return '<button type="button" class="cw-fchip' + (A.detailOn === v ? ' on' : '') + '" data-cwa="pick" data-k="detailOn" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>';
@@ -339,6 +331,20 @@
           }
           h += '<div class="cw-fchips">'; opts.forEach(function (v) { var on = q.multi ? (A[q.key] || []).indexOf(v) > -1 : A[q.key] === v, em = q.emo ? catEmoji(v) : '', kd = isC && isTop(v) ? catKind(v) : ''; h += '<button type="button" class="cw-fchip' + (on ? ' on' : '') + '" data-cwa="' + (q.multi ? 'pickm' : 'pick') + '" data-k="' + q.key + '" data-v="' + esc(v) + '" data-txt="' + esc(v.toLowerCase()) + '"' + (kd ? ' data-kind="' + kd + '"' + (kd !== P.catOpen ? ' style="display:none"' : '') : '') + '>' + (em ? '<span aria-hidden="true">' + esc(em) + '</span>' : '') + esc(v) + '</button>'; }); h += '</div>';
         }
+      return h;
+    }
+    function postHtml() {
+      if (P.screen === 'who') return whoHtml();
+      var ST = steps(), N = ST.length, s = P.step, A = P.ans, h = '';
+      if (P.screen === 'done') {
+        if (P.savedDraft) return '<p class="cw-pq">Saved for now</p><p class="cw-statement">It is in My possibilities. No one sees it until you publish it.</p><a class="cw-btn solid sm" data-cwa="mine">See my possibilities</a>';
+        if (P.mailOff === undefined) { P.mailOff = null; try { o.send('getMyOpportunities', {}).then(function (j) { P.mailOff = !!(j && j.ok && j.mailOff); draw(); }).catch(function () { P.mailOff = false; draw(); }); } catch (e) { P.mailOff = false; } }
+        var mailSw = P.mailOff === null ? '' : '<div class="sw"><span class="tg' + (P.mailOff ? '' : ' on') + '" role="switch" aria-checked="' + (P.mailOff ? 'false' : 'true') + '" tabindex="0" data-cwa="mailsw"></span><span>' + (P.mailOff ? 'Don\'t notify me' : 'Notify via email') + '</span></div>';
+        return '<p class="cw-pq">Your possibility is being shared with people you know in their feed as well as shared groups and events.</p><p class="cw-statement">Visit <a data-cwa="mine" style="color:#1F699E;font-weight:700;cursor:pointer;text-decoration:none">My possibilities</a> to see people interested.</p>' + mailSw + '<p class="cw-statement">If someone is interested, you\'ll be notified via email. ' + (someone ? 'Your name and photo show with it in your groups. The person you\'re sharing for is never named.' : A.stay.indexOf('anonymous') > -1 ? 'No name or photo shows until you both say yes.' : 'People you are connected with, and people in a group or at an event with you, see your name and photo. Everyone else sees them when you both say yes.') + '</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="cw-btn solid sm" data-cwa="mine">My possibilities</a><a class="cw-btn ghost sm" data-cwa="list">All possibilities</a></div>';
+      }
+      h += '<p class="cw-fhelp" style="margin:0 0 8px;font-weight:700">Step ' + (Math.min(s, N) + 1) + (A.kind && (A.kind !== 'Experience' || A.sub) ? ' of ' + (N + 1) : '') + '</p>';
+      if (s < N) {
+        var q = ST[s]; h += postCard(false) + (q.qs || [q]).map(function (x, i) { return '<div data-qk="' + x.key + '"' + (i ? ' style="margin-top:32px"' : '') + '>' + qHtml(x) + (q.qs && P.note && P.noteAt === x.key ? '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>' : '') + '</div>'; }).join('');
       } else {
         var parts = [];
         if (!A.kindKnown) parts.push('Kind: ' + A.kind.toLowerCase() + (A.kind === 'Experience' ? ', ' + A.sub.toLowerCase() : ''));
@@ -347,12 +353,13 @@
         if (A.forceAnon) parts.push('This post stays private because of the reason you picked. It is not matched with anyone');
         h += (someone ? '<p class="cw-pq">Here is your share</p><p class="cw-fhelp" style="margin:-6px 0 12px">(it will show to people you know and members of your groups)</p>' : '<p class="cw-pq">Here is your post</p>') + postCard(true) + (!o.draftOnly || parts.length ? '<p class="cw-statement">' + esc(parts.concat(o.draftOnly ? [] : ['Matching starts as soon as you publish']).join('. ')) + '.</p>' : '');
       }
-      if (P.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>';
-      return h + '<div class="cw-foot" style="margin-top:44px;justify-content:flex-end">' + (s === N && !o.draftOnly && !(E && E.status !== 'draft') ? '<a class="cw-btn ghost form" data-cwa="savenow">' + (P.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-cwa="next">' + (s === N ? (P.busy ? 'Saving...' : (o.draftOnly ? 'Continue' : 'Publish')) : 'Continue') + '</a></div>';
+      if (P.note && !(s < N && ST[s].qs)) h += '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>';
+      return h + '<div class="cw-foot" style="margin-top:44px;justify-content:flex-end">' + (s === N && !o.draftOnly && !(E && E.status !== 'draft') ? '<a class="cw-btn ghost form" data-cwa="savenow">' + (P.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-cwa="next">' + (s === N ? (P.busy === true ? 'Saving...' : (o.draftOnly ? 'Continue' : 'Publish')) : 'Continue') + '</a></div>';
     }
     var flowBox = null;
     function draw() {
-      if (P.screen === 'flow') {
+      if (P.screen === 'job') { if (!P.jobBox) { P.jobBox = document.createElement('div'); P.job.mount(P.jobBox); } if (P.jobBox.parentNode !== root) { root.innerHTML = ''; root.appendChild(P.jobBox); } }
+      else if (P.screen === 'flow') {
         root.innerHTML = '<div class="cwadd-flow aof"></div>'; flowBox = root.firstChild; P.flow.mount(flowBox);
       } else root.innerHTML = postHtml();
       if (o.onChange) { try { o.onChange(P.screen); } catch (e) {} }
@@ -381,12 +388,13 @@
       else if (a === 'whochange') { P.screen = 'who'; P.whoQ = ''; if (!P.people) loadPeople(); top(); }
       else if (a === 'next') {
         var ST = steps(), q = ST[P.step] || {};
-        if (q.key === 'cats' && !A.cats.length) P.note = 'Pick a category.';
-        else if (P.step < ST.length && q.opts && q.key !== 'ex' && q.key !== 'cats' && (q.multi ? !(A[q.key] && A[q.key].length) : !A[q.key])) P.note = 'Pick one to continue.';
+        var bad = P.step < ST.length ? (q.qs || [q]).filter(function (x) { return x.key === 'cats' ? !A.cats.length : x.opts && x.key !== 'ex' && (x.multi ? !(A[x.key] && A[x.key].length) : !A[x.key]); })[0] : q.key === 'cats' && !A.cats.length ? q : null;
+        if (bad) { P.note = bad.key === 'cats' ? 'Pick a category.' : 'Pick one to continue.'; P.noteAt = bad.key; }
         else if (P.step < ST.length) { P.step++; P.note = ''; }
         else { save(false); return; }
       }
       draw();
+      if (a === 'next' && P.note && P.noteAt) { var miss = root.querySelector('[data-qk="' + P.noteAt + '"]'); if (miss && miss.scrollIntoView) miss.scrollIntoView({ block: 'nearest' }); }
     });
     root.addEventListener('input', function (e) {
       if (!e.target) return;
@@ -400,7 +408,13 @@
       if (hits.length === 1) { e.preventDefault(); P.who = hits[0]; P.screen = E ? 'post' : 'flow'; draw(); top(); }
     });
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
+    function jobStart(sub) {
+      P.screen = 'job';
+      P.job = window.CWPostJob.start({ sub: sub, edit: E, send: o.send, read: o.read, gs: gs, meId: o.meId, group: o.group, onEdited: o.onEdited, onSaved: o.onSaved, onMine: o.onMine, onList: o.onList, onExit: o.onExit, onChange: o.onChange });
+      draw(); top();
+    }
     P.flow = flowOf(dk, function (r) {
+      if (r.posting) { jobStart(r.sub); return; }
       var A = P.ans; A.dir = r.dir; A.work = !!r.work; A.kind = r.kind; A.sub = r.sub; A.kindKnown = !!r.kind; A.subKnown = !!r.sub; A.sentence = r.sentence; A.needs = r.sentence; A.level = r.level; A.exAsked = !!r.ways; A.ways = r.ways || []; A.anyWay = !!r.anyWay; A.receive = !!r.receive; A.money = !!r.money; A.value = !!r.value; A.editEx = false; A.time = [];
       if (!(A.catTouched && A.cats.length)) { A.cats = []; A.cat = ''; A.catGuess = ''; P.catKind = ''; guessCat((r.words || []).concat(r.cue ? [r.cue] : [])); }
       A.words = (r.words || []).concat(someone ? (r.freeWords || []) : []);
@@ -411,11 +425,13 @@
     }, function () { if (E) { P.screen = 'post'; P.step = 0; P.note = ''; draw(); top(); } else if (someone) { P.screen = 'who'; draw(); top(); } else if (o.onExit) o.onExit(); }, { noReason: someone, what: o.onWhat, short: !!o.draftOnly });
     loadCats();
     if (someone) loadPeople();
-    draw();
+    var eJob = false; if (E) { try { eJob = !!(typeof E.answers === 'string' ? JSON.parse(E.answers || '{}') : E.answers || {}).job; } catch (e) {} }
+    if (eJob && window.CWPostJob) jobStart(E.sub); else draw();
     return {
       back: function () {
         if (P.busy) return;
-        if (P.screen === 'who') { if (E) { P.screen = 'post'; draw(); top(); } else if (o.onExit) o.onExit(); }
+        if (P.screen === 'job') { if (!P.job.back()) { if (E) { if (o.onExit) o.onExit(); } else { P.screen = 'flow'; P.jobBox = null; draw(); top(); } } }
+        else if (P.screen === 'who') { if (E) { P.screen = 'post'; draw(); top(); } else if (o.onExit) o.onExit(); }
         else if (P.screen === 'flow') P.flow.goBack();
         else if (P.screen === 'done') { if (o.onExit) o.onExit(); }
         else if (P.step === 0) { P.screen = 'flow'; P.note = ''; draw(); top(); }
