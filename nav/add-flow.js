@@ -354,7 +354,7 @@
         h += (someone ? '<p class="cw-pq">Here is your share</p><p class="cw-fhelp" style="margin:-6px 0 12px">(it will show to people you know and members of your groups)</p>' : '<p class="cw-pq">Here is your post</p>') + postCard(true) + (!o.draftOnly || parts.length ? '<p class="cw-statement">' + esc(parts.concat(o.draftOnly ? [] : ['Matching starts as soon as you publish']).join('. ')) + '.</p>' : '');
       }
       if (P.note && !(s < N && ST[s].qs)) h += '<div class="cw-status info" style="margin-top:14px">' + esc(P.note) + '</div>';
-      return h + '<div class="cw-foot" style="margin-top:44px;justify-content:flex-end">' + (s === N && !o.draftOnly && !(E && E.status !== 'draft') ? '<a class="cw-btn ghost form" data-cwa="savenow">' + (P.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-cwa="next">' + (s === N ? (P.busy === true ? 'Saving...' : (o.draftOnly ? 'Continue' : 'Publish')) : 'Continue') + '</a></div>';
+      return h + '<div class="cw-foot" style="margin-top:44px;justify-content:flex-end">' + (s === N && !o.draftOnly && !(E && E.status !== 'draft') ? '<a class="cw-btn ghost form" data-cwa="savenow">' + (P.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-cwa="next">' + (s === N ? (P.busy === true ? 'Saving...' : (o.draftOnly ? 'Continue' : (A.forceAnon ? 'Publish' : 'Publish for matching'))) : 'Continue') + '</a></div>';
     }
     var flowBox = null;
     function draw() {

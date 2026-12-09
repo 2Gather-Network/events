@@ -145,7 +145,7 @@
       if (S.step < 7) h += '<p class="cw-pq">' + TITLES[S.step] + '</p>' + section();
       else h += '<p class="cw-pq">Here is your post</p>' + card(true) + '<p class="cw-statement">Matching starts as soon as you publish.</p>';
       if (S.note) h += '<div class="cw-status info" style="margin-top:14px">' + esc(S.note) + '</div>';
-      h += '<div class="cw-foot" style="margin-top:32px;justify-content:flex-end">' + (!(E && E.status !== 'draft') && J.title ? '<a class="cw-btn ghost form" data-pj="draft">' + (S.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-pj="next">' + (S.step === 7 ? (S.busy === true ? 'Saving...' : 'Publish') : 'Continue') + '</a></div></div>';
+      h += '<div class="cw-foot" style="margin-top:32px;justify-content:flex-end">' + (!(E && E.status !== 'draft') && J.title ? '<a class="cw-btn ghost form" data-pj="draft">' + (S.busy === 'draft' ? 'Saving...' : 'Save for now') + '</a>' : '') + '<a class="cw-btn solid form" data-pj="next">' + (S.step === 7 ? (S.busy === true ? 'Saving...' : 'Publish for matching') : 'Continue') + '</a></div></div>';
       box.innerHTML = h;
       var slot = box.querySelector('#pj-place');
       if (slot) {
