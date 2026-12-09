@@ -59,6 +59,7 @@
 <script>setTimeout(function(){ document.documentElement.classList.add("io-ready"); }, 5000);</script>
 <script src="/nav/waiting-words.js?v=16"></script>
 <script src="/nav/search-select.js?v=2"></script>
+<script src="/nav/bioregion.js?v=1"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1477,11 +1478,13 @@
     html += '<input id="gp-loc-city" list="gp-loc-cities" placeholder="City (optional)" value="' + gpEscL(_gpPlace.city) + '" style="' + ss + 'min-width:180px;">'
         + '<datalist id="gp-loc-cities">' + (ab && _gpPlaces ? (_gpPlaces.cities[ab] || []).slice().filter(function(x, i, a){ return a.indexOf(x) === i; }).sort() : []).map(function(c){ return '<option value="' + gpEscL(c) + '">'; }).join('') + '</datalist>';
     if (l.region && (l.country !== 'United States' || l.state)) html += '<input id="gp-loc-postal" autocomplete="postal-code" placeholder="Postal code (optional)" value="' + gpEscL(_gpPlace.postal) + '" style="' + ss + 'min-width:150px;max-width:180px;">';
+    html += '<span id="gp-loc-bio"></span>';
     box.innerHTML = html;
+    if (window.cwBioregion) window._gpBio = window.cwBioregion(box.querySelector('#gp-loc-bio'), { value: _gpPlace.bioregion, style: ss, note: window._gpBioNote, onChange: function(v){ _gpPlace.bioregion = v; _gpPlace.bioTouched = true; window._gpBioNote = ''; try { box.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} } });
     var on = function(id, fn){ var e = box.querySelector('#' + id); if (e) e.onchange = function(){ fn(e); }; };
     on('gp-loc-region', function(e){ _gpLoc = { region: e.value, country: e.value === 'North America' ? 'United States' : '', state: '' }; gpRenderLoc(); });
     on('gp-loc-country', function(e){ _gpLoc.country = e.value; _gpLoc.state = ''; gpRenderLoc(); });
-    on('gp-loc-state', function(e){ _gpLoc.state = e.value; _gpPlace = { county:'', city: _gpPlace.city, postal: _gpPlace.postal }; gpRenderLoc(); });
+    on('gp-loc-state', function(e){ _gpLoc.state = e.value; _gpPlace = { county:'', city: _gpPlace.city, postal: _gpPlace.postal, bioregion: _gpPlace.bioregion, bioTouched: _gpPlace.bioTouched }; gpRenderLoc(); });
     on('gp-loc-county', function(e){ _gpPlace.county = e.value; gpRenderLoc(); });
     on('gp-loc-city', function(e){ _gpPlace.city = String(e.value || '').trim(); });
     on('gp-loc-postal', function(e){ _gpPlace.postal = String(e.value || '').trim(); });
@@ -1793,7 +1796,8 @@
     _gpPlace = {
       county: String(have.county || '').trim(),
       city: String(have.city || '').trim() || (left.length ? left[0] : ''),
-      postal: String(have.postal || '').trim() || zip
+      postal: String(have.postal || '').trim() || zip,
+      bioregion: String(have.bioregion || '').trim()
     };
     window._ioPostalSaved = String(have.postal || '').trim();
     window._ioCitySaved = String(have.city || '').trim();
@@ -1831,6 +1835,8 @@
     if (loc && window._ioLocTouched && loc !== window._ioLocText) qs += '&location=' + encodeURIComponent(loc);
     var pz = String((_gpPlace && _gpPlace.postal) || '').trim();
     if (pz && pz !== window._ioPostalSaved) qs += '&postal=' + encodeURIComponent(pz);
+    var bioSent = !!(_gpPlace && _gpPlace.bioTouched);
+    if (bioSent) qs += '&bioregion=' + encodeURIComponent(_gpPlace.bioregion || '');
     var _cty = String((_gpPlace && _gpPlace.city) || '').trim();
     if (_cty && _cty !== window._ioCitySaved && !/\d{4,}|@|https?:|www\./i.test(_cty) && _cty.length <= 60) { try { fetch(GS_URL + '?action=saveAccount&appearId=' + encodeURIComponent(meId) + '&secure=1&editToken=' + encodeURIComponent(localStorage.getItem('cw-token') || '') + '&city=' + encodeURIComponent(_cty)).then(function(r){ return r.json(); }).then(function(d){ if (d && d.status === 'ok') window._ioCitySaved = _cty; }).catch(function(){}); } catch (e) {} }
     return fetch(GS_URL + '?' + qs)
@@ -1841,6 +1847,7 @@
         Object.keys(added).forEach(function(k){ added[k].forEach(function(w){ window._ioLoaded[k][w.toLowerCase()] = w; }); });
         if (loc && window._ioLocTouched) { window._ioLocText = loc; window._ioLocTouched = false; }
         if (pz) window._ioPostalSaved = pz;
+        if (bioSent) { _gpPlace.bioTouched = false; window._gpBioNote = d.bioregionNote || ''; if (d.bioregion !== undefined) _gpPlace.bioregion = d.bioregion; if (window._gpBio) window._gpBio.saved(d.bioregion, d.bioregionNote); }
         dropped.forEach(function(x){ delete window._ioLoaded[x.k][x.lw]; });
         return { dropped: [] };
       });
