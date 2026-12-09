@@ -50,8 +50,8 @@
     var find = document.createElement('input');
     find.type = 'text';
     find.maxLength = 60;
-    find.placeholder = 'Search or write one in';
-    find.setAttribute('aria-label', 'Search or write one in');
+    find.placeholder = 'Search or add your own';
+    find.setAttribute('aria-label', 'Search or add your own');
     find.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 12px;border:1.5px solid #DDE3EA;border-radius:9px;margin-bottom:6px;background:#fff;';
     var list = document.createElement('div');
     list.setAttribute('role', 'listbox');
@@ -100,7 +100,7 @@
         list.appendChild(u);
       } else if (!list.children.length) {
         var none = document.createElement('div');
-        none.textContent = 'None listed yet. Write yours in.';
+        none.textContent = 'None listed yet. Add yours.';
         none.style.cssText = 'padding:8px 10px;font-size:14px;color:#2F3D4F;';
         list.appendChild(none);
       }
