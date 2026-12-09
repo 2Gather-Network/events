@@ -296,12 +296,18 @@
     var b = document.querySelectorAll('.gdots[aria-expanded="true"]'); for (var j = 0; j < b.length; j++) b[j].setAttribute('aria-expanded', 'false');
   }
   var _warmed = {};
+  var _warmedAt = {};
+  function _warmAddress(g){
+    var at = groupUrl(g, 'group');
+    if (at.indexOf('/group/?') !== -1 || _warmedAt[at]) return Promise.resolve();
+    _warmedAt[at] = 1;
+    return fetch(at, { method: 'HEAD' }).catch(function(){ delete _warmedAt[at]; });
+  }
   function _warmGroup(g){
     var id = String((g && g.groupId) || '');
     if (!id || _warmed[id] || !window.cwSaved || !cwSaved.allowed()) return Promise.resolve();
     _warmed[id] = 1;
-    var at = groupUrl(g, 'group');
-    if (at.indexOf('/group/?') === -1) { try { fetch(at, { method: 'HEAD' }).catch(function(){}); } catch (e) {} }
+    _warmAddress(g);
     var name = 'gp-bundle-' + id;
     if (cwSaved.get(name)) return Promise.resolve();
     return fetch(GS_URL + '?action=getGroupBundle&groupId=' + encodeURIComponent(id) + '&me=' + encodeURIComponent(meId))
@@ -314,11 +320,16 @@
       .catch(function(){ delete _warmed[id]; });
   }
   function _warmGroups(){
-    var list = _groups.slice().sort(function(a, b){ return (b.starred ? 1 : 0) - (a.starred ? 1 : 0); }).slice(0, 8);
-    (function next(){
+    var sorted = _groups.slice().sort(function(a, b){ return (b.starred ? 1 : 0) - (a.starred ? 1 : 0); });
+    _inTurns(sorted.slice(), 4, _warmAddress);
+    _inTurns(sorted.slice(0, 8), 3, _warmGroup);
+  }
+  function _inTurns(list, atOnce, run){
+    function next(){
       var g = list.shift();
-      if (g) _warmGroup(g).then(next, next);
-    })();
+      if (g) run(g).then(next, next);
+    }
+    for (var i = 0; i < atOnce; i++) next();
   }
   function gopenMenu(g, card, btn) {
     var was = btn.getAttribute('aria-expanded') === 'true';
