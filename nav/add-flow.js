@@ -410,7 +410,7 @@
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
     function jobStart(sub) {
       P.screen = 'job';
-      P.job = window.CWPostJob.start({ sub: sub, edit: E, send: o.send, read: o.read, gs: gs, meId: o.meId, group: o.group, onEdited: o.onEdited, onSaved: o.onSaved, onMine: o.onMine, onList: o.onList, onExit: o.onExit, onChange: o.onChange });
+      P.job = window.CWPostJob.start({ cat: { kinds: CAT_KINDS, kind: catKind, name: catName }, sub: sub, edit: E, send: o.send, read: o.read, gs: gs, meId: o.meId, group: o.group, onEdited: o.onEdited, onSaved: o.onSaved, onMine: o.onMine, onList: o.onList, onExit: o.onExit, onChange: o.onChange });
       draw(); top();
     }
     P.flow = flowOf(dk, function (r) {
