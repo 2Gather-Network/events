@@ -7,8 +7,6 @@
   var SHIFT = ['Mornings', 'Afternoons', 'Evenings', 'Fluctuating'];
   var PAY = ['Budget', 'Volunteer', 'Pro bono'];
   var LANGS = ['English', 'Mandarin', 'Cantonese', 'Hindi', 'Spanish', 'Arabic', 'Bengali', 'Portuguese', 'French', 'Urdu', 'Russian', 'Indonesian', 'German', 'Japanese', 'Swahili', 'Marathi', 'Telugu', 'Turkish', 'Tamil', 'Vietnamese', 'Korean', 'Italian', 'Thai', 'Persian (Farsi)', 'Polish', 'Pashto', 'Punjabi', 'Ukrainian', 'Malayalam', 'Kannada', 'Romanian', 'Dutch', 'Greek', 'Czech', 'Hungarian', 'Gujarati', 'Somali', 'Swedish', 'Norwegian', 'Hebrew', 'Danish', 'Finnish', 'Albanian', 'Croatian', 'Lithuanian', 'Nepali', 'Khmer (Cambodian)', 'Hmong', 'Estonian', 'Laotian', 'Sign Language'];
-  var AREAS = ['Administration', 'AI', 'Analytics', 'Communications', 'Creative', 'Engineering', 'Experience Design', 'Finance', 'General Technology', 'Governance/ Policy', 'Health: Clinical/ Patient Care', 'Health: Mental/ Emotional', 'Health: Physical/ Movement', 'HR', 'Legal', 'Marketing/ Outreach', 'Operations/ Systems/ QA', 'People Development', 'Procurement', 'Project Management', 'Research/ Data Science', 'Safety/ Security', 'Strategy', 'Trade Skill', 'Vision/ Product Direction'];
-  var LEVEL = ['Entry', 'Mid', 'Expert'];
   var SECTORS = ['Aerospace', 'Agriculture and Food', 'Arts and Entertainment', 'Building and Construction', 'Ecology and Nature', 'Education and Learning', 'Energy and Utilities', 'Financial', 'Government and Policy', 'Hospitality', 'Manufacturing', 'Media', 'Medical', 'Real Estate', 'Retail', 'Security and Defense', 'Technology', 'Telecommunications', 'Transportation', 'Wellness and Fitness'];
   var TITLES = ['Who and what', 'Team lead', 'Location', 'Details', 'Budget', 'Role description', 'Role expertise'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -34,6 +32,7 @@
     add('Organization', j.org);
     add('Earliest start', j.start);
     add('Reports to the person posting', j.reports);
+    add('Reports to', j.reports === 'Not right now' && !j.other && j.mgr && j.mgr.name);
     add('Where', [j.where, placeText(j.loc)].filter(Boolean).join(', '));
     add('Travel', arr(j.travel).join(', '));
     add('Travel details', j.travelNote);
@@ -58,7 +57,7 @@
     ['travel', 'type', 'shift', 'skills', 'langs', 'areas', 'sectors'].forEach(function (k) { J[k] = arr(J[k]); });
     J.mgr = J.mgr || {};
     var S = { step: E ? 7 : 0, note: '', busy: false, done: false, draft: false, q: {} };
-    var box = null, placeNode = null, picker = null;
+    var box = null, placeNode = null, picker = null, P = null, asked = false, SK = null, skAsked = false;
     var sub = String(o.sub || (E && E.sub) || 'Job');
     function chips(key, opts, one, q) {
       return '<div class="cw-fchips">' + opts.map(function (v) {
@@ -71,11 +70,46 @@
     }
     function area(key, label, max) { return '<label class="pj-l">' + label + ' <span>(optional)</span><textarea class="field" data-f="' + key + '" maxlength="' + max + '">' + esc(J[key] || '') + '</textarea></label>'; }
     function head(t) { return '<p class="pj-l">' + t + '</p>'; }
+    function peopleHtml() {
+      if (P === null) return '<p class="cw-savestat cwa-wait" style="margin:10px 0 0">Loading information...</p>';
+      var q = String(J.mgr.name || '').toLowerCase().trim();
+      var hit = q ? P.filter(function (n) { return n.toLowerCase().indexOf(q) > -1 && n.toLowerCase() !== q; }).slice(0, 8) : [];
+      return hit.length ? '<div class="sug">' + hit.map(function (n) { return '<button type="button" data-pj="person" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '';
+    }
+    function showPeople() { var el = box && box.querySelector('#pj-people'); if (el) el.innerHTML = peopleHtml(); }
+    function loadPeople() {
+      if (asked) return;
+      asked = true;
+      Promise.resolve((o.read || o.send)('getContacts', {})).then(function (j) {
+        P = [].concat((j && j.contacts) || [], (j && j.fpMatched) || []).map(function (c) { return String((c && c.name) || '').trim(); }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).sort();
+        showPeople();
+      }).catch(function () { P = []; asked = false; showPeople(); });
+    }
+    function skillHtml() {
+      var i = box && box.querySelector('#pj-skill'), q = String(i ? i.value : '').toLowerCase().trim();
+      if (!q) return '';
+      if (SK === null) return '<p class="cw-savestat cwa-wait" style="margin:10px 0 0">Loading information...</p>';
+      var have = J.skills.map(function (v) { return v.toLowerCase(); });
+      var hit = SK.filter(function (x) { return x.find.indexOf(q) > -1 && have.indexOf(x.item.toLowerCase()) < 0; });
+      hit.sort(function (a, b) { return (b.item.toLowerCase().indexOf(q) === 0) - (a.item.toLowerCase().indexOf(q) === 0) || a.item.localeCompare(b.item); });
+      return hit.length ? '<div class="sug">' + hit.slice(0, 8).map(function (x) { return '<button type="button" data-pj="skill" data-v="' + esc(x.item) + '">' + esc(x.item) + '</button>'; }).join('') + '</div>' : '';
+    }
+    function showSkills() { var el = box && box.querySelector('#pj-skills'); if (el) el.innerHTML = skillHtml(); }
+    function loadSkills() {
+      if (skAsked || !o.gs) return;
+      skAsked = true;
+      fetch(o.gs + '?action=getReferenceData', { referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); }).then(function (d) {
+        var seen = {};
+        SK = ((d && d.skills) || []).map(function (x) { var item = String((x && x.item) || '').trim(); return { item: item, find: (item + ' ' + String((x && x.associations) || '')).toLowerCase() }; }).filter(function (x) { if (!x.item || seen[x.item.toLowerCase()]) return false; seen[x.item.toLowerCase()] = 1; return true; });
+        showSkills();
+      }).catch(function () { SK = []; skAsked = false; showSkills(); });
+    }
     function section() {
       var s = S.step;
       if (s === 0) return input('title', 'Opportunity title', false, 'type="text" maxlength="65"') + input('org', 'Organization', true, 'type="text" maxlength="100" placeholder="Type the name"') + input('start', 'Earliest desired start date', true, 'type="date"');
       if (s === 1) {
         var h = head('Will this person report to you?') + chips('reports', ['Yes', 'Not right now'], true);
+        if (J.reports === 'Not right now' && !J.other) { loadPeople(); h += input('mgr.name', 'Who will they report to?', true, 'type="text" maxlength="80" autocomplete="off" placeholder="Search My people or type a new name"', J.mgr.name || '') + '<div id="pj-people">' + peopleHtml() + '</div>'; }
         h += '<div class="cw-fchips" style="margin-top:16px"><button type="button" class="cw-fchip' + (J.other ? ' on' : '') + '" data-pj="other">I’m recruiting for another organization</button></div>';
         if (J.other) h += input('mgr.name', 'Manager’s name', false, 'type="text" maxlength="80"', J.mgr.name || '') + input('mgr.title', 'Manager’s title', true, 'type="text" maxlength="80"', J.mgr.title || '') + input('mgr.email', 'Manager’s email', false, 'type="email" maxlength="120"', J.mgr.email || '') + '<p class="cw-fhelp" style="margin:8px 0 0">The manager is emailed when someone is interested. Their name and email are not shown to anyone else.</p>';
         return h;
@@ -83,18 +117,17 @@
       if (s === 2) {
         var l = chips('where', WHERE, true);
         if (J.where && J.where !== 'Remote full-time') l += '<div id="pj-place" style="margin-top:16px"></div>';
-        return l + head('Travel') + chips('travel', TRAVEL) + area('travelNote', 'Travel details', 500) + area('geo', 'Geographic preferences', 500);
+        return l + head('Travel') + chips('travel', TRAVEL) + input('travelNote', 'Travel details', true, 'type="text" maxlength="500"') + input('geo', 'Geographic preferences', true, 'type="text" maxlength="500"');
       }
-      if (s === 3) return head('Type of work') + chips('type', TYPE) + head('Work shift') + chips('shift', SHIFT) + '<div class="cw-fchips" style="margin-top:16px"><button type="button" class="cw-fchip' + (J.c2h ? ' on' : '') + '" data-pj="c2h">Contract-to-hire</button></div>';
+      if (s === 3) return head('Type of work') + chips('type', TYPE) + head('Work shift') + chips('shift', SHIFT) + '<label class="cw-lp" style="margin:16px 0 0"><input type="checkbox" class="cw-lp-in" role="switch" data-c2h="1"' + (J.c2h ? ' checked aria-checked="true"' : ' aria-checked="false"') + '><span class="cw-lp-trk" aria-hidden="true"><span></span></span><span class="cw-lp-w">Contract-to-hire</span></label>';
       if (s === 4) {
         var b = chips('pay', PAY, true);
         if (J.pay === 'Budget') b += '<div class="pj-row">' + input('min', 'Minimum', false, 'type="text" inputmode="decimal" maxlength="20"') + input('max', 'Maximum', false, 'type="text" inputmode="decimal" maxlength="20"') + '</div>' + input('basis', 'How it is calculated', true, 'type="text" maxlength="40" placeholder="Ex: Hourly"');
         return b;
       }
-      if (s === 5) return area('desc', 'Paste a role description, or skip', 3000) + head('Skills required or desired') + '<div class="pj-row"><input class="field" id="pj-skill" maxlength="60" placeholder="Add a skill" style="flex:1 1 160px;width:auto"><button type="button" class="cw-btn ghost sm" data-pj="addskill">Add</button></div><div class="cw-fchips" style="margin-top:10px">' + J.skills.map(function (v, i) { return '<button type="button" class="cw-fchip on" data-pj="dropskill" data-v="' + i + '" aria-label="Remove ' + esc(v) + '">' + esc(v) + ' ×</button>'; }).join('') + '</div>';
+      if (s === 5) loadSkills();
+      if (s === 5) return area('desc', 'Paste a role description, or skip', 3000) + head('Skills required or desired') + '<div class="pj-row"><input class="field" id="pj-skill" maxlength="60" placeholder="Add a skill" style="flex:1 1 160px;width:auto"><button type="button" class="cw-btn ghost sm" data-pj="addskill">Add</button></div><div id="pj-skills"></div><div class="cw-fchips" style="margin-top:10px">' + J.skills.map(function (v, i) { return '<button type="button" class="cw-fchip on" data-pj="dropskill" data-v="' + i + '" aria-label="Remove ' + esc(v) + '">' + esc(v) + ' ×</button>'; }).join('') + '</div>';
       var x = head('Languages') + '<input class="field" data-q="langs" placeholder="Search languages" value="' + esc(S.q.langs || '') + '" style="margin-bottom:10px">' + chips('langs', LANGS, false, String(S.q.langs || '').toLowerCase());
-      x += head('Areas of expertise, up to 3') + J.areas.map(function (a, i) { return '<p style="margin:10px 0 6px;font-weight:700">' + esc(a.a) + ' <button type="button" class="cw-btn sm" data-pj="droparea" data-v="' + i + '">Remove</button></p><div class="cw-fchips">' + LEVEL.map(function (v) { return '<button type="button" class="cw-fchip' + (a.l === v ? ' on' : '') + '" data-pj="level" data-i="' + i + '" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>'; }).join('');
-      if (J.areas.length < 3) x += '<select class="field" data-area="1" style="margin-top:10px"><option value="">Add an area</option>' + AREAS.filter(function (v) { return !J.areas.some(function (a) { return a.a === v; }); }).map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '</select>';
       return x + head('Sectors') + chips('sectors', SECTORS);
     }
     function card(full) {
@@ -138,7 +171,7 @@
     function save(draft) {
       S.busy = draft ? 'draft' : true; S.note = ''; draw();
       var j = JSON.parse(JSON.stringify(J));
-      if (!j.other) delete j.mgr;
+      if (!j.other) { if (j.reports === 'Not right now' && String((j.mgr || {}).name || '').trim()) j.mgr = { name: j.mgr.name }; else delete j.mgr; }
       if (j.pay !== 'Budget') { delete j.min; delete j.max; delete j.basis; }
       if (j.where === 'Remote full-time') delete j.loc;
       var time = j.type.filter(function (t) { return t !== 'Temp'; });
@@ -158,10 +191,12 @@
       box.addEventListener('input', function (e) {
         var t = e.target; if (!t.getAttribute) return;
         if (t.getAttribute('data-f')) setF(t);
+        if (t.id === 'pj-skill') showSkills();
+        if (t.getAttribute('data-f') === 'mgr.name') showPeople();
         var q = t.getAttribute('data-q');
         if (q) { S.q[q] = t.value; var v = t.value.toLowerCase().trim(); Array.prototype.forEach.call(box.querySelectorAll('[data-find="' + q + '"]'), function (c) { c.style.display = c.classList.contains('on') || c.getAttribute('data-v').toLowerCase().indexOf(v) > -1 ? '' : 'none'; }); }
       });
-      box.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute && t.getAttribute('data-area') && t.value && J.areas.length < 3) { J.areas.push({ a: t.value, l: 'Mid' }); draw(); } });
+      box.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute && t.getAttribute('data-c2h')) { J.c2h = !!t.checked; t.setAttribute('aria-checked', t.checked ? 'true' : 'false'); return; } });
       box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pj-skill') { e.preventDefault(); addSkill(); draw(); var i = box.querySelector('#pj-skill'); if (i) i.focus(); } });
       box.addEventListener('click', function (e) {
         var t = e.target.closest('[data-pj]'); if (!t || S.busy) return;
@@ -172,12 +207,11 @@
         S.note = '';
         if (a === 'one') J[k] = J[k] === v ? '' : v;
         else if (a === 'many') { var i = J[k].indexOf(v); if (i > -1) J[k].splice(i, 1); else J[k].push(v); }
+        else if (a === 'person') J.mgr.name = v;
+        else if (a === 'skill') { if (J.skills.length < 20 && J.skills.indexOf(v) < 0) J.skills.push(v); var si = box.querySelector('#pj-skill'); if (si) si.value = ''; draw(); var sf = box.querySelector('#pj-skill'); if (sf) sf.focus(); return; }
         else if (a === 'other') J.other = !J.other;
-        else if (a === 'c2h') J.c2h = !J.c2h;
         else if (a === 'addskill') addSkill();
         else if (a === 'dropskill') J.skills.splice(Number(v), 1);
-        else if (a === 'droparea') J.areas.splice(Number(v), 1);
-        else if (a === 'level') J.areas[Number(t.getAttribute('data-i'))].l = v;
         else if (a === 'draft') { if (S.step === 2) readPlace(); save(true); return; }
         else if (a === 'next') {
           if (S.step === 2) readPlace();
