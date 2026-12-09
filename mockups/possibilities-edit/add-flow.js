@@ -72,7 +72,7 @@
      path.slice(1).forEach(function(k,i){if(i===0)t+=(k==='Analogue'||k==='Digital')?' something '+lc(plab(path.slice(0,1),k)):' '+lc(k);else if(i===1)t+=' in: '+k;else t+=', '+lc(k);});return t+'…';}
     function REDIR(){return S.lk==='Experience'&&!!S.lop&&S.kind==='seek'&&!NOREASON;}
     function isWork(){return !(S.path&&S.path.length)&&S.lk==='Experience'&&!!S.lop;}
-    function pickWork(){S.word=listAnd(S.ljs.map(lc));S.wordFree=false;S.lastN=S.ljs.length;S.ljs.forEach(function(j){S.saved.push({word:j,kind:S.kind,free:!inVocab(j)});});go('review');}
+    function pickWork(){if(S.kind==='offer'&&!NOREASON&&(S.ljs.indexOf('Job')>-1||S.ljs.indexOf('Project')>-1)){onDone({posting:true,sub:S.ljs.join('|')});return;}S.word=listAnd(S.ljs.map(lc));S.wordFree=false;S.lastN=S.ljs.length;S.ljs.forEach(function(j){S.saved.push({word:j,kind:S.kind,free:!inVocab(j)});});go('review');}
     function isThingSeek(){return S.kind==='seek'&&!(S.path&&S.path.length)&&S.lk==='Thing';}
     function isThingOffer(){return S.kind==='offer'&&!(S.path&&S.path.length)&&S.lk==='Thing';}
     function isThing(){return !(S.path&&S.path.length)&&S.lk==='Thing';}
@@ -351,7 +351,8 @@
     }
     var flowBox = null;
     function draw() {
-      if (P.screen === 'flow') {
+      if (P.screen === 'job') { if (!P.jobBox) { P.jobBox = document.createElement('div'); P.job.mount(P.jobBox); } if (P.jobBox.parentNode !== root) { root.innerHTML = ''; root.appendChild(P.jobBox); } }
+      else if (P.screen === 'flow') {
         root.innerHTML = '<div class="cwadd-flow aof"></div>'; flowBox = root.firstChild; P.flow.mount(flowBox);
       } else root.innerHTML = postHtml();
       if (o.onChange) { try { o.onChange(P.screen); } catch (e) {} }
@@ -399,7 +400,13 @@
       if (hits.length === 1) { e.preventDefault(); P.who = hits[0]; P.screen = E ? 'post' : 'flow'; draw(); top(); }
     });
     root.addEventListener('change', function (e) { if (e.target && e.target.id === 'cwa-loc') { P.ans.local = !!e.target.checked; e.target.setAttribute('aria-checked', e.target.checked ? 'true' : 'false'); } });
+    function jobStart(sub) {
+      P.screen = 'job';
+      P.job = window.CWPostJob.start({ sub: sub, edit: E, send: o.send, meId: o.meId, group: o.group, onEdited: o.onEdited, onSaved: o.onSaved, onMine: o.onMine, onList: o.onList, onExit: o.onExit, onChange: o.onChange });
+      draw(); top();
+    }
     P.flow = flowOf(dk, function (r) {
+      if (r.posting) { jobStart(r.sub); return; }
       var A = P.ans; A.dir = r.dir; A.work = !!r.work; A.kind = r.kind; A.sub = r.sub; A.kindKnown = !!r.kind; A.subKnown = !!r.sub; A.sentence = r.sentence; A.needs = r.sentence; A.level = r.level; A.exAsked = !!r.ways; A.ways = r.ways || []; A.anyWay = !!r.anyWay; A.receive = !!r.receive; A.money = !!r.money; A.value = !!r.value; A.editEx = false; A.time = [];
       if (!(A.catTouched && A.cats.length)) { A.cats = []; A.cat = ''; A.catGuess = ''; P.catKind = ''; guessCat((r.words || []).concat(r.cue ? [r.cue] : [])); }
       A.words = (r.words || []).concat(someone ? (r.freeWords || []) : []);
@@ -410,11 +417,13 @@
     }, function () { if (E) { P.screen = 'post'; P.step = 0; P.note = ''; draw(); top(); } else if (someone) { P.screen = 'who'; draw(); top(); } else if (o.onExit) o.onExit(); }, { noReason: someone, what: o.onWhat });
     loadCats();
     if (someone) loadPeople();
-    draw();
+    var eJob = false; if (E) { try { eJob = !!(typeof E.answers === 'string' ? JSON.parse(E.answers || '{}') : E.answers || {}).job; } catch (e) {} }
+    if (eJob) jobStart(E.sub); else draw();
     return {
       back: function () {
         if (P.busy) return;
-        if (P.screen === 'who') { if (E) { P.screen = 'post'; draw(); top(); } else if (o.onExit) o.onExit(); }
+        if (P.screen === 'job') { if (!P.job.back()) { if (E) { if (o.onExit) o.onExit(); } else { P.screen = 'flow'; P.jobBox = null; draw(); top(); } } }
+        else if (P.screen === 'who') { if (E) { P.screen = 'post'; draw(); top(); } else if (o.onExit) o.onExit(); }
         else if (P.screen === 'flow') P.flow.goBack();
         else if (P.screen === 'done') { if (o.onExit) o.onExit(); }
         else if (P.step === 0) { P.screen = 'flow'; P.note = ''; draw(); top(); }
