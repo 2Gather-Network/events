@@ -231,6 +231,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
           <div class="tab" data-tab="requests" id="tab-requests-btn" style="display:none;">Requests<span id="tab-req-count"></span></div>
           <div class="tab" data-tab="invite">Invite</div>
           <div class="tab" data-tab="info">Group info</div>
+          <div class="tab" data-tab="assoc">Associated groups</div>
           <div class="tab" data-tab="danger">Permanent changes</div>
           <div class="tabs-label tabs-label-mine">Only you see this</div>
           <div class="tab tab-mine" data-tab="permissions">My settings in this group</div>
@@ -379,18 +380,6 @@ label:has(> input[type="checkbox"]){min-height:44px;}
 
       <div class="q noline">Description</div>
       <textarea id="e-description"></textarea>
-
-      <div id="e-showfrom-wrap" style="display:none;">
-      <div class="q noline" id="e-showfrom-q"></div>
-<div class="help" id="e-showfrom-box" style="margin:10px 0 14px;padding:14px 18px;">
-      <div style="font-size:13.5px;color:#1A2E42;margin:0 0 6px;line-height:1.5;" data-sfl="yes"><span data-sfp>Yes: </span>Members of your new group <b>will see</b> <span data-fromname></span> and the groups it came from, and their members <b>will see</b> your group.</div>
-      <div style="font-size:13.5px;color:#1A2E42;margin:0;line-height:1.5;" data-sfl="no"><span data-sfp>No: </span>Members of your new group and of <span data-fromname></span> <b>will not</b> see the two as associated.</div>
-</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <div class="tab" data-showfrom="yes">Yes</div>
-        <div class="tab" data-showfrom="no">No</div>
-      </div>
-      </div>
 
       <div class="q noline">Group image link</div>
       <div id="e-imgbox" style="display:flex;align-items:center;gap:10px;background:#F7FAFF;border:1.5px solid #DDE4EE;border-radius:12px;padding:8px 10px;">
@@ -576,6 +565,25 @@ label:has(> input[type="checkbox"]){min-height:44px;}
 
     <div id="tab-permissions" class="card hidden"><h2>My settings in this group</h2><div class="help" style="margin:0 0 12px;">These are your own choices as a member of this group. They do not change the group for anyone else.</div><div id="gp-permissions-host"></div></div>
 
+    <div id="tab-assoc" class="card hidden"><h2>Associated groups</h2>
+      <div id="e-assoc-list"></div>
+      <div id="e-showfrom-wrap" style="display:none;margin-top:18px;">
+      <div class="q noline" id="e-showfrom-q"></div>
+<div class="help" id="e-showfrom-box" style="margin:10px 0 14px;padding:14px 18px;">
+      <div style="font-size:13.5px;color:#1A2E42;margin:0 0 6px;line-height:1.5;" data-sfl="yes"><span data-sfp>Yes: </span>Members of your new group <b>will see</b> <span data-fromname></span> and the groups it came from, and their members <b>will see</b> your group.</div>
+      <div style="font-size:13.5px;color:#1A2E42;margin:0;line-height:1.5;" data-sfl="no"><span data-sfp>No: </span>Members of your new group and of <span data-fromname></span> <b>will not</b> see the two as associated.</div>
+</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div class="tab" data-showfrom="yes">Yes</div>
+        <div class="tab" data-showfrom="no">No</div>
+      </div>
+      </div>
+      <div id="e-assoc-status" class="status" style="margin-top:18px;"></div>
+      <div id="e-assoc-actions" style="display:none;gap:10px;margin-top:16px;justify-content:flex-end;">
+        <button type="button" class="btn" id="e-assoc-save">Save changes</button>
+      </div>
+    </div>
+
     <div id="tab-danger" class="card hidden">
       <h2 style="color:var(--danger);">Permanent changes</h2>
       <p class="lede">Archiving a group cannot be undone. To change the group password, open Group info.</p>
@@ -760,7 +768,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
       if (_ch && !_fresh) localStorage.removeItem('cw-gp-member-changed-' + groupId);
     } catch (e) {}
     if (/[?&]fresh=1(&|$)/.test(location.search)) _fresh = true;
-    var _url = GS_URL + '?action=getGroupBundle&groupId=' + encodeURIComponent(groupId)
+    var _url = GS_URL + '?action=getGroupBundle&assoc=1&groupId=' + encodeURIComponent(groupId)
                  + '&me=' + encodeURIComponent(meId) + (_st ? '&editToken=' + encodeURIComponent(_st) : '')
                  + (_fresh ? '&nocache=1' : '');
     var _gcKey = 'cw-gadmin-' + String(groupId || '') + '-' + String(meId || '');
@@ -1647,7 +1655,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
     if (!title || !panel) return;
     var h = panel.querySelector('h2');
     var FALLBACK = { members:'Members', requests:'Request to join', invite:'Invite people',
-                     info:'Edit group info', permissions:'My settings in this group', danger:'Permanent changes' };
+                     info:'Edit group info', assoc:'Associated groups', permissions:'My settings in this group', danger:'Permanent changes' };
     if (_panelTitle) title.textContent = _panelTitle;
     if (sub) sub.textContent = (h && h.textContent.trim()) || FALLBACK[name] || '';
     var head = document.getElementById('dash-head');
@@ -1700,9 +1708,54 @@ label:has(> input[type="checkbox"]){min-height:44px;}
       document.querySelectorAll('[data-showfrom]').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-showfrom') === (from.show ? 'yes' : 'no')); });
       _sfPick(from.show ? 'yes' : 'no');
       document.getElementById('e-showfrom-wrap').style.display = '';
+      document.getElementById('e-assoc-actions').style.display = 'flex';
     }
+    _assocDraw(g);
     _toolsGo();
   }
+  function _assocDraw(g){
+    var box = document.getElementById('e-assoc-list'); if (!box || !g.associated) return;
+    box.textContent = '';
+    if (!g.associated.length) {
+      var none = document.createElement('div'); none.className = 'help';
+      none.textContent = g.fromSetting && !g.fromSetting.show ? 'Showing as associated is set to No, so no groups are listed.' : 'No groups are associated with this one yet.';
+      box.appendChild(none); return;
+    }
+    g.associated.forEach(function(a){
+      var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:8px 0;';
+      var img = document.createElement('img'); img.alt = ''; img.src = a.image || 'https://2appear.network/logo.png';
+      img.style.cssText = 'width:40px;height:40px;border-radius:8px;object-fit:' + (a.image ? 'cover' : 'contain') + ';background:#fff;border:1px solid #DDE4EE;flex-shrink:0;';
+      img.onerror = function(){ img.onerror = null; img.src = 'https://2appear.network/logo.png'; img.style.objectFit = 'contain'; };
+      var nm = document.createElement('div'); nm.textContent = a.name; nm.style.cssText = 'flex:1;min-width:0;font-size:14px;font-weight:700;color:#1A2E42;overflow-wrap:anywhere;';
+      var go = document.createElement('a'); go.textContent = a.mine ? 'Open' : 'Ask to join';
+      go.href = 'https://2appear.network/group/' + (a.slug ? encodeURIComponent(a.slug) : '?id=' + encodeURIComponent(a.groupId));
+      go.className = a.mine ? 'btn' : 'btn ghost'; go.style.cssText = 'flex-shrink:0;text-decoration:none;';
+      row.appendChild(img); row.appendChild(nm); row.appendChild(go); box.appendChild(row);
+    });
+  }
+  document.getElementById('e-assoc-save').addEventListener('click', function(){
+    var btn = this, on = document.querySelector('[data-showfrom].on'); if (!on) return;
+    btn.disabled = true;
+    showStatus('e-assoc-status', 'ok', 'Saving…');
+    function send(retried){
+      fetch(GS_URL + '?action=updateGroup&groupId=' + encodeURIComponent(groupId)
+          + '&sessionToken=' + encodeURIComponent(getToken() || '') + '&hostAppearId=' + encodeURIComponent(meId)
+          + '&showFrom=' + on.getAttribute('data-showfrom'))
+        .then(function(r){ return r.json(); }).then(keepFreshToken)
+        .then(function(d){
+          if (d && d._expired && !retried) return renewPassNow().then(function(ok){ if (ok) send(true); else done(d); });
+          done(d);
+        })
+        .catch(function(){ btn.disabled = false; showStatus('e-assoc-status', 'err', 'Could not reach the server. Try again in a moment.'); });
+    }
+    function done(d){
+      btn.disabled = false;
+      if (!d || d.status !== 'ok') { showStatus('e-assoc-status', 'err', (d && d.message) || 'That did not save. Try again.'); return; }
+      showStatus('e-assoc-status', 'ok', 'Saved.');
+      loadGroup();
+    }
+    send(false);
+  });
   document.querySelectorAll('[data-showfrom]').forEach(function(t){
     t.addEventListener('click', function(){
       document.querySelectorAll('[data-showfrom]').forEach(function(x){ x.classList.toggle('on', x === t); });
@@ -2727,7 +2780,6 @@ label:has(> input[type="checkbox"]){min-height:44px;}
       chat: ((document.querySelector('[data-groupchat].on') || {}).getAttribute
         ? document.querySelector('[data-groupchat].on').getAttribute('data-groupchat') : 'off') === 'on' ? 'true' : ''
     };
-    if (document.getElementById('e-showfrom-wrap').style.display !== 'none') _p.showFrom = (document.querySelector('[data-showfrom].on') || { getAttribute: function(){ return 'yes'; } }).getAttribute('data-showfrom');
     if (_eSecLive) delete _p.interestKinds;
     delete _p.joinChoices;
     return _p;
