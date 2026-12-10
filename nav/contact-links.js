@@ -141,7 +141,9 @@
       busy(false);
       if (d && d.code === 'bad') {
         say.textContent = '';
-        (d.bad || []).forEach(function (k) { var r = box.querySelector('.cwl-row[data-k="' + k + '"] .cwl-bad'); if (r) r.textContent = 'Check this one and try again.'; });
+        var first = null;
+        (d.bad || []).forEach(function (k) { var r = box.querySelector('.cwl-row[data-k="' + k + '"]'); if (!r) return; r.querySelector('.cwl-bad').textContent = 'Check this one and try again.'; if (!first) first = r; });
+        if (first) { first.scrollIntoView({ block: 'center' }); first.querySelector('input').focus({ preventScroll: true }); }
       } else if (d && d.code === 'signin') say.textContent = 'Sign in again to save.';
       else say.textContent = 'That did not save. Try again.';
     }).catch(function () { if (S.key !== key) return; busy(false); say.textContent = 'That did not save. Try again.'; });
