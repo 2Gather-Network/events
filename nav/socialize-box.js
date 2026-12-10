@@ -192,7 +192,7 @@
       else {
         var url = link();
         if (what === 'share' && navigator.share) {
-          navigator.share({ title: cur.ev.title || '2Gather event', url: url }).catch(function (err) { if (err && err.name !== 'AbortError') copyText(url, null); });
+          navigator.share({ title: cur.ev.title || (/(^|\.)2appear\.network$/.test(String(location.hostname||'')) ? '2Appear event' : '2Gather event'), url: url }).catch(function (err) { if (err && err.name !== 'AbortError') copyText(url, null); });
         } else { copyText(url, what === 'copy' ? btn : null); }
       }
       if (cur && !cur.done && !cur.host) save();

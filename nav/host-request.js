@@ -20,13 +20,14 @@
       return { id: String((real && real.id) || ''), pass: CW.passParam ? CW.passParam() : '', viewing: !!(me && me.viewing) };
     } catch (e) { return { id: '', pass: '', viewing: false }; }
   }
+  var SITE = /(^|\.)2appear\.network$/.test(String(location.hostname||'')) ? '2Appear' : '2Gather';
   window.cwHostReqHTML = function (ev) {
     addCss();
     var id = esc(String(ev && ev.id || ''));
     return '<div class="cw-hr" data-ev="' + id + '">'
       + '<p>If you are the host of this event, you can ask for edit privileges. Once approved, it is yours to edit as you wish.</p>'
       + '<h4>Ask to host ' + esc(String(ev && ev.title || 'this event')) + '</h4>'
-      + '<textarea maxlength="300" placeholder="A note for the 2Gather team (optional)" aria-label="A note for the 2Gather team, optional" oninput="cwHostReqCount(this)"></textarea>'
+      + '<textarea maxlength="300" placeholder="A note for the ' + SITE + ' team (optional)" aria-label="A note for the ' + SITE + ' team, optional" oninput="cwHostReqCount(this)"></textarea>'
       + '<div class="cw-hr-n">0 of 300</div>'
       + '<button type="button" class="btn btn-outline cw-hr-go" onclick="cwHostReqSend(this)">Send request</button>'
       + '<div class="cw-hr-say" hidden></div>'
@@ -51,7 +52,7 @@
         if (d && d.status === 'ok') {
           if (ta) ta.disabled = true;
           btn.hidden = true;
-          tell(box, 'Sent. A 2Gather admin will look at it and email you.', true);
+          tell(box, 'Sent. A ' + SITE + ' admin will look at it and email you.', true);
           return;
         }
         btn.disabled = false; btn.textContent = 'Send request';
