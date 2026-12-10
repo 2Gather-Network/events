@@ -616,11 +616,9 @@
     function fillMine() {
       var mine = '';
       if (onBalance()) {
-        if (firstMinDone()) { mine += anchor('My profile', myProfileUrl(), 'cwtb-item'); }
-        mine += otherSitesHtml();
-        mine += anchor('My account', '/account/', 'cwtb-item');
-        mine += anchor('Support', '/support/', 'cwtb-item');
-        mine += superLine(); mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
+        mine += anchor('My intentions', 'https://2balance.network/intentions/', 'cwtb-item');
+        mine += anchor('My ikigai', carryLink('https://2balance.network/ikigai/?step=joys'), 'cwtb-item');
+        mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
         return mine;
       }
       if (onAppear() && startMenuOn()) {
