@@ -161,6 +161,7 @@
       city.value = state.v.city;
       zip.value = state.v.zip;
       drawLine();
+      if (o.onLevel) o.onLevel(state.level);
     }
     yes.addEventListener('click', function () {
       if (!textFor(current(), state.level)) return;

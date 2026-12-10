@@ -34,6 +34,7 @@
     add('Reports to the person posting', j.reports === 'Not right now' ? 'No' : j.reports);
     add('Reports to', j.reports === 'Not right now' && !j.other && j.mgr && j.mgr.name);
     add('Where', [j.where, placeText(j.loc)].filter(Boolean).join(', '));
+    add('Bioregion', j.loc && j.loc.bioregion);
     add('Travel', arr(j.travel).join(', '));
     add('Travel details', j.travelNote);
     add('Geographic preferences', j.geo);
@@ -56,6 +57,8 @@
     if (E) { try { var ea = typeof E.answers === 'string' ? JSON.parse(E.answers || '{}') : (E.answers || {}); J = JSON.parse(JSON.stringify(ea.job || {})); } catch (e) {} }
     ['travel', 'type', 'shift', 'skills', 'langs', 'areas', 'sectors'].forEach(function (k) { J[k] = arr(J[k]); });
     J.mgr = J.mgr || {};
+    var bio = String((J.loc && J.loc.bioregion) || ''), bioWrap = null;
+    function fine(level) { return level === 'state' || level === 'county' || level === 'city' || level === 'neighborhood'; }
     J.within = J.reports === 'Not right now' && !J.other && !!J.mgr.name;
     var S = { step: E ? 7 : 0, note: '', busy: false, done: false, draft: false, q: {} };
     var box = null, placeNode = null, picker = null, P = null, asked = false, SK = null, skAsked = false, CATS = null;
@@ -171,14 +174,16 @@
       if (slot) {
         if (!placeNode) {
           placeNode = document.createElement('div'); placeNode.id = 'pj-place-in'; slot.appendChild(placeNode);
-          picker = window.cwJobPlacePicker({ root: 'pj-place-in', meId: o.meId, chipClass: 'cw-fchip' });
+          var bw = document.createElement('div'), bh = document.createElement('span'), root = document.createElement('div'); root.id = 'pj-place-root'; bw.style.cssText = 'margin-top:12px'; bw.appendChild(bh); placeNode.appendChild(root); placeNode.appendChild(bw); bioWrap = bw;
+          picker = window.cwJobPlacePicker({ root: 'pj-place-root', meId: o.meId, chipClass: 'cw-fchip', onLevel: function (level) { bw.style.display = fine(level) ? '' : 'none'; } });
+          if (window.cwBioregion) window.cwBioregion(bh, { value: bio, style: 'font:inherit;font-size:15px;padding:11px 12px;border:1.5px solid #C9DFF3;border-radius:12px;background:#fff;color:#1A2E42;', onChange: function (v) { bio = v; } });
           if (J.loc) picker.set(J.loc.level, J.loc);
         } else slot.appendChild(placeNode);
       }
     }
     function readPlace() {
       if (!picker || !J.where || J.where === 'Remote full-time') { if (J.where === 'Remote full-time') delete J.loc; return; }
-      var g = picker.get(); if (g.confirmed) { delete g.confirmed; J.loc = g; } else delete J.loc;
+      var g = picker.get(); if (g.confirmed) { delete g.confirmed; if (bio && fine(g.level)) g.bioregion = bio; J.loc = g; } else delete J.loc;
     }
     function check() {
       if (S.step === 0 && !String(J.title || '').trim()) return 'Add a title to continue.';
@@ -202,7 +207,7 @@
         S.busy = false;
         if (r && r.ok && E && o.onEdited) { try { o.onEdited(); } catch (e) {} return; }
         if (r && r.ok) { S.done = true; S.draft = draft; if (o.onSaved) { try { o.onSaved({ draft: draft }); } catch (e) {} } if (o.onChange) o.onChange('done'); window.scrollTo(0, 0); }
-        else S.note = 'That did not save. Please try again.';
+        else S.note = r && r.error === 'bioregion' && r.note ? 'Not saved: ' + r.note + '.' : 'That did not save. Please try again.';
         draw();
       }).catch(function () { S.busy = false; S.note = 'That did not save. Please try again.'; draw(); });
     }
