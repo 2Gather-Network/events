@@ -1,6 +1,6 @@
 (function(){
   var GS = "https://cw-api-gate.jessieupp.workers.dev";
-  var CSS = "#cwh-acts,#cwh-invite,#cwh-wait-acts{order:4}"
+  var CSS = "#cwh-acts,#cwh-invite{order:4}"
     + "@keyframes cwh-br{0%,100%{opacity:.4}50%{opacity:1}}.cwh-wait{font-size:14px;font-weight:700;color:#1F699E;animation:cwh-br 1.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.cwh-wait{animation:none}}"
     + ".cwh-acts{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0 14px}"
     + ".cwh-b{background:#1F699E;color:#fff;border:0;border-radius:24px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;min-height:0}"
@@ -42,24 +42,8 @@
   }
   window.cwLobbyLink = cwLobbyLink;
 
-  var waitTimer = null;
-  function waitPaint(){
-    if (document.getElementById("cwh-wait-acts") || document.getElementById("cwh-acts")) return;
-    var h1 = document.querySelector("#card h1, .cw-rl-main h1");
-    if (!h1) return;
-    if (!document.getElementById("cwh-css")) { var s = document.createElement("style"); s.id = "cwh-css"; s.textContent = CSS; document.head.appendChild(s); }
-    var row = h1.closest(".evt-head-row") || h1.parentNode;
-    var w = el("p", "cwh-wait", "Loading this event\u2026"); w.id = "cwh-wait-acts"; w.style.margin = "13px 0 12px";
-    row.parentNode.insertBefore(w, row.nextSibling);
-  }
-  window.cwHostWait = function (on) {
-    if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
-    var old = document.getElementById("cwh-wait-acts");
-    if (!on) { if (old) old.remove(); return; }
-    waitPaint();
-    var n = 0;
-    waitTimer = setInterval(function () { waitPaint(); if (++n > 150) { clearInterval(waitTimer); waitTimer = null; } }, 100);
-  };
+  function upd(name, on) { try { if (typeof window._evUpd === "function") window._evUpd(name, on); } catch (e) {} }
+  window.cwHostWait = function (on) { upd("host", on); };
 
   function clear(){
     ["cwh-acts", "cwh-att"].forEach(function (id) { var n = document.getElementById(id); if (n) n.remove(); });
@@ -86,14 +70,8 @@
       var ma = el("a", "cwh-b"); ma.innerHTML = "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"margin-right:6px;flex:0 0 auto\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"14\" rx=\"2\"/><circle cx=\"9.5\" cy=\"11\" r=\"2\"/><path d=\"M6.5 16c.5-1.6 1.7-2.4 3-2.4s2.5.8 3 2.4\"/><path d=\"M14.5 10h3M14.5 14h3\"/></svg>Manage attendees"; ma.href = attUrl;  acts.appendChild(ma);
       row.parentNode.insertBefore(acts, row.nextSibling);
       try { if (/[?&]qr=1(&|$)/.test(location.search)) location.replace(inv.href + "#lobby"); } catch (e) {}
-      (function () {
-        var rail0 = document.querySelector(".cw-rl-rail");
-        if (!rail0 || document.getElementById("cwh-att") || document.getElementById("cwh-att-wait")) return;
-        var wb = el("div", "cwh-box"); wb.id = "cwh-att-wait"; wb.appendChild(el("span", "cwh-wait", "Loading\u2026"));
-        var f0 = rail0.querySelector(".ux105-box") || rail0.firstElementChild;
-        if (f0 && f0.nextSibling) rail0.insertBefore(wb, f0.nextSibling); else rail0.appendChild(wb);
-      })();
-      var dropWait = function () { var w = document.getElementById("cwh-att-wait"); if (w) w.remove(); };
+      upd("att", true);
+      var dropWait = function () { upd("att", false); };
       fetch(GS + "?action=getAttendees&eventId=" + encodeURIComponent(eid) + "&appearId=" + encodeURIComponent(me()) + "&nocache=1")
         .then(function (r) { return r.json(); })
         .then(function (d) {
