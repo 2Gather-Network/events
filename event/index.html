@@ -565,6 +565,9 @@ function cwSheetPaint() {
   l.textContent = label;
   b.style.display = label ? '' : 'none';
 }
+function _evSheetFresh(id) {
+  try { var o = JSON.parse(localStorage.getItem('cw-sc-evsheet-' + id) || 'null'); return !!o && Date.now() - Number(o.at || 0) < 60000 && !!_evSavedGet('evsheet-' + id); } catch (e) { return false; }
+}
 function cwSheetBtn() {
   if (!_currentEv || !_currentEv.id) return;
   var me = '', real = '', tok = '', viewing = false;
@@ -576,6 +579,7 @@ function cwSheetBtn() {
   cwSheetPaint();
   if (_sheetAsked[id]) return;
   _sheetAsked[id] = 1;
+  if (_sheetKnown[id] && _evSheetFresh(id)) return;
   if (_sheetKnown[id]) _evUpd('sheet', true);
   fetch(GS_URL + '?action=getEventSheet&eventId=' + encodeURIComponent(id) + '&appearId=' + encodeURIComponent(me) + '&meToken=' + encodeURIComponent(tok) + '&realMe=' + encodeURIComponent(viewing ? real : '') + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
     .then(function (r) { return r.json(); })
@@ -1233,7 +1237,10 @@ function savePotluckHostList(){
   var _plBy=''; try{ _plBy=(window.CW&&CW.realMe&&CW.realMe().id)||getMemberId()||''; }catch(e){}
   fetch(GS_URL+'?action=savePotluckItem&appearId='+encodeURIComponent(_plBy)+'&eventId='+encodeURIComponent(window._currentEventId||(_currentEv&&_currentEv.id)||'')+'&potluckJson='+encodeURIComponent(JSON.stringify(_signupList))).catch(function(){});
 }
-async function loadPotluckClaims(eventId){
+var _plAsked = {};
+async function loadPotluckClaims(eventId, again){
+  if (!again && (!_signupList.length || _plAsked[eventId])) return;
+  _plAsked[eventId] = 1;
   try{
     var res=await fetch(GS_URL+'?action=getPotluckList&eventId='+encodeURIComponent(eventId));
     var d=await res.json();
@@ -1242,7 +1249,7 @@ async function loadPotluckClaims(eventId){
     if(listEl) listEl.innerHTML=buildPotluckHostListHTML();
     var attEl=document.getElementById('potluck-attendee-list');
     if(attEl) attEl.innerHTML=buildPotluckAttendeeListHTML();
-  }catch(e){}
+  }catch(e){ delete _plAsked[eventId]; }
 }
 
 function buildPotluckAttendeeListHTML(){
@@ -1269,7 +1276,7 @@ window.claimPotluckAttendee=function(i){
   var eventId=window._currentEventId||(_currentEv&&_currentEv.id)||'';
   fetch(GS_URL+'?action=claimPotluckItem&eventId='+encodeURIComponent(eventId)
     +'&item='+encodeURIComponent(it.item)+'&category=&potluckType=&appearId='+encodeURIComponent(window._currentMyId)+'&elaboration=&timeSpec=&maxClaims=0')
-    .then(function(){ return loadPotluckClaims(eventId); });
+    .then(function(){ return loadPotluckClaims(eventId, true); });
 };
 
 function render(ev) {
@@ -1573,7 +1580,6 @@ function render(ev) {
   _currentEv = ev;
   try { _paintBookmark(); } catch (err) {}   
   try { if (window.cwTplPlace) cwTplPlace(); } catch (err) {}
-  _primeShortLink(ev.id);
   _applyEventRole();
   try { cwSheetBtn(); } catch (e) {}   
   try { if (/[?&]cal=1\b/.test(location.search) && !window._cwCalOnce && ev.date && ev.date !== "TBD" && !ev.cancelled) { window._cwCalOnce = true; setTimeout(function () { try { cwCalAsk(ev); } catch (e) {} }, 400); } } catch (e) {}
@@ -2219,7 +2225,6 @@ async function _socSave() {
   if (!_socListTouched && _evRoleAsking && _evRoleWait) { try { await _evRoleWait; } catch (e) {} }
   var want = _socListed, ok = null;
   try {
-    try { await _shortLinkJob; } catch (e) {}
     var soId = (ev.seriesId && String(ev.id).indexOf('recurring-') === 0) ? String(ev.seriesId) : String(ev.id);
     var r = await fetch(GS_URL + '?action=socialize&id=' + encodeURIComponent(soId)
                         + '&appearId=' + encodeURIComponent(w.real)
@@ -2509,7 +2514,7 @@ function _hasBody(ev) {
 function copyLink() {
   const btns = document.querySelectorAll(".copy-btn-el");
   const origTexts = Array.from(btns).map(b => b.innerHTML);
-  const url = _withRef(_shortLink || _shareBase());
+  const url = _withRef(_shareBase());
   const done = () => { btns.forEach((b, i) => { b.innerHTML = "✓ Copied!"; setTimeout(() => b.innerHTML = origTexts[i], 2000); }); };
   const fallback = () => {
     btns.forEach((b, i) => b.innerHTML = origTexts[i]);
@@ -2563,23 +2568,8 @@ function _withRef(url) {
   return (window.CW && CW.withRef) ? CW.withRef(url) : url;
 }
 
-var _shortLink = null;
-var _shortLinkJob = Promise.resolve();
-function _primeShortLink(id) {
-  _shortLink = null;
-  if (!id) return;
-  try {
-    _shortLinkJob = fetch(GS_URL + "?action=getShortCode&id=" + encodeURIComponent(id))
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (d && d.status === "ok" && d.code) { _shortLink = null; }
-      })
-      .catch(function () {});
-  } catch (e) {}
-}
-
 function share() {
-  const url = _withRef(_shortLink || _shareBase());
+  const url = _withRef(_shareBase());
 
   const showCopyUI = () => {
     const existing = document.getElementById("share-url-box");
