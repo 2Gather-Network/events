@@ -31,7 +31,7 @@
     function add(k, v) { if (v) out.push([k, v]); }
     add('Organization', j.org);
     add('Earliest start', j.start);
-    add('Reports to the person posting', j.reports);
+    add('Reports to the person posting', j.reports === 'Not right now' ? 'No' : j.reports);
     add('Reports to', j.reports === 'Not right now' && !j.other && j.mgr && j.mgr.name);
     add('Where', [j.where, placeText(j.loc)].filter(Boolean).join(', '));
     add('Travel', arr(j.travel).join(', '));
@@ -56,6 +56,7 @@
     if (E) { try { var ea = typeof E.answers === 'string' ? JSON.parse(E.answers || '{}') : (E.answers || {}); J = JSON.parse(JSON.stringify(ea.job || {})); } catch (e) {} }
     ['travel', 'type', 'shift', 'skills', 'langs', 'areas', 'sectors'].forEach(function (k) { J[k] = arr(J[k]); });
     J.mgr = J.mgr || {};
+    J.within = J.reports === 'Not right now' && !J.other && !!J.mgr.name;
     var S = { step: E ? 7 : 0, note: '', busy: false, done: false, draft: false, q: {} };
     var box = null, placeNode = null, picker = null, P = null, asked = false, SK = null, skAsked = false, CATS = null;
     var picked = (E ? ((E.categories && E.categories.length ? E.categories : [E.category]) || []) : []).map(String).filter(Boolean);
@@ -123,10 +124,14 @@
       var s = S.step;
       if (s === 0) return input('title', 'Opportunity title', false, 'type="text" maxlength="65"') + input('org', 'Organization', true, 'type="text" maxlength="100" placeholder="Type the name"') + input('start', 'Earliest desired start date', true, 'type="date"') + (loadSkills(), catHtml());
       if (s === 1) {
-        var h = head('Will this person report to you?') + chips('reports', ['Yes', 'Not right now'], true);
-        if (J.reports === 'Not right now' && !J.other) { loadPeople(); h += input('mgr.name', 'Who will they report to?', true, 'type="text" maxlength="80" autocomplete="off" placeholder="Search My people or type a new name"', J.mgr.name || '') + '<div id="pj-people">' + peopleHtml() + '</div>'; }
-        h += '<div class="cw-fchips" style="margin-top:16px"><button type="button" class="cw-fchip' + (J.other ? ' on' : '') + '" data-pj="other">I’m recruiting for another organization</button></div>';
-        if (J.other) h += input('mgr.name', 'Manager’s name', false, 'type="text" maxlength="80"', J.mgr.name || '') + input('mgr.title', 'Manager’s title', true, 'type="text" maxlength="80"', J.mgr.title || '') + input('mgr.email', 'Manager’s email', false, 'type="email" maxlength="120"', J.mgr.email || '') + '<p class="cw-fhelp" style="margin:8px 0 0">The manager is emailed when someone is interested. Their name and email are not shown to anyone else.</p>';
+        var h = head('Will this person report to you?') + '<div class="cw-fchips">' + [['Yes', 'Yes'], ['No', 'Not right now']].map(function (x) { return '<button type="button" class="cw-fchip' + (J.reports === x[1] ? ' on' : '') + '" data-pj="reports" data-v="' + x[1] + '">' + x[0] + '</button>'; }).join('') + '</div>';
+        if (J.reports === 'Not right now') {
+          var pick = function (v, label, on) { return '<label style="display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:15px;cursor:pointer"><input type="radio" name="pj-boss" data-boss="' + v + '"' + (on ? ' checked' : '') + ' style="width:18px;height:18px;margin:0;accent-color:#1F699E">' + label + '</label>'; };
+          h += pick('within', 'Manager is within our org', J.within);
+          if (J.within) { loadPeople(); h += input('mgr.name', 'Who will they report to?', true, 'type="text" maxlength="80" autocomplete="off" placeholder="Search My people or type a new name"', J.mgr.name || '') + '<div id="pj-people">' + peopleHtml() + '</div>'; }
+          h += pick('other', 'I’m recruiting for another organization', J.other);
+          if (J.other) h += input('mgr.name', 'Manager’s name', false, 'type="text" maxlength="80"', J.mgr.name || '') + input('mgr.title', 'Manager’s title', true, 'type="text" maxlength="80"', J.mgr.title || '') + input('mgr.email', 'Manager’s email', false, 'type="email" maxlength="120"', J.mgr.email || '') + '<p class="cw-fhelp" style="margin:8px 0 0">The manager is emailed when someone is interested. Their name and email are not shown to anyone else.</p>';
+        }
         return h;
       }
       if (s === 2) {
@@ -212,7 +217,7 @@
         var q = t.getAttribute('data-q');
         if (q) { S.q[q] = t.value; var v = t.value.toLowerCase().trim(); Array.prototype.forEach.call(box.querySelectorAll('[data-find="' + q + '"]'), function (c) { var hit = c.getAttribute('data-v').toLowerCase().indexOf(v) > -1, show = q === 'cats' ? hit : c.classList.contains('on') || hit; c.style.display = show ? '' : 'none'; }); }
       });
-      box.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute && t.getAttribute('data-c2h')) { J.c2h = !!t.checked; t.setAttribute('aria-checked', t.checked ? 'true' : 'false'); return; } });
+      box.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute && t.getAttribute('data-c2h')) { J.c2h = !!t.checked; t.setAttribute('aria-checked', t.checked ? 'true' : 'false'); return; } var w = t.getAttribute && t.getAttribute('data-boss'); if (w) { J.within = w === 'within'; J.other = w === 'other'; J.mgr = {}; S.note = ''; draw(); } });
       box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pj-skill') { e.preventDefault(); addSkill(); draw(); var i = box.querySelector('#pj-skill'); if (i) i.focus(); } });
       box.addEventListener('click', function (e) {
         var t = e.target.closest('[data-pj]'); if (!t || S.busy) return;
@@ -226,7 +231,7 @@
         else if (a === 'person') J.mgr.name = v;
         else if (a === 'cat') { var ci = picked.indexOf(v); if (ci > -1) picked.splice(ci, 1); else if (picked.length < 6) picked.push(v); }
         else if (a === 'skill') { if (J.skills.length < 20 && J.skills.indexOf(v) < 0) J.skills.push(v); var si = box.querySelector('#pj-skill'); if (si) si.value = ''; draw(); var sf = box.querySelector('#pj-skill'); if (sf) sf.focus(); return; }
-        else if (a === 'other') J.other = !J.other;
+        else if (a === 'reports') { J.reports = v; if (v === 'Yes') { J.within = false; J.other = false; J.mgr = {}; } }
         else if (a === 'addskill') addSkill();
         else if (a === 'dropskill') J.skills.splice(Number(v), 1);
         else if (a === 'draft') { if (S.step === 2) readPlace(); save(true); return; }
