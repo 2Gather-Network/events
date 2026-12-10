@@ -182,7 +182,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
     d.needs.forEach(function (n) { d.cols.forEach(function (c) { if (n.cols.indexOf(c) > -1) { total += n.spots; done += Math.min(n.spots, taken(n, c)); } }); });
     if (d.needs.length) h += '<p class="cw-fq">' + done + ' of ' + total + ' spots filled</p>';
     if (d.host) h += '<div class="row" style="margin:8px 0"><button type="button" class="cw-btn ghost sm" data-act="setup">' + (S.setup ? 'Close set up' : (d.set ? 'Change dates' : 'Set up')) + '</button><button type="button" class="cw-btn ghost sm" data-act="addneed">Add a need</button></div>';
-    if (d.host) h += '<p class="cw-fq" style="margin-top:12px">Can participants add needs?</p><p class="cw-fhelp">People registered for this event or holding a spot.</p><div class="cw-fchips">' + chip(d.peopleAdd ? 'on' : '', 'people', '1', 'Yes') + chip(!d.peopleAdd && S.said === '0' ? 'on' : '', 'people', '0', 'No') + '</div>';
+    var said = d.peopleAdd ? '1' : (S.said === '0' || d.peopleSaid ? '0' : '');
+    if (d.host && said && !S.peopleOpen) h += '<div class="row" style="margin-top:12px;align-items:center"><p class="cw-fq" style="margin:0">\u2713 ' + (said === '1' ? 'Registrants can add needs' : 'Host only edits sign up sheet') + '</p><button type="button" class="pen" data-act="peopleedit" aria-label="Edit who adds needs">' + PEN + '</button></div>';
+    else if (d.host) h += '<p class="cw-fq" style="margin-top:12px">Can participants add needs?</p><p class="cw-fhelp">People registered for this event or holding a spot.</p><div class="cw-fchips">' + chip(said === '1' ? 'on' : '', 'people', '1', 'Yes') + chip(said === '0' ? 'on' : '', 'people', '0', 'No') + '</div>';
     if (!d.host && d.mayAdd && d.cols.length) h += '<div class="row" style="margin:8px 0"><button type="button" class="cw-btn ghost sm" data-act="addneed">Add a need</button></div>';
     h += '</div>';
     var canAdd = d.host || (d.mayAdd && d.cols.length);
@@ -229,7 +231,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   function addBody(d) {
     var x = S.add, cancel = '<button type="button" class="cw-btn ghost sm" data-act="cancel">Cancel</button>';
     if (x.step === 1) return kindChips(x.kind, 'akind') + (x.kind ? '<div class="quick"><input class="fld" id="at" maxlength="80" aria-label="Item"' + (x.kind === 'Thing' ? ' placeholder="Ex: salad for the potluck"' : '') + ' value="' + esc(x.text) + '"><button type="button" class="cw-btn solid sm" data-act="addnext">Add</button></div>' : '') + (x.from === 'card' ? '<div class="row" style="margin-top:12px">' + cancel + '</div>' : '');
-    return '<p class="cw-fq">' + (x.kind === 'Thing' ? 'How many?' : 'How many people for each time?') + '</p><input class="fld" id="sp" type="number" min="1" max="50" value="' + esc(x.spots) + '" style="max-width:120px">' +
+    return (x.kind === 'Thing' ? '' : '<p class="cw-fq">How many people for each time?</p><input class="fld" id="sp" type="number" min="1" max="50" value="' + esc(x.spots) + '" style="max-width:120px">') +
       '<p class="cw-fq" style="margin-top:10px">Which times?</p><div class="cw-fchips">' + chip(x.cols.length === d.cols.length ? 'on' : '', 'allcols', '1', 'All') + d.cols.map(function (c) { return chip(x.cols.indexOf(c) > -1 ? 'on' : '', 'pcol', c, c); }).join('') + '</div>' +
       (x.kind === 'Thing' ? '' : timeAsk(x, 'awhen')) +
       '<div class="row" style="margin-top:12px"><button type="button" class="cw-btn solid sm" data-act="saveneed"' + (x.cols.length ? '' : ' disabled') + '>Add to the sheet</button>' + cancel + '</div>';
@@ -237,7 +239,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   function startAdd(from) { S.add = { from: from, step: 1, kind: '', text: '', spots: 1, cols: from === 'else' ? [S.day] : [], when: '', clock: '' }; S.msg = ''; }
   function addSave() {
     var x = S.add, d = S.sheet, title = x.text.trim(), cols = d.cols.filter(function (c) { return x.cols.indexOf(c) > -1; }); if (!cols.length) return;
-    var body = { title: title, kind: x.kind, spots: Math.max(1, Math.min(50, +x.spots || 1)), cols: cols, detail: x.kind === 'Thing' ? '' : timeText(x) };
+    var body = { title: title, kind: x.kind, spots: x.kind === 'Thing' ? 1 : Math.max(1, Math.min(50, +x.spots || 1)), cols: cols, detail: x.kind === 'Thing' ? '' : timeText(x) };
     var day = S.day, take = x.from === 'else' && !d.host && cols.indexOf(day) > -1;
     var tmp = { id: 'tmp', temp: true, title: title, kind: body.kind, spots: body.spots, cols: cols, detail: body.detail, taken: {}, mine: {} };
     if (take) showMine(tmp, day, true);
@@ -326,7 +328,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
     if (a === 'awhen') { S.add.when = S.add.when === v ? '' : v; S.add.clock = ''; draw(); return; }
     if (a === 'ekind') { S.ed.kind = v; draw(); return; }
     if (a === 'ewhen') { S.ed.when = S.ed.when === v ? '' : v; S.ed.clock = ''; S.ed.other = ''; draw(); return; }
-    if (a === 'people') { S.said = v; if (!!d.peopleAdd === (v === '1')) { draw(); return; } wait(true); send('saveEventSheet', { peopleAdd: v }).then(function (j) { S.msg = j && j.ok ? 'Saved.' : 'That did not save. Try again.'; return load(true); }); return; }
+    if (a === 'peopleedit') { S.peopleOpen = true; draw(); return; }
+    if (a === 'people') {
+      var same = (d.peopleAdd || d.peopleSaid || S.said) && !!d.peopleAdd === (v === '1'); S.said = v; S.peopleOpen = false; if (same) { draw(); return; }
+      var was = d.peopleAdd; d.peopleAdd = v === '1'; draw(); wait(true);
+      var no = function () { d.peopleAdd = was; S.said = ''; S.peopleOpen = true; S.msg = 'That did not save. Try again.'; draw(); return load(true); };
+      send('saveEventSheet', { peopleAdd: v }).then(function (j) { if (!j || !j.ok) return no(); S.msg = 'Saved.'; return load(true); }).catch(no); return;
+    }
     if (a === 'ren') { var rx = d.needs.filter(function (x) { return x.id === v; })[0]; if (!rx) return; S.ren = v; S.rentext = rx.title; S.ed = readTime(rx.detail); S.ed.kind = rx.kind; S.renfocus = true; draw(); return; }
     if (a === 'rencancel') { S.ren = ''; draw(); return; }
     if (a === 'rensave') { renSave(v); return; }
