@@ -41,6 +41,9 @@
       + 'html.cw-pc-wait #cwl-box button{visibility:hidden !important;}'
       + '#cwl-box{text-align:left;color:#1A2E42;}'
       + '#cwl-box h3{font-size:16px;font-weight:700;margin:0 0 4px;}'
+      + '#cwl-box .cwl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px;}'
+      + '#cwl-box .cwl-head h3{margin:0;}'
+      + '#cwl-box .cwl-head .cw-btn{flex:0 0 auto;}'
       + '#cwl-box .cwl-hint{font-size:13.5px;line-height:1.5;color:#2F3D4F;margin:0 0 10px;}'
       + '#cwl-box .cwl-list{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;}'
       + '#cwl-box .cwl-link{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;padding:4px 10px;border:1.5px solid #1F699E;border-radius:20px;background:#fff;color:#1F699E;font:600 12px "Nunito Sans",system-ui,sans-serif;text-decoration:none;}'
@@ -92,8 +95,13 @@
   function paint() {
     paintTab();
     if (S.editing) { if (!box.querySelector('input')) form(); return; }
-    var h = '<h3>Ways to connect</h3>';
     var list = S.links || [];
+    var act = '';
+    if (S.own) {
+      if (S.stale) act = '<span class="cwl-upd" role="status">Updating...</span>';
+      else if (!S.failed) act = '<button type="button" class="cw-btn solid sm" data-do="edit">' + (list.length ? 'Edit' : 'Add links') + '</button>';
+    }
+    var h = '<div class="cwl-head"><h3>Ways to connect</h3>' + act + '</div>';
     if (S.failed && !list.length) h += '<p class="cwl-hint">This did not load. Reload the page to try again.</p>';
     else if (!list.length) h += '<p class="cwl-hint">No links yet.</p>';
     else {
@@ -104,10 +112,6 @@
         h += '<a class="cwl-link" href="' + esc(u) + '"' + (/^https/i.test(u) ? ' target="_blank" rel="noopener noreferrer nofollow"' : '') + '>' + P + K.ico + '</svg><span>' + K.btn + '</span></a>';
       });
       h += '</div>';
-    }
-    if (S.own) {
-      if (S.stale) h += '<div class="cwl-acts"><span class="cwl-upd" role="status">Updating...</span></div>';
-      else if (!S.failed) h += '<div class="cwl-acts"><button type="button" class="cw-btn ghost sm" data-do="edit">' + (list.length ? 'Edit' : 'Add links') + '</button></div>';
     }
     box.innerHTML = h;
   }
