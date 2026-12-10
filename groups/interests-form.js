@@ -959,12 +959,13 @@
       var rowCss = 'display:flex;flex-wrap:wrap;gap:4px;';
       list.forEach(function(k){
         var picks = picksOf(k), idx = chosenList().indexOf(k);
-        var head = el('div', 'display:flex;align-items:baseline;gap:12px;margin:12px 0 6px;');
+        var head = el('div', 'display:flex;align-items:center;gap:12px;margin:12px 0 6px;');
         head.appendChild(el('div', 'font-size:14px;font-weight:800;color:#1A2E42;', k.label));
-        if (links && idx > -1) {
-          var ed = el('a', 'font-size:13.5px;font-weight:700;color:#1F699E;cursor:pointer;', 'Edit');
-          ed.href = '#';
-          ed.addEventListener('click', function(e){ e.preventDefault(); goStage(idx); });
+        if (o.steps && !forOne && idx > -1) {
+          var ed = stepBtn('Edit', true, false, function(){ goStage(idx); });
+          ed.style.padding = '3px 14px';
+          ed.style.fontSize = '13px';
+          ed.setAttribute('aria-label', 'Edit ' + k.label);
           head.appendChild(ed);
         }
         box.appendChild(head);
