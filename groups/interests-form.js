@@ -1042,7 +1042,7 @@
       } else {
         foot.style.justifyContent = 'space-between';
         foot.appendChild(stepBtn('Back', false, false, function(){ goStage(isRev ? (n > 0 ? n - 1 : 'pick') : (stepStage > 0 ? stepStage - 1 : 'pick')); }));
-        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isRev) nextQ(); else if (forOne && stepStage + 1 >= n) o.done(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
+        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isRev) { if (o.reviewRestarts) goStage('pick'); else nextQ(); } else if (forOne && stepStage + 1 >= n) o.done(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
       }
     }
     paintKindPills(); syncKindPills();
