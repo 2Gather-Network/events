@@ -11,6 +11,74 @@
     }
     return '';
   }
+  function pubCode(p){
+    if (p && p.code) return String(p.code).replace(/^c:/i, '').toLowerCase();
+    var id = String((p && p.appearId) || '');
+    if (/^c:[0-9a-z]{6}$/i.test(id)) return id.slice(2).toLowerCase();
+    var v = norm(id); if (!v) return '';
+    var h = 5381;
+    for (var i = 0; i < v.length; i++) { h = ((h * 33) ^ v.charCodeAt(i)) >>> 0; }
+    return ('000000' + h.toString(36)).slice(-6);
+  }
+  window.cwInviteEveryone = function(o){
+    var wrap = el('div', ''), name = String((o.from && o.from.name) || ''), source = String((o.from && o.from.groupId) || '');
+    var BTN = PILL + 'font-size:14px;padding:10px 18px;';
+    var go = el('button', BTN, 'Invite everyone in ' + name); go.type = 'button';
+    var box = el('div', 'display:none;'), ask = el('div', 'font-size:14px;font-weight:700;color:#1A2E42;margin-bottom:8px;');
+    var yes = el('button', BTN + 'background:#1F699E;color:#fff;margin-right:8px;', 'Yes, invite them'), no = el('button', BTN, 'Cancel');
+    yes.type = 'button'; no.type = 'button';
+    box.appendChild(ask); box.appendChild(yes); box.appendChild(no);
+    var say = el('div', 'font-size:13px;color:#2F3D4F;margin-top:8px;'); say.setAttribute('role', 'status');
+    wrap.appendChild(go); wrap.appendChild(box); wrap.appendChild(say);
+    var codes = [];
+    function tell(text, busy){
+      if (busy && !document.getElementById('cwsi-css')) { var st = el('style', '', '@keyframes cwsi-breathe{0%,100%{opacity:1}50%{opacity:.62}}@media(prefers-reduced-motion:reduce){[data-cwsi-busy]{animation:none!important}}'); st.id = 'cwsi-css'; document.head.appendChild(st); }
+      say.textContent = text;
+      say.style.color = busy ? '#1F699E' : '#2F3D4F';
+      say.style.animation = busy ? 'cwsi-breathe 1.6s ease-in-out infinite' : '';
+      if (busy) say.setAttribute('data-cwsi-busy', ''); else say.removeAttribute('data-cwsi-busy');
+    }
+    function bundle(id){
+      return fetch(o.GS_URL + '?action=getGroupBundle&codes=1&groupId=' + encodeURIComponent(id) + '&me=' + encodeURIComponent(o.meId) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if (!d || !d.group) throw new Error('no group'); return d; });
+    }
+    go.addEventListener('click', function(){
+      go.style.display = 'none'; tell('Loading information...', true);
+      Promise.all([bundle(source), bundle(o.groupId)]).then(function(r){
+        var have = {};
+        (r[1].attendees || []).forEach(function(p){ have[pubCode(p)] = 1; });
+        [r[0].me, r[1].me].forEach(function(m){ if (m) have[pubCode(m)] = 1; });
+        have[pubCode({ appearId: o.meId })] = 1;
+        codes = [];
+        (r[0].attendees || []).forEach(function(p){ var c = pubCode(p); if (/^[0-9a-z]{6}$/.test(c) && !have[c]) { have[c] = 1; codes.push(c); } });
+        if (!codes.length) { tell((r[0].attendees || []).length ? 'Everyone in ' + name + ' is already in this group.' : 'Could not reach the server. Try again in a moment.'); if (!(r[0].attendees || []).length) go.style.display = ''; return; }
+        tell('');
+        ask.textContent = 'Invite ' + codes.length + (codes.length === 1 ? ' person' : ' people') + ' from ' + name + '? Each gets an invitation and nobody joins unless they say yes.';
+        box.style.display = '';
+      }).catch(function(){ go.style.display = ''; tell('Could not reach the server. Try again in a moment.'); });
+    });
+    no.addEventListener('click', function(){ box.style.display = 'none'; go.style.display = ''; tell(''); });
+    yes.addEventListener('click', function(){
+      box.style.display = 'none'; tell('Sending…', true);
+      var batches = [], i = 0, done = 0;
+      for (var k = 0; k < codes.length; k += 20) batches.push(codes.slice(k, k + 20));
+      function stop(message){
+        go.style.display = '';
+        tell((message || 'That did not go through. Try again.') + (done ? ' Press the button again to send the rest.' : ''));
+        if (done && o.onSent) o.onSent();
+      }
+      function next(){
+        if (i >= batches.length) { tell('If they accept invitations, yours is on its way.'); if (o.onSent) o.onSent(); return; }
+        fetch(o.GS_URL + '?action=inviteToGroup&fromGroup=1&groupId=' + encodeURIComponent(o.groupId) + '&invitedById=' + encodeURIComponent(o.meId) + '&picks=' + encodeURIComponent(batches[i].join('|')) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+          .then(function(r){ return r.json(); })
+          .then(function(d){ if (!d || d.status !== 'ok') { stop(d && d.message); return; } done++; i++; next(); })
+          .catch(function(){ stop('Could not reach the server.'); });
+      }
+      next();
+    });
+    return wrap;
+  };
   window.cwShareInvite = function(o){
     var wrap = el('div', 'margin-top:14px;padding-top:14px;border-top:1.5px solid #DDE4EE;');
     var INNER = o.capsule === 'inner';

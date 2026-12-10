@@ -71,6 +71,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
   <script src="/nav/identity.js?v=85"></script>
   <script src="/nav/saved-copy.js?v=1"></script>
   <script src="/group/address.js?v=3"></script>
+  <script src="/group/share-invite.js?v=14"></script>
   <script src="/nav/share-panel.js?v=7"></script>
 </head>
 <body>
@@ -90,6 +91,11 @@ label:has(> input[type="checkbox"]){min-height:44px;}
 
   <div class="card">
     <h1 id="page-title">Invite people</h1>
+    <div id="mine-wrap" style="display:none;margin-top:18px;padding-bottom:22px;margin-bottom:6px;border-bottom:1px solid var(--line);">
+      <div class="q" style="margin-top:0;">My people</div>
+      <div id="mine-mount" style="margin-top:8px;"></div>
+      <div id="all-mount" style="margin-top:16px;"></div>
+    </div>
     <p class="lede">Type their email address and we'll send them an invitation from 2Appear with the group's link and password.</p>
 
     <div class="q">Their first name</div>
@@ -166,8 +172,30 @@ label:has(> input[type="checkbox"]){min-height:44px;}
       if (nm) _groupName = nm;
       _groupPass = String((d && d.group && d.group.passcode) || '').trim();
       _paintTextBtn();
+      mineShow(mayInvite(d), d && d.group && d.group.fromSetting);
     })
     .catch(function(){});
+
+  function norm(v){ return String(v || '').split('.').join('').toLowerCase(); }
+  function viewingAs(){ try { return !!(CW.realMe && norm(CW.realMe().id) !== norm(CW.me().id)); } catch (e) { return true; } }
+  function mayInvite(d){
+    return !!(d && d.group && (d.meIsHost || d.meIsOperator || norm(d.group.membersCanInvite) === 'true'));
+  }
+  var MINE = 'gi-mine-' + groupId;
+  function mineSearch(){
+    var wrap = document.getElementById('mine-wrap'), mount = document.getElementById('mine-mount');
+    if (!wrap || !mount || mount.firstChild || !meId || viewingAs() || !window.cwShareInvite) return;
+    mount.appendChild(window.cwShareInvite({ peopleOnly: true, GS_URL: GS_URL, groupId: groupId, meId: meId, token: function(){ try { return localStorage.getItem('cw-token') || ''; } catch (e) { return ''; } } }));
+    wrap.style.display = '';
+  }
+  function mineShow(may, from){
+    var wrap = document.getElementById('mine-wrap'), all = document.getElementById('all-mount');
+    if (window.cwSaved) { if (may) cwSaved.put(MINE, { may: true }); else cwSaved.drop(MINE); }
+    if (!may || viewingAs()) { if (wrap) wrap.style.display = 'none'; return; }
+    mineSearch();
+    if (all && !all.firstChild && from && from.groupId && window.cwInviteEveryone) all.appendChild(window.cwInviteEveryone({ GS_URL: GS_URL, groupId: groupId, meId: meId, from: from, onSent: function(){ loadSent(); } }));
+  }
+  if (window.cwSaved && cwSaved.get(MINE)) mineSearch();
 
   var _groupName = '';
   (function(){ var pn = String(params.get('name') || '').trim(); if (!pn) return; _groupName = pn; var t = document.getElementById('page-title'), c = document.getElementById('crumb-group'); if (t) t.textContent = 'Invite people to ' + pn; if (c) c.textContent = pn; })();
