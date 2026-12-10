@@ -450,7 +450,7 @@
   html.cw-visitor #post-event-btn, html.cw-visitor #post-event-top, html.cw-visitor #cw-rl-seg,
   html.cw-visitor #fbar-panel-interests, html.cw-visitor #interests-panel { display:none !important; }
   
-  html.cw-visitor #show-cancelled-btn { display:none !important; }
+  html.cw-visitor #show-cancelled-btn, html.cw-visitor #show-private-btn { display:none !important; }
   
   html.cw-gp-fy-empty #for-you-section, html.cw-gp-ge-empty #group-events-wrap, html.cw-gp-up-empty #upcoming-box { display:none !important; }
   #cw-grp-none { display:none; background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px 20px; margin-bottom:16px; }
@@ -4290,6 +4290,16 @@ function _paintShowCancelled() {
   b.setAttribute('aria-checked', _showCancelled ? 'true' : 'false');
 }
 
+var _showPrivate = true;
+try { _showPrivate = localStorage.getItem('db-show-private') !== '0'; } catch (e) {}
+function toggleShowPrivate() {
+  _showPrivate = !_showPrivate;
+  try { localStorage.setItem('db-show-private', _showPrivate ? '1' : '0'); } catch (e) {}
+  var b = document.getElementById('show-private-btn');
+  if (b) { b.classList.toggle('on', _showPrivate); b.setAttribute('aria-checked', _showPrivate ? 'true' : 'false'); }
+  try { renderEvents(); } catch (e) {}
+}
+
 var _showBookmarked = false;
 var _bmIds = null;          
 var _bmSet = {};
@@ -4463,7 +4473,7 @@ function renderEvents() {
   });
   window._calPre = _prefiltered;
   if (_anyPill()) { _showAll = false; }
-  if (!(typeof _pv !== "undefined" && _pv)) { if (typeof _attPrivLoad === "function" && typeof _mine !== "undefined" && _mine) { _attPrivLoad(allEvents); } (window._myPriv || []).concat(typeof _attPrivRows === "function" ? _attPrivRows() : []).forEach(function (p) { if (!_prefiltered.some(function (e) { return e.id === p.id; })) { _prefiltered = _prefiltered.concat([p]); } }); }
+  if (!(typeof _pv !== "undefined" && _pv)) { if (typeof _attPrivLoad === "function" && typeof _mine !== "undefined" && _mine) { _attPrivLoad(allEvents); } (_showPrivate ? (window._myPriv || []).concat(typeof _attPrivRows === "function" ? _attPrivRows() : []) : []).forEach(function (p) { if (!_prefiltered.some(function (e) { return e.id === p.id; })) { _prefiltered = _prefiltered.concat([p]); } }); }
   let list = _prefiltered.filter(function(e) { return _passesEventFilters(e); });
 
   list.sort((a, b) => {
@@ -4616,6 +4626,7 @@ function renderEvents() {
         <div class="event-title" title="${esc(ev.title)}"><a href="https://2gather.network/event.html?id=${encodeURIComponent(ev.id)}" style="color:inherit;text-decoration:none;">${esc(ev.title)}</a></div>
         ${ev.date ? `<div class="ev-when"><span class="cw-ic cw-ic-cal" aria-hidden="true"></span>${fmtDate(ev.date, ev.time, "")}${ev.recurFreq ? (ev._moreDates ? ` (<a class="ev-recur-link" data-k="${esc(_repKey(ev))}" data-t="${esc(ev.title || "")}" onclick="showClassDates(this.dataset.k, this.dataset.t)" style="color:var(--primary);cursor:pointer;text-decoration:underline;">${_freqLabel(ev.recurFreq)}</a>)` : ` (${_freqLabel(ev.recurFreq)})`) : ""}</div>` : ""}
         ${_evWhereLine(ev)}
+        ${ev.isPrivate ? '<div class="ev-where">\uD83D\uDD12 Private</div>' : ""}
         ${_evMatchPills(ev, window.cwEventStar ? _evActs(ev, cwEventStar(ev.id)) : "")}
       </div>
       <div class="event-card-body">
@@ -8502,6 +8513,8 @@ function fbarDraw() {
     +     ' onclick="toggleShowPast()"><span class="cancel-track"><span class="cancel-knob"></span></span>Past events</button>'
     +   '<button type="button" class="fbar-switch' + (_showCancelled ? ' on' : '') + '" id="show-cancelled-btn" role="switch" aria-checked="' + (_showCancelled ? 'true' : 'false') + '"'
     +     ' onclick="toggleShowCancelled()"><span class="cancel-track"><span class="cancel-knob"></span></span>Show cancelled</button>'
+    +   '<button type="button" class="fbar-switch' + (_showPrivate ? ' on' : '') + '" id="show-private-btn" role="switch" aria-checked="' + (_showPrivate ? 'true' : 'false') + '"'
+    +     ' onclick="toggleShowPrivate()"><span class="cancel-track"><span class="cancel-knob"></span></span>Show private events</button>'
     +   '<button class="fbar-btn" id="fbar-reset" onclick="fbarResetAll()">Reset</button>'
     + '</span>';
 
@@ -9697,6 +9710,7 @@ html.cw-railview #fbar-search::before{display:none !important}
     }
     s.push({ label: 'Past events', on: function () { return _showPast === true; }, set: function () { toggleShowPast(); } });
     s.push({ label: 'Show cancelled', on: function () { return _showCancelled === true; }, set: function () { toggleShowCancelled(); } });
+    if (!document.documentElement.classList.contains('cw-visitor')) { s.push({ label: 'Show private events', on: function () { return _showPrivate === true; }, set: function () { toggleShowPrivate(); } }); }
     return s;
   }
   function savePanels() {
@@ -9924,6 +9938,7 @@ function _cwBase() {
   var L = (window._calPre || window._calAll || []);
   L = L.concat((window._myPriv || []).concat(_attPrivRows()).filter(function (p, i, all) { return !L.some(function (e) { return e.id === p.id; }) && all.map(function (x) { return x.id; }).indexOf(p.id) === i; }));
   var f = window._cwF0;
+  if (!_showPrivate) { L = L.filter(function (e) { return !e.isPrivate; }); }
   return L.filter(function (e) { try { return !f || f(e); } catch (x) { return true; } });
 }
 function _inSet(set, e) { return !!(set && (set[String(e.id)] || (e.seriesId && set[String(e.seriesId)]))); }
