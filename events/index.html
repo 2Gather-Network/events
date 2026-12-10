@@ -1272,6 +1272,14 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
       <div id="kw-suggest" style="display:none;"></div>
     </div>
 
+    <div class="field">
+      <label class="field-label">Is this a life event?</label>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="format-chip" id="life-yes" onclick="lifePick(true)">Yes</button>
+        <button type="button" class="format-chip" id="life-no" onclick="lifePick(false)">No</button>
+      </div>
+    </div>
+
 
     <button type="button" onclick="toggleMoreOptions()" id="more-options-btn" style="background:var(--cw-blue);border:1.5px solid var(--cw-blue);border-radius:8px;width:100%;padding:10px 16px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:16px;">
       <span id="more-options-arrow">＋</span> <span id="more-options-label">Add additional details</span>
@@ -2992,6 +3000,25 @@ var _KW_STOP = (' the and for with from this that will your you our are was were
   + 'other another also just only very much many well back down off up on in at by to of a an is it '
   + 'be been being do does did done get got let per via new now one two three join joins joining '
   + 'event events please come comes coming free open '). split(' ');
+function _isLife(k) { return String(k || '').split(',').some(function (x) { return x.trim().toLowerCase() === 'life event'; }); }
+var _lifeEvent = null;
+function _lifePaint() {
+  var y = document.getElementById('life-yes'), n = document.getElementById('life-no');
+  if (y) y.classList.toggle('selected', _lifeEvent === true);
+  if (n) n.classList.toggle('selected', _lifeEvent === false);
+}
+function lifePick(v) { _lifeEvent = v; _evTouch('keywords'); _lifePaint(); }
+function _kwLoad(k) {
+  var box = document.getElementById('f-keywords');
+  if (box) box.value = String(k || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x && x.toLowerCase() !== 'life event'; }).join(', ');
+  _lifeEvent = _isLife(k) ? true : null;
+  _lifePaint();
+}
+function _kwOut() {
+  var v = (document.getElementById('f-keywords')?.value || '').trim().replace(/,\s*$/, '');
+  if (_lifeEvent === true && !_isLife(v)) { v = v ? v + ', Life event' : 'Life event'; }
+  return v;
+}
 function _kwSuggest() {
   var box = document.getElementById('f-keywords');
   var host = document.getElementById('kw-suggest');
@@ -4627,6 +4654,7 @@ function renderEvents() {
         ${ev.date ? `<div class="ev-when"><span class="cw-ic cw-ic-cal" aria-hidden="true"></span>${fmtDate(ev.date, ev.time, "")}${ev.recurFreq ? (ev._moreDates ? ` (<a class="ev-recur-link" data-k="${esc(_repKey(ev))}" data-t="${esc(ev.title || "")}" onclick="showClassDates(this.dataset.k, this.dataset.t)" style="color:var(--primary);cursor:pointer;text-decoration:underline;">${_freqLabel(ev.recurFreq)}</a>)` : ` (${_freqLabel(ev.recurFreq)})`) : ""}</div>` : ""}
         ${_evWhereLine(ev)}
         ${ev.isPrivate ? '<div class="ev-where">\uD83D\uDD12 Private</div>' : ""}
+        ${_isLife(ev.keywords) ? '<div class="ev-where">Life event</div>' : ""}
         ${_evMatchPills(ev, window.cwEventStar ? _evActs(ev, cwEventStar(ev.id)) : "")}
       </div>
       <div class="event-card-body">
@@ -4696,7 +4724,7 @@ function saveEditDraft() {
     hostRegMail: _regMailVal(),
     lifeStage: [...selectedLifeStages].join(","),
     servesWho: [...selectedLifeStages].join(","),
-    keywords: document.getElementById("f-keywords")?.value.trim() || "",
+    keywords: _kwOut(),
     hostNote: document.getElementById("f-host-note")?.value.trim() || "",
     recurEnd: document.getElementById("f-recur-end")?.value || "",
     endDate: document.getElementById("f-recurring")?.checked ? "" : (document.getElementById("f-end-date")?.value || ""),
@@ -4887,7 +4915,7 @@ function openModal(skipDraft = false) {
   const moreLabel = document.getElementById("more-options-label"); if (moreLabel) moreLabel.textContent = "Add additional details";
   const heResetEl = document.getElementById("f-host-email"); if(heResetEl) heResetEl.value = "";
   setLifeStages("");
-  const kwEl = document.getElementById("f-keywords"); if(kwEl) kwEl.value = "";
+  _kwLoad("");
   document.getElementById("f-time").value = "12:00";
   document.getElementById("f-endtime").value = "13:00";
   buildFormChips();
@@ -5166,7 +5194,7 @@ function loadEditForm(id) {
     const stableId = "rec-" + (ev.title||"").toLowerCase().replace(/\s+/g,"-").replace(/[^a-z0-9-]/g,"");
     const sheetMatch = events.find(e => e.id === stableId) || events.find(e => e.title.toLowerCase() === (ev.title||"").toLowerCase() && !e.id.startsWith("recurring-") && e.id.startsWith("rec-"));
     if (sheetMatch) {
-      const kwEl = document.getElementById("f-keywords"); if(kwEl) kwEl.value = sheetMatch.keywords || "";
+      _kwLoad(sheetMatch.keywords);
       const hnEl = document.getElementById("f-host-note"); if(hnEl) hnEl.value = sheetMatch.host_note || ""; _hnSync();
       const imgElRec = document.getElementById("f-image-url"); if(imgElRec) imgElRec.value = sheetMatch.imageUrl || ev.imageUrl || ""; try { _coverPreview(imgElRec.value); } catch (e) {}
       const dImgElRec = document.getElementById("f-detail-image-url"); if(dImgElRec) dImgElRec.value = sheetMatch.detailImageUrl || ev.detailImageUrl || "";
@@ -5193,7 +5221,7 @@ function loadEditForm(id) {
     const imgEl = document.getElementById("f-image-url"); if (imgEl) imgEl.value = ev.imageUrl || ""; try { _coverPreview(imgEl.value); } catch (e) {}
     const dImgEl = document.getElementById("f-detail-image-url"); if (dImgEl) dImgEl.value = ev.detailImageUrl || "";
   }
-  const kwEl = document.getElementById("f-keywords"); if (kwEl) kwEl.value = ev.keywords || "";
+  _kwLoad(ev.keywords);
   if (!found.isRecurring) {
     setExchange(ev.exchangeType || "");
     const otherEl = document.getElementById("f-exch-other"); if (otherEl) otherEl.value = ev.otherExchange || "";
@@ -6712,6 +6740,7 @@ function clearForm(confirmed) {
    "f-image-url","f-detail-image-url","f-keywords","f-exch-other","f-host-note"].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = "";
   });
+  _kwLoad("");
   ["f-date","f-time","f-endtime"].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = "";
   });
@@ -6995,7 +7024,7 @@ async function submitEvent() {
     hostRegMail: _regMailVal(),
     lifeStage: [...selectedLifeStages].join(","),
     servesWho: [...selectedLifeStages].join(","),
-    keywords: document.getElementById("f-keywords")?.value.trim() || "",
+    keywords: _kwOut(),
     showLinks: _showLinksValue(),
     recurFreq: (document.getElementById("f-recurring")?.checked) ? (recurFreq || "") : "",   
     recurring: !!(_signedInSuper() && document.getElementById("f-recurring")?.checked && recurFreq),
