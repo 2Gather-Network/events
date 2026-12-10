@@ -533,7 +533,8 @@
   html.cw-railview #fbar-controls .fbar-btn { width:100%; text-align:left; }
   html.cw-railview #fbar-controls .fbar-end { justify-content:flex-start; margin-left:0; }
   
-  html.cw-railview #fbar-controls .fbar-end { flex-wrap:wrap; row-gap:4px; max-width:100%; }
+  html.cw-railview #fbar-controls .fbar-end { flex-wrap:wrap; row-gap:0; column-gap:14px; max-width:100%; }
+  html.cw-railview #fbar-controls .fbar-end .fbar-switch { min-height:0; margin:0; padding:2px; }
   html.cw-railview #fbar-controls .fbar-end .fbar-btn { width:auto; }
 
   html.cw-railview #fbar-controls .fbar-dd > .fbar-btn.fbar-open {
@@ -4123,6 +4124,7 @@ function matchesQuery(e, q) {
 }
 
 function _passesEventFilters(e, opts) {
+  if (_showLife && !_isLife(e.keywords)) return false;
   opts = opts || {};
   var _isM = _evMatches(e).any, _isG = _evIsGroup(e);
   var _isH = _evHosted(e);
@@ -4317,6 +4319,36 @@ function _paintShowCancelled() {
   b.setAttribute('aria-checked', _showCancelled ? 'true' : 'false');
 }
 
+var _showLife = false;
+function toggleShowLife() {
+  _showLife = !_showLife;
+  try { renderEvents(); } catch (e) {}
+  _paintToggles();
+}
+function _paintToggles() {
+  var list = [].concat(window._calPre || [], window._calAll || []);
+  var loading = typeof isLoadingData !== 'undefined' && isLoadingData;
+  var now = Date.now();
+  var has = {
+    'show-bookmarked-btn': _showBookmarked || _bmOnCalendar() > 0,
+    'show-past-btn': _showPast || list.some(function (e) { return !!(e && e.date && e.date !== 'TBD' && new Date((e.endDate && e.endDate > e.date ? e.endDate : e.date) + 'T' + (e.endtime || '23:59')).getTime() < now); }),
+    'show-life-btn': _showLife || list.some(function (e) { return !!e && _isLife(e.keywords); }),
+    'show-cancelled-btn': _showCancelled || list.some(function (e) { return !!e && _isCancelledEvent(e); }),
+    'show-private-btn': !_showPrivate || !!((window._myPriv || []).length || (typeof _attPrivRows === 'function' && _attPrivRows().length))
+  };
+  var on = { 'show-life-btn': _showLife };
+  Object.keys(has).forEach(function (id) {
+    var b = document.getElementById(id);
+    if (!b) return;
+    b.style.display = (!loading && has[id]) ? '' : 'none';
+    if (id in on) { b.classList.toggle('on', on[id]); b.setAttribute('aria-checked', on[id] ? 'true' : 'false'); }
+  });
+  var next = loading ? {} : has;
+  var changed = JSON.stringify(next) !== JSON.stringify(_toggleHas);
+  _toggleHas = next;
+  if (changed) { try { fbarDraw(); } catch (e) {} }
+}
+var _toggleHas = {};
 var _showPrivate = true;
 try { _showPrivate = localStorage.getItem('db-show-private') !== '0'; } catch (e) {}
 function toggleShowPrivate() {
@@ -4480,6 +4512,7 @@ function _showAllEvents() {
 }
 
 function renderEvents() {
+  try { setTimeout(_paintToggles, 0); } catch (e) {}
   _intCache = null;
   _gKeys = null;
   const evPageBase = window.location.href.replace(/\/[^/]*(\?.*)?$/, "/");
@@ -8410,6 +8443,7 @@ function fbarClear(key) {
 }
 
 function fbarDraw() {
+  try { setTimeout(_paintToggles, 0); } catch (e) {}
   if (!FBAR) return;
   var _pinnedKey = "";
   try {
@@ -8540,6 +8574,8 @@ function fbarDraw() {
           : '')
     +   '<button type="button" class="fbar-switch' + (_showPast ? ' on' : '') + '" id="show-past-btn" role="switch" aria-checked="' + (_showPast ? 'true' : 'false') + '"'
     +     ' onclick="toggleShowPast()"><span class="cancel-track"><span class="cancel-knob"></span></span>Past events</button>'
+    +   '<button type="button" class="fbar-switch' + (_showLife ? ' on' : '') + '" id="show-life-btn" role="switch" aria-checked="' + (_showLife ? 'true' : 'false') + '"'
+    +     ' onclick="toggleShowLife()"><span class="cancel-track"><span class="cancel-knob"></span></span>Life events</button>'
     +   '<button type="button" class="fbar-switch' + (_showCancelled ? ' on' : '') + '" id="show-cancelled-btn" role="switch" aria-checked="' + (_showCancelled ? 'true' : 'false') + '"'
     +     ' onclick="toggleShowCancelled()"><span class="cancel-track"><span class="cancel-knob"></span></span>Show cancelled</button>'
     +   '<button type="button" class="fbar-switch' + (_showPrivate ? ' on' : '') + '" id="show-private-btn" role="switch" aria-checked="' + (_showPrivate ? 'true' : 'false') + '"'
@@ -8591,6 +8627,7 @@ function fbarResetAll() {
   _fbarClearFeelings();
   try { hideDropdown("venue-suggestions"); hideDropdown("host-suggestions"); hideDropdown("org-suggestions"); } catch (e) {}
   _showBookmarked = false;
+  _showLife = false;
   try {
     activeCats.clear(); activeFilter = "all";
     localStorage.setItem("db-cats", "[]");
@@ -9586,7 +9623,7 @@ function _railKeepInView(key) {
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%; }
     html.cw-sheet-open #fbar-controls .fbar-btn[data-key].on .cw-sv { color:#1F699E; font-weight:700; }
     html.cw-sheet-open #fbar-controls .fbar-btn[data-key] .fbar-car { margin-left:8px; color:#2F3D4F; }
-    html.cw-sheet-open #fbar-controls .fbar-end { display:flex; flex-wrap:wrap; gap:14px; justify-content:flex-start !important; padding:10px 2px 0; }
+    html.cw-sheet-open #fbar-controls .fbar-end { display:flex; flex-wrap:wrap; gap:4px 14px; justify-content:flex-start !important; padding:10px 2px 0; }
     html.cw-sheet-open #fbar-reset { display:none !important; }
     
     html.cw-sheet-open #fbar-controls .fbar-dd > .fbar-btn.fbar-open[data-key] { top:0 !important;
@@ -9738,9 +9775,11 @@ html.cw-railview #fbar-search::before{display:none !important}
       s.push({ label: 'Show bookmarked', on: function () { return _showBookmarked === true; }, set: function () { toggleShowBookmarked(); } });
     }
     s.push({ label: 'Past events', on: function () { return _showPast === true; }, set: function () { toggleShowPast(); } });
+    s.push({ label: 'Life events', on: function () { return _showLife === true; }, set: function () { toggleShowLife(); } });
     s.push({ label: 'Show cancelled', on: function () { return _showCancelled === true; }, set: function () { toggleShowCancelled(); } });
     if (!document.documentElement.classList.contains('cw-visitor')) { s.push({ label: 'Show private events', on: function () { return _showPrivate === true; }, set: function () { toggleShowPrivate(); } }); }
-    return s;
+    var ids = { 'Show bookmarked': 'show-bookmarked-btn', 'Past events': 'show-past-btn', 'Life events': 'show-life-btn', 'Show cancelled': 'show-cancelled-btn', 'Show private events': 'show-private-btn' };
+    return s.filter(function (x) { return !!_toggleHas[ids[x.label]]; });
   }
   function savePanels() {
     var fbEl = document.getElementById('fbar');
@@ -9825,6 +9864,7 @@ html.cw-railview #fbar-search::before{display:none !important}
 })();
 </script>
 <style>
+#cwf-host .cwf-sw{gap:2px 18px}
 #cal-sort{-webkit-appearance:none;appearance:none;width:32px;height:32px;min-width:32px;padding:0;border-radius:50%;border:1.5px solid #C9D6E2;color:transparent;background:#fff url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231F699E%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%209l4%20-4l4%204m-4%20-4v14%22/%3E%3Cpath%20d%3D%22M21%2015l-4%204l-4%20-4m4%204v-14%22/%3E%3C/svg%3E") no-repeat center / 18px 18px;cursor:pointer;font-size:14px}
 #cal-sort option{color:#1A2E42}
 </style>
