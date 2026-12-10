@@ -135,7 +135,7 @@
       list.innerHTML = '';
       if (!ALL) return;
       var q = String((SB ? sought : find.value) || '').trim().toLowerCase();
-      var none = (!SB && o.peopleOnly) ? o.onNone : null;
+      var none = ((!SB || sought) && o.peopleOnly) ? o.onNone : null;
       if ((o.peopleOnly || o.pick) && !q) { netSay.textContent = ''; if (none) none(''); return; }
       var matches = ALL.filter(function(p){ return !q || String(p.name || '').toLowerCase().indexOf(q) > -1; });
       matches.slice(0, 10).forEach(function(p){
@@ -205,7 +205,7 @@
         more.appendChild(ml); more.appendChild(document.createTextNode('.'));
         list.appendChild(more);
       }
-      if (SB && !matches.length && o.onNone) o.onNone(sought);
+      if (SB && !o.peopleOnly && !matches.length && o.onNone) o.onNone(sought);
       if (!list.firstChild) netSay.textContent = (ALL.length || o.peopleOnly || o.pick) ? '' : 'You have not bookmarked anyone yet. Open somebody’s profile and press Bookmark, and they will show up here.';
       if (none) {
         var missed = q.length >= 2 && !matches.length;
@@ -243,7 +243,7 @@
     }
     function loadNet(){
       if (ALL || loading) return;
-      loading = true; if (!SB) { find.style.display = 'none'; busy(true, 'Loading information...'); }
+      loading = true; var wait = !SB || o.peopleOnly, shown = SB ? find.parentNode : find, was = SB ? 'flex' : ''; if (wait) { shown.style.display = 'none'; busy(true, 'Loading information...'); }
       var _people = !!(o.peopleOnly || o.pick);
       fetch(_people
           ? o.GS_URL + '?action=getContacts&namesOnly=1&t=' + Date.now()
@@ -254,22 +254,22 @@
           if (_people) {
             if (!d || d.status !== 'ok') throw new Error('no list');
             ALL = ((d && d.people) || []).map(function(p){ return { code: p.person, name: p.name || 'Someone' }; });
-            busy(false); find.style.display = ''; draw(); return;
+            busy(false); if (wait) shown.style.display = was; draw(); return;
           }
           var arr = (d && d.bookmarks) || [];
           ALL = arr.filter(function(p){ return norm(p.appearId) !== norm(o.meId); }).map(function(p){ return { appearId: p.appearId, name: p.name || p.first || 'Someone' }; });
-          busy(false); find.style.display = ''; draw();
+          busy(false); if (wait) shown.style.display = was; draw();
         })
         .catch(function(){ loading = false; busy(false); netSay.textContent = W.loadFail || 'Could not reach your bookmarks just now. Reload the page and it will try again.'; });
     }
 
-    secNew.appendChild(el('div', 'font-weight:800;font-size:15px;color:#1A2E42;margin-bottom:4px;', W.newHead || 'Send it for them'));
+    secNew.appendChild(el('div', 'font-weight:800;font-size:15px;color:#1A2E42;margin-bottom:4px;', W.newHead || 'Email invite'));
     if (W.newHelp) secNew.appendChild(el('p', 'font-size:13.5px;color:#2F3D4F;margin:0 0 10px;', W.newHelp));
     var first = el('input', FIELD); first.type = 'text'; first.placeholder = 'their first name'; first.maxLength = 40; first.setAttribute('aria-label', 'their first name');
     var last = el('input', FIELD); last.type = 'text'; last.placeholder = 'their last name (optional)'; last.maxLength = 60; last.setAttribute('aria-label', 'their last name (optional)');
     var mail = el('input', FIELD); mail.type = 'email'; mail.placeholder = 'their email address'; mail.setAttribute('aria-label', 'their email address');
     var btns = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;');
-    var send = el('button', 'font:inherit;font-size:14px;font-weight:700;color:#fff;background:#1F699E;border:1.5px solid #1F699E;border-radius:24px;padding:10px 18px;cursor:pointer;', 'Send the invitation'); send.type = 'button';
+    var send = el('button', 'font:inherit;font-size:14px;font-weight:700;color:#fff;background:#1F699E;border:1.5px solid #1F699E;border-radius:24px;padding:10px 18px;cursor:pointer;', '\u2709\uFE0F Send invite'); send.type = 'button';
     btns.appendChild(send);
     if (PHONE && !o.sendNew) {
       var txt = el('button', PILL + 'padding:10px 18px;font-size:14px;', 'Send a text instead'); txt.type = 'button';
@@ -302,7 +302,7 @@
 
     if (o.pick) { find.placeholder = 'Search My people'; find.setAttribute('aria-label', 'Search My people'); }
     if (o.peopleOnly) {
-      find.placeholder = 'Search My people'; find.setAttribute('aria-label', 'Search My people');
+      find.placeholder = SB ? '\uD83D\uDD0D Search' : 'Search My people'; find.setAttribute('aria-label', 'Search My people');
       var only = el('div', '');
       only.appendChild(secNet);
       loadNet();
