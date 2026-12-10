@@ -129,7 +129,7 @@
   function save() {
     var list = [].map.call(box.querySelectorAll('.cwl-row'), function (r) {
       r.querySelector('.cwl-bad').textContent = '';
-      return { kind: r.getAttribute('data-k'), value: r.querySelector('input').value.trim(), anyone: r.querySelector('[role=switch]').getAttribute('aria-checked') === 'true' };
+      return { kind: r.getAttribute('data-k'), value: r.querySelector('input').value.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim(), anyone: r.querySelector('[role=switch]').getAttribute('aria-checked') === 'true' };
     }).filter(function (x) { return x.value; });
     var say = box.querySelector('.cwl-say'), buttons = box.querySelectorAll('[data-do=save],[data-do=cancel]');
     var busy = function (on) { [].forEach.call(buttons, function (b) { b.style.visibility = on ? 'hidden' : ''; }); say.className = 'cwl-say' + (on ? ' cwl-upd' : ' cwl-bad'); };
