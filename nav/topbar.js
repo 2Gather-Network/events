@@ -613,11 +613,22 @@
     function superLine() {
       return (onAppear() && window.CW_SUPER_OK === true) ? anchor('All pages', '/all/', 'cwtb-item') : '';
     }
+    function onSite(name) {
+      if (!jumpIsOn() || (window.CW.me && window.CW.me().viewing)) { return false; }
+      try { return String(localStorage.getItem('cw-enabled') || '').split('|').map(function (x) { return x.trim(); }).indexOf(name) > -1; } catch (e) { return false; }
+    }
+    function balanceGroup() {
+      if (!onSite('Balance')) { return ''; }
+      return '<a role="button" tabindex="0" class="cwtb-item" data-sub="balance" aria-expanded="false">2Balance' + CARET + '</a><div class="cwtb-sub" data-subof="balance" hidden>' +
+        anchor('My intentions', carryLink('https://2balance.network/intentions/'), 'cwtb-item') +
+        anchor('My ikigai', carryLink('https://2balance.network/ikigai/?step=joys'), 'cwtb-item') + '</div>';
+    }
     function fillMine() {
       var mine = '';
       if (onBalance()) {
         mine += anchor('My intentions', 'https://2balance.network/intentions/', 'cwtb-item');
         mine += anchor('My ikigai', carryLink('https://2balance.network/ikigai/?step=joys'), 'cwtb-item');
+        if (onSite('Appear')) { mine += anchor('2Appear dashboard', carryLink('https://2appear.network/'), 'cwtb-item'); }
         mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
         return mine;
       }
@@ -632,6 +643,7 @@
           ['possibilities', 'My possibilities', carryLink('https://2appear.network/possibilities/')]
         ];
         for (var oi = 0; oi < pages.length; oi++) { if (!pages[oi][0] || menuOpened(pages[oi][0])) { mine += anchor(pages[oi][1], pages[oi][2], 'cwtb-item'); } }
+        mine += balanceGroup();
         mine += anchor('Account', '/account/', 'cwtb-item');
         mine += anchor('Support', '/support/', 'cwtb-item');
         mine += superLine(); mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
@@ -644,6 +656,7 @@
         mine += anchor('My people',  carryLink('https://2appear.network/people/met/'),  'cwtb-item');
         mine += anchor('My possibilities', carryLink('https://2appear.network/possibilities/'), 'cwtb-item');
         mine += anchor('My events',   '/events/', 'cwtb-item');
+        mine += balanceGroup();
         mine += anchor('Account',     '/account/', 'cwtb-item');
         mine += anchor('Support',     '/support/', 'cwtb-item');
         mine += superLine(); mine += '<a role="link" tabindex="0" class="cwtb-item" data-signout="1">Sign out</a>';
