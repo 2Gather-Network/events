@@ -4,12 +4,12 @@
   var P = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var KINDS = [
     { k: 'booking', btn: 'Book a time', lab: 'Booking link', ex: 'Ex: https://calendly.com/riley', ico: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>' },
-    { k: 'portfolio', btn: 'Portfolio', lab: 'Portfolio or website', ex: 'Ex: https://rileymoreno.com', ico: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>' },
-    { k: 'video', btn: 'Video intro', lab: 'Video intro', ex: 'Ex: a YouTube, Loom or Vimeo link', ico: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>' },
     { k: 'workemail', btn: 'Email me', lab: 'Work email', ex: 'Ex: riley@rootedneighbors.org', ico: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' },
     { k: 'phone', btn: 'Call me', lab: 'Phone or text number', ex: 'Ex: (206) 555-0187', ico: '<path d="M6 4h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4 6a2 2 0 0 1 2-2z"/>' },
     { k: 'blog', btn: 'Blog or newsletter', lab: 'Blog or newsletter', ex: 'Ex: https://rileymoreno.com/blog', ico: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8"/>' },
-    { k: 'testimonial', btn: 'Testimonial', lab: 'Testimonial link', ex: 'Ex: a link to what people say about your work', ico: '<path d="M4 5h16v11H9l-5 4z"/>' },
+    { k: 'portfolio', btn: 'Portfolio', lab: 'Portfolio or website', ex: 'Ex: https://rileymoreno.com', ico: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>' },
+    { k: 'video', btn: 'Video intro', lab: 'Video intro', ex: 'Ex: a YouTube, Loom or Vimeo link', ico: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>' },
+    { k: 'testimonial', btn: 'Testimonials', lab: 'Testimonial link', ex: 'Ex: a link to what people say about your work', ico: '<path d="M4 5h16v11H9l-5 4z"/>' },
     { k: 'tipjar', btn: 'Tip jar', lab: 'Tip jar', ex: 'Ex: a Venmo, PayPal or Ko-fi link', ico: '<path d="M7 4h10M8 4v3a5 5 0 0 0-3 4.6V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.4A5 5 0 0 0 16 7V4"/><path d="M12 11v5M10 13.5h4"/>' }
   ];
   var S = { key: null, opts: {}, links: null, own: false, stale: false, editing: false, failed: false };
