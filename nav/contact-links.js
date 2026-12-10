@@ -9,7 +9,6 @@
     { k: 'blog', btn: 'Blog or newsletter', lab: 'Blog or newsletter', ex: 'Ex: https://rileymoreno.com/blog', ico: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8"/>' },
     { k: 'portfolio', btn: 'Portfolio', lab: 'Portfolio or website', ex: 'Ex: https://rileymoreno.com', ico: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>' },
     { k: 'video', btn: 'Video intro', lab: 'Video intro', ex: 'Ex: a YouTube, Loom or Vimeo link', ico: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>' },
-    { k: 'testimonial', btn: 'Testimonials', lab: 'Testimonial link', ex: 'Ex: a link to what people say about your work', ico: '<path d="M4 5h16v11H9l-5 4z"/>' },
     { k: 'tipjar', btn: 'Tip jar', lab: 'Tip jar', ex: 'Ex: a Venmo, PayPal or Ko-fi link', ico: '<path d="M7 4h10M8 4v3a5 5 0 0 0-3 4.6V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.4A5 5 0 0 0 16 7V4"/><path d="M12 11v5M10 13.5h4"/>' }
   ];
   var S = { key: null, opts: {}, links: null, own: false, stale: false, editing: false, failed: false };
@@ -162,7 +161,7 @@
       return { kind: r.getAttribute('data-k'), value: r.querySelector('input').value.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim(), pub: out };
     }).filter(function (x) { return x.value; });
     var say = box.querySelector('.cwl-say'), buttons = box.querySelectorAll('[data-do=save],[data-do=cancel],[data-do=pub]');
-    var busy = function (on) { [].forEach.call(buttons, function (b) { b.style.visibility = on ? 'hidden' : ''; }); say.className = 'cwl-say' + (on ? ' cwl-upd' : ' cwl-bad'); };
+    var busy = function (on) { [].forEach.call(buttons, function (b) { if (b.getAttribute('data-do') === 'pub') b.style.visibility = on ? 'hidden' : ''; else b.style.display = on ? 'none' : ''; }); say.className = 'cwl-say' + (on ? ' cwl-upd' : ' cwl-bad'); };
     busy(true); say.textContent = 'Saving...';
     var key = S.key;
     var flip = function () { return S.opts.shown.set(on).then(function (ok) { if (!ok) throw new Error('x'); sw.setAttribute('data-was', String(on)); }); };
