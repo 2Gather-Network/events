@@ -913,7 +913,6 @@
     }
     function shownKinds(upto){
       var list = chosenList().filter(function(k, i){ return i <= upto || picksOf(k).length > 0; });
-      KINDS.forEach(function(k){ if (list.indexOf(k) === -1 && !chosen[k.label] && picksOf(k).length) list.push(k); });
       return list;
     }
     var ALL_CARE = { Ecological: 'All eco', Social: 'All social' };
@@ -1033,7 +1032,7 @@
         prog.textContent = k.label + ' · ' + (stepStage + 1) + ' of ' + n;
       }
       layout(); preview();
-      if (isPick && KINDS.some(function(k){ return picksOf(k).length; })) prev.style.display = '';
+      if (isPick && chosenList().some(function(k){ return picksOf(k).length; })) prev.style.display = '';
       foot.innerHTML = '';
       if (isPick) {
         foot.style.justifyContent = 'flex-end';
@@ -1051,7 +1050,8 @@
       get: function(){
         var j = parts.joys.get(), c = parts.cares.get();
         if (o.steps && !forOne) {
-          var jl = j ? j.split(';') : [];
+          var jl = (j ? j.split(';') : []).filter(function(x){ return !!chosen[kindOfTop(x.split(SEP)[0])]; });
+          if (!chosen['Eco/social cause']) c = '';
           chosenList().forEach(function(k){
             if (picksOf(k).length) return;
             if (k.key === 'joys') kindTops(k).forEach(function(t){ if (jl.indexOf(t) === -1) jl.push(t); });
@@ -1062,6 +1062,7 @@
         return { joys: j, skills: '', cares: c };
       },
       set: function(joys, skills, cares){
+        chosen = {};
         parts.joys.set([joys, skills].filter(Boolean).join(';')); parts.cares.set(cares);
         var jp = parts.joys.picks(), first = null;
         KINDS.forEach(function(k){ if (!first && k.key === 'joys' && jp.some(function(x){ return kindOfTop(x.split(SEP)[0]) === k.label; })) first = k.label; });
