@@ -264,7 +264,7 @@
     }
 
     secNew.appendChild(el('div', 'font-weight:800;font-size:15px;color:#1A2E42;margin-bottom:4px;', W.newHead || 'Send it for them'));
-    secNew.appendChild(el('p', 'font-size:13.5px;color:#2F3D4F;margin:0 0 10px;', W.newHelp || 'The same words, sent from 2Appear to one address.'));
+    if (W.newHelp) secNew.appendChild(el('p', 'font-size:13.5px;color:#2F3D4F;margin:0 0 10px;', W.newHelp));
     var first = el('input', FIELD); first.type = 'text'; first.placeholder = 'their first name'; first.maxLength = 40; first.setAttribute('aria-label', 'their first name');
     var last = el('input', FIELD); last.type = 'text'; last.placeholder = 'their last name (optional)'; last.maxLength = 60; last.setAttribute('aria-label', 'their last name (optional)');
     var mail = el('input', FIELD); mail.type = 'email'; mail.placeholder = 'their email address'; mail.setAttribute('aria-label', 'their email address');
