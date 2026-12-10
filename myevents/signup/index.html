@@ -64,6 +64,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
 .slot.paused{background:repeating-linear-gradient(45deg,#fff,#fff 6px,var(--grey) 6px,var(--grey) 12px);color:var(--muted);cursor:default;}
 .kind{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--brand);}
 .kind svg{width:17px;height:17px;stroke:var(--brand);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.days{margin:0 0 6px;}.item{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);}.item .nm{flex:1 1 200px;font-weight:700;font-size:15px;}.item .meta{flex:1 0 100%;order:3;font-size:13.5px;color:var(--soft);margin:0;}.item.other .nm{font-weight:400;color:var(--soft);}.quick{display:flex;gap:10px;padding:12px 0 0;border-top:1px solid var(--line);}.quick .fld{flex:1 1 auto;min-width:0;}
 .bring{margin:10px 0 0;padding:10px 12px;border:1.5px dashed var(--line);border-radius:12px;}
 .cal{overflow-x:auto;border:1.5px solid var(--line);border-radius:14px;}
 .cal table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px;}
@@ -105,7 +106,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   var me = '', real = '', tok = '', viewing = false;
   try { var m = CW.me(); me = m.known ? m.id : ''; viewing = !!m.viewing; real = String((CW.realMe && CW.realMe().id) || ''); } catch (e) {}
   try { tok = localStorage.getItem('cw-token') || ''; } catch (e) {}
-  var S = { sheet: null, title: '', err: '', msg: '', setup: false, f: { unit: 'day', n: 7, anchor: '' }, adding: false, last: null, pend: { spots: 1, cols: [] }, edit: null };
+  var S = { sheet: null, title: '', err: '', msg: '', setup: false, f: { unit: 'day', n: 7, anchor: '' }, adding: false, last: null, pend: { spots: 1, cols: [] }, edit: null, ev: null, day: '', said: '', mine: false, mytext: '', hosttext: '' };
   var W = document.querySelector('.wrap');
   function wait(on) { try { if (window.cwSaved) { cwSaved.mark(W, on); } } catch (e) {} }
   if (id) { var evUrl = '/event/?id=' + encodeURIComponent(id); $('crev').href = evUrl; $('back').href = evUrl; $('back').hidden = false; }
@@ -122,7 +123,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
     return fetch(GS + '?action=' + action + '&t=' + Date.now(), { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }, function (e) { wait(false); throw e; }).then(lapsed);
   }
   function refused(d) {
-    try { if (window.cwSaved) { cwSaved.drop('evsheet-' + id); cwSaved.drop('evtitle-' + id); } } catch (e) {}
+    try { if (window.cwSaved) { cwSaved.drop('evsheet-' + id); cwSaved.drop('evtitle-' + id); cwSaved.drop('evwhen-' + id); } } catch (e) {}
     S.sheet = null; S.err = d.error === 'signin' ? 'signin' : (d.error === 'notfound' ? 'notfound' : 'fail'); draw();
   }
   function ask() { return get('getEventSheet').then(function (d) { if (d && !d.ok) { refused(d); } return d; }); }
@@ -137,7 +138,23 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   }
   try { var ct = window.cwSaved && cwSaved.get('evtitle-' + id); if (ct) { S.title = String(ct); $('crev').textContent = S.title; } } catch (e) {}
   fetch(GS + '?action=getEventById&id=' + encodeURIComponent(id) + '&appearId=' + encodeURIComponent(me) + '&meToken=' + encodeURIComponent(tok) + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
-    .then(function (d) { var t = d && d.event && d.event.row && d.event.row.title; if (t) { S.title = String(t); $('crev').textContent = S.title; try { if (window.cwSaved) { cwSaved.put('evtitle-' + id, S.title); } } catch (e) {} draw(); } }).catch(function () {});
+    .then(function (d) { var r = d && d.event && d.event.row; if (r) { S.ev = { date: evDay(r.date), end: evDay(r.endDate), start: hm(r.startTime), stop: hm(r.endTime) }; try { if (window.cwSaved) { cwSaved.put('evwhen-' + id, S.ev); } } catch (e) {} draw(); } var t = r && r.title; if (t) { S.title = String(t); $('crev').textContent = S.title; try { if (window.cwSaved) { cwSaved.put('evtitle-' + id, S.title); } } catch (e) {} draw(); } }).catch(function () {});
+  function hm(v) { var m = String(v || '').match(/(?:T|^)(\d{1,2}):(\d{2})/); return m ? (m[1].length < 2 ? '0' : '') + m[1] + ':' + m[2] : ''; }
+  function evDay(v) { var m = String(v || '').match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : ''; }
+  function evWhen() {
+    var e = S.ev; if (!e || !e.date) return '';
+    function day(x) { return new Date(x + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
+    function clock(t) { return new Date(e.date + 'T' + t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+    var s = day(e.date); if (e.end && e.end > e.date) s += ' to ' + day(e.end);
+    if (e.start) { s += ' \u00b7 ' + clock(e.start); if (e.stop) s += ' - ' + clock(e.stop); try { s += ' ' + new Date(e.date + 'T' + e.start).toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop(); } catch (x) {} }
+    return s;
+  }
+  function prefill() {
+    var e = S.ev; if (!e || !e.date || S.f.anchor) return;
+    S.f.anchor = e.date;
+    if (e.end && e.end > e.date) S.f.n = Math.min(60, Math.round((new Date(e.end + 'T12:00:00') - new Date(e.date + 'T12:00:00')) / 86400000) + 1);
+  }
+  try { var ce = window.cwSaved && cwSaved.get('evwhen-' + id); if (ce) { S.ev = ce; } } catch (e) {}
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function makeCols(unit, n, anchor) {
     var out = [], base = /^\d{4}-\d{2}-\d{2}$/.test(anchor) ? new Date(anchor + 'T12:00:00') : null;
@@ -158,34 +175,58 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
     if (S.err === 'fail') { a.innerHTML = '<div class="cw-card"><p class="cw-fq">The sheet did not load</p><p class="cw-fhelp">Refresh to try again.</p></div>'; return; }
     if (!d) return;
     h += '<div class="cw-card"><h2 style="margin:0 0 6px;font-size:26px;font-weight:800">' + esc(S.title || 'Sign-up sheet') + '</h2>';
+    if (evWhen()) h += '<p class="cw-fhelp" style="font-size:15px">' + esc(evWhen()) + '</p>';
     if (S.msg) h += '<div class="cw-status butter" style="margin:8px 0">' + esc(S.msg) + '</div>';
     if (viewing) h += '<div class="cw-status grey" style="margin:8px 0">You are viewing as someone. You can look but not take or give back a spot.</div>';
     var done = 0, total = 0;
     d.needs.forEach(function (n) { d.cols.forEach(function (c) { if (n.cols.indexOf(c) > -1) { total += n.spots; done += Math.min(n.spots, taken(n, c)); } }); });
     if (d.needs.length) h += '<p class="cw-fq">' + done + ' of ' + total + ' spots filled</p>';
-    if (d.host) h += '<div class="row" style="margin:8px 0"><button type="button" class="cw-btn ghost sm" data-act="setup">' + (S.setup ? 'Close set up' : (d.set ? 'Change columns' : 'Set up')) + '</button><button type="button" class="cw-btn solid sm" data-act="addneed">Add a need</button></div>';
-    if (d.host) h += '<p class="cw-fq" style="margin-top:12px">Can participants add needs?</p><p class="cw-fhelp">People registered for this event or holding a spot.</p><div class="cw-fchips">' + chip(d.peopleAdd ? 'on' : '', 'people', '1', 'Yes') + chip(d.peopleAdd ? '' : 'on', 'people', '0', 'No') + '</div>';
-    if (!d.host && d.mayAdd && d.cols.length) h += '<div class="row" style="margin:8px 0"><button type="button" class="cw-btn solid sm" data-act="addneed">Add a need</button></div>';
+    if (d.host) h += '<div class="row" style="margin:8px 0"><button type="button" class="cw-btn ghost sm" data-act="setup">' + (S.setup ? 'Close set up' : (d.set ? 'Change dates' : 'Set up')) + '</button><button type="button" class="cw-btn ghost sm" data-act="addneed">Add a need</button></div>';
+    if (d.host) h += '<p class="cw-fq" style="margin-top:12px">Can participants add needs?</p><p class="cw-fhelp">People registered for this event or holding a spot.</p><div class="cw-fchips">' + chip(d.peopleAdd ? 'on' : '', 'people', '1', 'Yes') + chip(!d.peopleAdd && S.said === '0' ? 'on' : '', 'people', '0', 'No') + '</div>';
+    if (!d.host && d.mayAdd && d.cols.length) h += '<div class="row" style="margin:8px 0"><button type="button" class="cw-btn ghost sm" data-act="addneed">Add a need</button></div>';
     h += '</div>';
     var canAdd = d.host || (d.mayAdd && d.cols.length);
-    if (d.host && (S.setup || !d.set)) h += setupCard(d);
+    if (d.host && (S.setup || !d.set)) { if (!d.set) prefill(); h += setupCard(d); }
     if (canAdd && S.adding) h += addCard(d);
     if (!d.needs.length && !S.adding) h += '<div class="cw-card"><p class="cw-fhelp" style="margin:0">' + (canAdd ? 'No needs yet. Press Add a need.' : 'The host has not added anything to sign up for yet.') + '</p></div>';
     if (d.owner === false && d.needs.length && !viewing) h += '<div class="cw-card"><p class="cw-fhelp" style="margin:0">The host sees your name when you take a spot.</p></div>';
-    d.needs.forEach(function (n) {
-      h += '<div class="need"><div class="top"><span class="nm">' + esc(n.title) + '</span><span class="cw-chip">' + esc(n.kind) + '</span>' + (d.host || (d.mayAdd && n.added) ? '<button type="button" class="cw-btn ghost sm" data-act="rm" data-v="' + esc(n.id) + '">Remove</button>' : '') + '</div>';
-      if (n.detail) h += '<p class="meta">' + esc(n.detail) + '</p>';
-      h += '<div class="slots">' + n.cols.map(function (c) {
-        var mine = n.mine[c], t = taken(n, c), pz = d.paused.indexOf(c) > -1, full = t >= n.spots;
-        var cls = pz ? 'paused' : (mine ? 'mine' : (full ? 'full' : '')), sub = pz ? 'Paused' : (mine ? "You're in" : (full ? 'Full' : (n.spots - t) + ' open'));
-        return '<button type="button" class="slot ' + cls + '"' + (pz || (full && !mine) || viewing ? ' disabled' : '') + ' data-act="slot" data-n="' + esc(n.id) + '" data-c="' + esc(c) + '">' + esc(c) + '<small>' + sub + '</small>' + ((n.names && n.names[c]) || []).map(function (x) { return '<em>' + esc(x) + '</em>'; }).join('') + '</button>';
-      }).join('') + '</div>';
-      if (Object.keys(n.mine).length) h += '<p class="cw-fhelp" style="margin:8px 0 0">Tap a spot again to give it back. It opens for someone else.</p>';
-      h += '</div>';
-    });
+    if (d.cols.length && (d.needs.length || canAdd)) h += dayCard(d, canAdd);
     a.innerHTML = h;
     if (canAdd && S.adding) mountAdd();
     try { if (window.cwSaved) { cwSaved.remark(W); } } catch (e) {}
+  }
+  function short(c) { var m = String(c).match(/^(\w{3}) \w{3} (\d+)$/); return m ? m[1] + ' ' + m[2] : c; }
+  function qbox(id, act, val) { return '<div class="quick"><input class="fld" id="' + id + '" maxlength="80" aria-label="Item" placeholder="Ex: salad for the potluck" value="' + esc(val) + '"><button type="button" class="cw-btn solid sm" data-act="' + act + '">Add</button></div>'; }
+  function dayCard(d, canAdd) {
+    if (d.cols.indexOf(S.day) < 0) S.day = d.cols[0];
+    var c = S.day, pz = d.paused.indexOf(c) > -1, h = '<div class="cw-card"><div class="cw-fchips days">' + d.cols.map(function (x) { return chip(x === c ? 'on' : '', 'day', x, short(x)); }).join('') + '</div>', mineAny = false;
+    d.needs.forEach(function (n) {
+      if (n.cols.indexOf(c) < 0) return;
+      var mine = n.mine[c], t = taken(n, c), full = t >= n.spots, word = n.kind === 'Thing' ? "I'll bring this" : "I'll do this";
+      var label = pz ? 'Paused' : (mine ? "You're in" : (full ? 'Full' : word));
+      if (mine) mineAny = true;
+      h += '<div class="item"><span class="nm">' + esc(n.title) + '</span>' + (n.spots > 1 && !pz && !full ? '<span class="cw-fhelp" style="margin:0">' + (n.spots - t) + ' open</span>' : '') +
+        '<button type="button" class="cw-btn ' + (mine ? 'solid' : 'ghost') + ' sm"' + (pz || (full && !mine) || viewing ? ' disabled' : '') + ' data-act="slot" data-n="' + esc(n.id) + '" data-c="' + esc(c) + '">' + label + '</button>' +
+        (d.host || (d.mayAdd && n.added) ? '<button type="button" class="cw-btn sm" data-act="rm" data-v="' + esc(n.id) + '">Remove</button>' : '') +
+        (n.detail ? '<p class="meta">' + esc(n.detail) + '</p>' : '') +
+        (((n.names && n.names[c]) || []).length ? '<p class="meta">' + n.names[c].map(esc).join(', ') + '</p>' : '') + '</div>';
+    });
+    if (canAdd && !pz && !viewing) {
+      h += '<div class="item other"><span class="nm">Something else</span><button type="button" class="cw-btn ghost sm" data-act="mine">Add what I\'ll bring</button></div>';
+      if (S.mine) h += qbox('qm', 'mineadd', S.mytext);
+    }
+    if (d.host && !viewing && !S.mine) h += qbox('qh', 'hostadd', S.hosttext);
+    if (mineAny) h += '<p class="cw-fhelp" style="margin:10px 0 0">Tap a spot again to give it back. It opens for someone else.</p>';
+    return h + '</div>';
+  }
+  function quickAdd(title, take) {
+    var c = S.day; S.msg = ''; wait(true);
+    send('saveEventNeed', { title: title, kind: 'Thing', spots: 1, cols: [c] }).then(function (j) {
+      if (!j || !j.ok) { S.msg = 'That did not save. Try again.'; return load(true); }
+      if (take) { S.mine = false; S.mytext = ''; } else { S.hosttext = ''; }
+      if (!take) { S.msg = 'Added to the sheet.'; return load(true); }
+      return send('takeEventSpot', { needId: j.id, col: c }).then(function (k) { S.msg = k && k.ok ? "You're in." : 'That did not save. Try again.'; return load(true); });
+    }).catch(function () { S.msg = 'That did not save. Try again.'; return load(true); });
   }
   function setupCard(d) {
     var f = S.f;
@@ -197,7 +238,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   }
   function addCard(d) {
     if (!d.cols.length) return '<div class="cw-card"><p class="cw-fhelp" style="margin:0">Set up the columns first.</p></div>';
-    if (!S.last) return '<div class="cw-card"><h3 style="margin:0 0 8px">Add a need</h3><p class="cw-fhelp">These are the same steps as sharing what you are seeking. The card is kept as a draft, not shared with the network.</p><div id="addroot"></div></div>';
+    if (!S.last) return '<div class="cw-card"><h3 style="margin:0 0 8px">Add a need</h3><p class="cw-fhelp">The card is kept as a draft, not shared with the network.</p><div id="addroot"></div></div>';
     var p = S.pend;
     return '<div class="cw-card"><h3 style="margin:0 0 8px">' + esc(S.last.title) + '</h3><p class="cw-fq">How many people for each time?</p><input class="fld" id="sp" type="number" min="1" max="50" value="' + p.spots + '" style="max-width:120px">' +
       '<p class="cw-fq" style="margin-top:10px">Which times?</p><div class="cw-fchips">' + chip(p.cols.length === d.cols.length ? 'on' : '', 'allcols', '1', 'All') + d.cols.map(function (c) { return chip(p.cols.indexOf(c) > -1 ? 'on' : '', 'pcol', c, c); }).join('') + '</div>' +
@@ -218,14 +259,23 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act]'); if (!t) return;
     var a = t.getAttribute('data-act'), v = t.getAttribute('data-v'), d = S.sheet;
-    if (a === 'setup') { S.setup = !S.setup; if (d && d.cols.length && S.setup) { S.f.n = d.cols.length; S.f.unit = d.unit; S.f.anchor = d.anchor; } draw(); return; }
+    if (a === 'setup') { S.setup = !S.setup; if (d && d.cols.length && S.setup) { S.f.n = d.cols.length; S.f.unit = d.unit; S.f.anchor = d.anchor; } if (S.setup) prefill(); draw(); return; }
     if (a === 'addneed') { S.adding = true; S.last = null; S.setup = false; draw(); return; }
-    if (a === 'people') { if (!!d.peopleAdd === (v === '1')) return; wait(true); send('saveEventSheet', { peopleAdd: v }).then(function (j) { S.msg = j && j.ok ? 'Saved.' : 'That did not save. Try again.'; return load(true); }); return; }
+    if (a === 'day') { S.day = v; S.mine = false; draw(); return; }
+    if (a === 'mine') { S.mine = !S.mine; draw(); var qm = $('qm'); if (qm) qm.focus(); return; }
+    if (a === 'mineadd' || a === 'hostadd') { var q = $(a === 'mineadd' ? 'qm' : 'qh'), title = q ? q.value.trim() : ''; if (!title) { if (q) q.focus(); return; } quickAdd(title, a === 'mineadd'); return; }
+    if (a === 'people') { S.said = v; if (!!d.peopleAdd === (v === '1')) { draw(); return; } wait(true); send('saveEventSheet', { peopleAdd: v }).then(function (j) { S.msg = j && j.ok ? 'Saved.' : 'That did not save. Try again.'; return load(true); }); return; }
     if (a === 'cancel') { S.adding = false; S.last = null; draw(); return; }
     if (a === 'unit') { S.f.unit = v; var fn = $('fn'), fa = $('fa'); if (fn) S.f.n = +fn.value || 7; if (fa) S.f.anchor = fa.value; draw(); return; }
     if (a === 'savecols') {
       S.f.n = Math.max(1, Math.min(60, +$('fn').value || 7)); S.f.anchor = $('fa').value || '';
-      wait(true); send('saveEventSheet', { unit: S.f.unit, anchor: S.f.anchor, cols: makeCols(S.f.unit, S.f.n, S.f.anchor), paused: [] }).then(function (j) { S.msg = j && j.ok ? 'Saved.' : 'That did not save. Try again.'; S.setup = false; return load(true); }); return;
+      var nc = makeCols(S.f.unit, S.f.n, S.f.anchor);
+      var lost = d.needs.filter(function (x) { return !x.cols.some(function (c) { return nc.indexOf(c) > -1; }); });
+      wait(true); send('saveEventSheet', { unit: S.f.unit, anchor: S.f.anchor, cols: nc, paused: [] }).then(function (j) {
+        S.msg = j && j.ok ? 'Saved.' : 'That did not save. Try again.'; S.setup = false;
+        if (!j || !j.ok) return load(true);
+                return lost.reduce(function (p, x) { return p.then(function () { return send('saveEventNeed', { needId: x.id, title: x.title, kind: x.kind, spots: x.spots, cols: nc, detail: x.detail, postId: x.postId }); }); }, Promise.resolve()).then(function () { return load(true); });
+      }); return;
     }
     if (a === 'pause') { var np = d.paused.indexOf(v) > -1 ? d.paused.filter(function (x) { return x !== v; }) : d.paused.concat([v]); wait(true); send('saveEventSheet', { unit: d.unit, anchor: d.anchor, cols: d.cols, paused: np }).then(function () { return load(true); }); return; }
     if (a === 'allcols') { var all = S.pend.cols.length === d.cols.length; S.pend.cols = all ? [] : d.cols.slice(); var sp = $('sp'); if (sp) S.pend.spots = +sp.value || 1; draw(); return; }
@@ -250,6 +300,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
       }).catch(function () { S.msg = 'That did not save. Try again.'; return load(true); });
     }
   });
+  document.addEventListener('input', function (e) { if (e.target.id === 'qm') S.mytext = e.target.value; if (e.target.id === 'qh') S.hosttext = e.target.value; });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || (e.target.id !== 'qm' && e.target.id !== 'qh')) return; e.preventDefault(); var b = e.target.parentNode.querySelector('button'); if (b && !b.hasAttribute('data-sc-hid')) b.click(); });
   if (me) load(); else draw();
 })();
 </script>
