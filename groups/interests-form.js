@@ -85,14 +85,6 @@
   };
   var SECTORS = ['Aerospace', 'Agriculture and Food', 'Arts and Entertainment', 'Building and Construction', 'Ecology and Nature', 'Education and Learning', 'Energy and Utilities', 'Financial', 'Government and Policy', 'Hospitality', 'Manufacturing', 'Media', 'Medical', 'Real Estate', 'Retail', 'Security and Defense', 'Technology', 'Telecommunications', 'Transportation', 'Wellness and Fitness'];
   var SECTOR_KEYS = SECTORS.map(function(x){ return 'Professional › ' + x; });
-  var CATS_TEST = (function(){
-    try {
-      var q = new URLSearchParams(location.search).get('catstest');
-      if (q === '1') localStorage.setItem('cw-test-cats', '1');
-      else if (q === '0') localStorage.removeItem('cw-test-cats');
-      return localStorage.getItem('cw-test-cats') === '1';
-    } catch (e) { return false; }
-  })();
   function areaOfTop(name){
     name = String(name || '').trim();
     if (name === 'Personal Care') name = 'Personal Care & Beauty';
@@ -885,7 +877,7 @@
       s.noFind = true;
       s.meId = meIdFor;
       s.steps = !!o.steps;
-      s.flat = CATS_TEST && !forOne && !!o.steps && s.key === 'joys';
+      s.flat = !forOne && !!o.steps && s.key === 'joys';
       parts[s.key] = makePicker(body, s, chip, preview, !!o.kindPills);
     });
     if (nm) nm.addEventListener('input', preview);
