@@ -20,6 +20,16 @@
     for (var i = 0; i < v.length; i++) { h = ((h * 33) ^ v.charCodeAt(i)) >>> 0; }
     return ('000000' + h.toString(36)).slice(-6);
   }
+  window.cwNameFill = function(firstId, lastId){
+    return function(name){
+      var parts = String(name || '').split(/\s+/);
+      [[firstId, parts[0] || ''], [lastId, parts.slice(1).join(' ')]].forEach(function(x){
+        var f = document.getElementById(x[0]);
+        if (!f || (f.value && f.value !== f.getAttribute('data-auto'))) return;
+        f.value = x[1]; f.setAttribute('data-auto', x[1]);
+      });
+    };
+  };
   window.cwInviteEveryone = function(o){
     var wrap = el('div', ''), name = String((o.from && o.from.name) || ''), source = String((o.from && o.from.groupId) || '');
     var BTN = PILL + 'font-size:14px;padding:10px 18px;';
@@ -125,7 +135,8 @@
       list.innerHTML = '';
       if (!ALL) return;
       var q = String((SB ? sought : find.value) || '').trim().toLowerCase();
-      if ((o.peopleOnly || o.pick) && !q) { netSay.textContent = ''; return; }
+      var none = (!SB && o.peopleOnly) ? o.onNone : null;
+      if ((o.peopleOnly || o.pick) && !q) { netSay.textContent = ''; if (none) none(''); return; }
       var matches = ALL.filter(function(p){ return !q || String(p.name || '').toLowerCase().indexOf(q) > -1; });
       matches.slice(0, 10).forEach(function(p){
         var row = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #DDE4EE;');
@@ -196,6 +207,11 @@
       }
       if (SB && !matches.length && o.onNone) o.onNone(sought);
       if (!list.firstChild) netSay.textContent = (ALL.length || o.peopleOnly || o.pick) ? '' : 'You have not bookmarked anyone yet. Open somebody’s profile and press Bookmark, and they will show up here.';
+      if (none) {
+        var missed = q.length >= 2 && !matches.length;
+        if (missed) netSay.textContent = 'Enter their email address below.';
+        none(missed ? String(find.value || '').trim() : '');
+      }
     }
     function pickRow(p, row){
       if (p.done) { row.appendChild(el('span', 'font-size:13px;color:#2F3D4F;', p.done)); list.appendChild(row); return; }
@@ -236,6 +252,7 @@
         .then(function(d){
           loading = false;
           if (_people) {
+            if (!d || d.status !== 'ok') throw new Error('no list');
             ALL = ((d && d.people) || []).map(function(p){ return { code: p.person, name: p.name || 'Someone' }; });
             busy(false); find.style.display = ''; draw(); return;
           }
