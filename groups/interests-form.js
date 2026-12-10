@@ -194,7 +194,7 @@
     }
     function pill(text, isOn, fn){
       var c = document.createElement('div'); c.className = chip + ' cwpk' + (isOn ? ' on' : '') + (text === 'Select all' ? ' cwpk-all' : '');
-      c.textContent = (isOn ? '✓ ' : '') + text;
+      c.textContent = text;
       c.addEventListener('click', fn);
       return c;
     }
@@ -451,7 +451,6 @@
         h.textContent = n.name;
         h.addEventListener('click', function(){
           openN[n.name] = !openN[n.name];
-          if (openN[n.name] && !on[n.name] && !under(n.name)) { mark(n.name); onChange(); }
           draw();
         });
         heads.appendChild(h);
@@ -469,15 +468,19 @@
         sq.style.cssText = 'width:100%;box-sizing:border-box;margin:0 0 8px;';
         cats.appendChild(sq);
         var r = el('div', 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;');
-        r.appendChild(pill(ANY_LABEL[n.name] || ('All of ' + n.name), !!on[n.name], function(){
-          if (on[n.name]) unmark(n.name); else { mark(n.name); order.slice().forEach(function(x){ if (x.indexOf(n.name + SEP) === 0) unmark(x); }); }
+        var kidKeys = n.kids.map(function(kd){ return n.name + SEP + kd.name; });
+        var allOn = !!on[n.name] || (kidKeys.length > 0 && kidKeys.every(function(k){ return !!on[k]; }));
+        r.appendChild(pill(ANY_LABEL[n.name] || ('All of ' + n.name), allOn, function(){
+          order.slice().forEach(function(x){ if (x.indexOf(n.name + SEP) === 0) unmark(x); });
+          if (allOn) unmark(n.name); else mark(n.name);
           draw(); onChange();
         }));
         n.kids.forEach(function(kd){
           var key = n.name + SEP + kd.name;
-          r.appendChild(pill(kd.name, !!on[key], function(){
-            if (on[key]) unmark(key); else mark(key);
-            if (under(n.name)) unmark(n.name); else mark(n.name);
+          r.appendChild(pill(kd.name, !!on[n.name] || !!on[key], function(){
+            if (on[n.name]) { unmark(n.name); kidKeys.forEach(function(k){ if (k !== key) mark(k); }); }
+            else if (on[key]) unmark(key);
+            else mark(key);
             draw(); onChange();
           }));
         });
@@ -525,7 +528,7 @@
         var key = n.path.join(SEP);
         var c = document.createElement('div'); c.className = chip + (on[key] ? ' on' : '');
         c.style.cssText = 'display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.2;';
-        c.appendChild(el('span', '', (on[key] ? '✓ ' : '') + n.name));
+        c.appendChild(el('span', '', n.name));
         if (n.path.length > 1) c.appendChild(el('span', 'font-size:11px;font-weight:500;color:var(--muted,#6B7A8D);margin-top:2px;', n.path.slice(0, -1).join(SEP)));
         c.addEventListener('click', function(){ pickHit(n); });
         found.appendChild(c);
@@ -794,7 +797,7 @@
       hits.slice(0, 30).forEach(function(h){
         var c = document.createElement('div'); c.className = chip + (h.on ? ' on' : '');
         c.style.cssText = 'display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.2;cursor:pointer;';
-        c.appendChild(el('span', '', (h.on ? '\u2713 ' : '') + h.name));
+        c.appendChild(el('span', '', h.name));
         c.appendChild(el('span', 'font-size:11px;font-weight:500;color:var(--muted,#6B7A8D);margin-top:2px;', h.kind + (h.path.length > 1 ? ' \u203a ' + h.path.slice(0, -1).join(SEP) : '')));
         c.addEventListener('click', function(){ h.toggle(); });
         found.appendChild(c);
@@ -909,7 +912,7 @@
       return k.key === 'joys' ? all.filter(function(x){ return kindOfTop(x.split(SEP)[0]) === k.label; }) : all;
     }
     function shownKinds(upto){
-      var list = chosenList().filter(function(k, i){ return i <= upto; });
+      var list = chosenList().filter(function(k, i){ return i <= upto || picksOf(k).length > 0; });
       KINDS.forEach(function(k){ if (list.indexOf(k) === -1 && !chosen[k.label] && picksOf(k).length) list.push(k); });
       return list;
     }
@@ -1030,6 +1033,7 @@
         prog.textContent = k.label + ' · ' + (stepStage + 1) + ' of ' + n;
       }
       layout(); preview();
+      if (isPick && KINDS.some(function(k){ return picksOf(k).length; })) prev.style.display = '';
       foot.innerHTML = '';
       if (isPick) {
         foot.style.justifyContent = 'flex-end';
