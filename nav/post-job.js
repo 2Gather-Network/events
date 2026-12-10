@@ -58,8 +58,8 @@
     J.mgr = J.mgr || {};
     var S = { step: E ? 7 : 0, note: '', busy: false, done: false, draft: false, q: {} };
     var box = null, placeNode = null, picker = null, P = null, asked = false, SK = null, skAsked = false, CATS = null;
-    var picked = (E ? ((E.categories && E.categories.length ? E.categories : [E.category]) || []) : []).map(String).filter(Boolean), openKind = '';
-    var KINDS = o.cat.kinds, catKind = o.cat.kind, catName = o.cat.name;
+    var picked = (E ? ((E.categories && E.categories.length ? E.categories : [E.category]) || []) : []).map(String).filter(Boolean);
+    var catName = o.cat.name;
     var sub = String(o.sub || (E && E.sub) || 'Job');
     function chips(key, opts, one, q) {
       return '<div class="cw-fchips">' + opts.map(function (v) {
@@ -100,13 +100,11 @@
     function catHtml() {
       var t = '<p class="pj-l">Which categories fit?</p><p class="cw-fhelp" style="margin:0 0 10px">Pick any that fit.</p>';
       if (CATS === null) return t + '<p class="cw-savestat cwa-wait" style="margin:0">Loading information...</p>';
-      var top = CATS.map(function (c) { return c.label; }), q = String(S.q.cats || '').toLowerCase().trim();
-      var open = openKind || (picked.length ? catKind(picked[0]) : '');
-      var extra = picked.filter(function (c) { return top.indexOf(c) < 0; });
-      return t + '<div class="cw-search" style="max-width:none;margin:0 0 12px"><input data-q="cats" placeholder="Search categories" autocomplete="off" value="' + esc(S.q.cats || '') + '"></div><div class="cw-fchips" style="margin:0 0 14px">' + KINDS.map(function (k) { var n = picked.filter(function (c) { return top.indexOf(c) > -1 && catKind(c) === k; }).length; return '<button type="button" class="cw-fchip' + (open === k ? ' on' : '') + '" data-pj="kind" data-v="' + k + '">' + k + (n ? ' (' + n + ')' : '') + '</button>'; }).join('') + '</div><div class="cw-fchips">' + extra.concat(top).map(function (v) {
-        var on = picked.indexOf(v) > -1, kd = top.indexOf(v) > -1 ? catKind(v) : '', em = (CATS.filter(function (c) { return c.label === v; })[0] || {}).emoji || '';
-        var show = q ? v.toLowerCase().indexOf(q) > -1 : (!kd || kd === open);
-        return '<button type="button" class="cw-fchip' + (on ? ' on' : '') + '" data-pj="cat" data-v="' + esc(v) + '" data-find="cats" data-kind="' + kd + '"' + (show ? '' : ' style="display:none"') + '>' + (em ? '<span aria-hidden="true">' + esc(em) + '</span>' : '') + esc(v) + '</button>';
+      var q = String(S.q.cats || '').toLowerCase().trim();
+      var top = CATS.map(function (c) { return c.label; }), extra = picked.filter(function (c) { return top.indexOf(c) < 0; });
+      return t + '<div class="cw-search" style="max-width:none;margin:0 0 12px"><input data-q="cats" placeholder="Search categories" autocomplete="off" value="' + esc(S.q.cats || '') + '"></div><div class="cw-fchips">' + extra.concat(top).map(function (v) {
+        var on = picked.indexOf(v) > -1, em = (CATS.filter(function (c) { return c.label === v; })[0] || {}).emoji || '';
+        return '<button type="button" class="cw-fchip' + (on ? ' on' : '') + '" data-pj="cat" data-v="' + esc(v) + '" data-find="cats"' + (!q || v.toLowerCase().indexOf(q) > -1 ? '' : ' style="display:none"') + '>' + (em ? '<span aria-hidden="true">' + esc(em) + '</span>' : '') + esc(v) + '</button>';
       }).join('') + '</div>';
     }
     function catLine() { return picked.length ? '<b>' + (picked.length > 1 ? 'Categories' : 'Category') + ':</b> ' + esc(picked.join(', ')) : ''; }
@@ -212,7 +210,7 @@
         if (t.id === 'pj-skill') showSkills();
         if (t.getAttribute('data-f') === 'mgr.name') showPeople();
         var q = t.getAttribute('data-q');
-        if (q) { S.q[q] = t.value; var v = t.value.toLowerCase().trim(), open = openKind || (picked.length ? catKind(picked[0]) : ''); Array.prototype.forEach.call(box.querySelectorAll('[data-find="' + q + '"]'), function (c) { var kd = c.getAttribute('data-kind'), hit = c.getAttribute('data-v').toLowerCase().indexOf(v) > -1, show = q === 'cats' ? (v ? hit : !kd || kd === open) : c.classList.contains('on') || hit; c.style.display = show ? '' : 'none'; }); }
+        if (q) { S.q[q] = t.value; var v = t.value.toLowerCase().trim(); Array.prototype.forEach.call(box.querySelectorAll('[data-find="' + q + '"]'), function (c) { var hit = c.getAttribute('data-v').toLowerCase().indexOf(v) > -1, show = q === 'cats' ? hit : c.classList.contains('on') || hit; c.style.display = show ? '' : 'none'; }); }
       });
       box.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute && t.getAttribute('data-c2h')) { J.c2h = !!t.checked; t.setAttribute('aria-checked', t.checked ? 'true' : 'false'); return; } });
       box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pj-skill') { e.preventDefault(); addSkill(); draw(); var i = box.querySelector('#pj-skill'); if (i) i.focus(); } });
@@ -226,7 +224,6 @@
         if (a === 'one') J[k] = J[k] === v ? '' : v;
         else if (a === 'many') { var i = J[k].indexOf(v); if (i > -1) J[k].splice(i, 1); else J[k].push(v); }
         else if (a === 'person') J.mgr.name = v;
-        else if (a === 'kind') { openKind = v; S.q.cats = ''; }
         else if (a === 'cat') { var ci = picked.indexOf(v); if (ci > -1) picked.splice(ci, 1); else if (picked.length < 6) picked.push(v); }
         else if (a === 'skill') { if (J.skills.length < 20 && J.skills.indexOf(v) < 0) J.skills.push(v); var si = box.querySelector('#pj-skill'); if (si) si.value = ''; draw(); var sf = box.querySelector('#pj-skill'); if (sf) sf.focus(); return; }
         else if (a === 'other') J.other = !J.other;
