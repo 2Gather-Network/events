@@ -62,7 +62,7 @@
       });
     }
   };
-  var ANY_LABEL = { Ecological: 'Any eco cause', Social: 'Any social cause' };
+  var ANY_LABEL = { Ecological: 'Select all', Social: 'Select all' };
   var SECTIONS = [
     { key: 'joys', title: 'Interests', head: 'Recreational, personal and professional', sub: '', own: 'Something else?' },
     { key: 'cares', title: 'Interests', head: 'Eco/Social Causes', sub: '', own: 'Something else under Eco/Social Causes?' }
@@ -193,7 +193,7 @@
       return list;
     }
     function pill(text, isOn, fn){
-      var c = document.createElement('div'); c.className = chip + ' cwpk' + (isOn ? ' on' : '') + ((text === 'Select all' || /^Any (eco|social) cause$/.test(text)) ? ' cwpk-all' : '');
+      var c = document.createElement('div'); c.className = chip + ' cwpk' + (isOn ? ' on' : '') + (text === 'Select all' ? ' cwpk-all' : '');
       c.textContent = (isOn ? '✓ ' : '') + text;
       c.addEventListener('click', fn);
       return c;
