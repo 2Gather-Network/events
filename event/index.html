@@ -132,6 +132,13 @@
     html.cw-look2 #cw-head-menu { order:5; align-self:flex-end; }
     #cw-head-menu a, #cw-head-menu button { display:flex; align-items:center; gap:12px; width:100%; box-sizing:border-box; padding:9px 14px; background:none; border:0; font:inherit; font-size:14.5px; color:#1F699E; text-decoration:none; text-align:left; cursor:pointer; }
     #cw-head-menu a:hover, #cw-head-menu button:hover { background:#F3F7FB; }
+    #cw-head-menu .cw-hm-ask { margin:0; padding:10px 14px; font-size:14.5px; color:#1A2E42; }
+    #cw-head-menu .cw-hm-yn { display:flex; gap:10px; padding:2px 14px 10px; }
+    #cw-head-menu .cw-hm-yn button { width:auto; justify-content:center; padding:8px 20px; border:1.5px solid #1F699E; border-radius:24px; }
+    #cw-head-menu .cw-hm-yn button[data-k="docon"] { background:#1F699E; color:#fff; }
+    #cw-head-menu .cw-hm-say { margin:0; padding:6px 14px 10px; font-size:13.5px; color:#1A2E42; }
+    #cw-head-menu .cw-hm-upd { color:#1F699E; animation:cwhmb 1.6s ease-in-out infinite; }
+    @keyframes cwhmb { 50% { opacity:.35; } }
     #cw-head-menu .cw-hm-ic { width:30px; height:30px; border-radius:50%; background:#1F699E; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; }
     html.cw-is-host #cwh-acts, html.cw-is-host #ev-dup-head { display:none !important; }
     .cw-dt-edit { display:none; align-items:center; justify-content:center; flex:0 0 auto; width:36px; height:36px; box-sizing:border-box; background:#fff; border:1.5px solid #1F699E; border-radius:50%; padding:0; cursor:pointer; }
@@ -553,7 +560,7 @@ function cwSheetPaint() {
   var d = _sheetKnown[id];
   var host = !!(d && d.owner) || !!(_evRoleKnown && _evRoleKnown.id === eid && _evRoleKnown.hosts);
   var made = !!(d && (d.set || (d.needs && d.needs.length)));
-  var label = !d || _currentEv.cancelled ? '' : (host ? (made ? 'Sign-up sheet' : 'Add a sign-up sheet') : (d.needs && d.needs.length ? 'Sign-up sheet' : ''));
+  var label = !d || d.off || _currentEv.cancelled ? '' : (host ? (made ? 'Sign-up sheet' : 'Add a sign-up sheet') : (d.needs && d.needs.length ? 'Sign-up sheet' : ''));
   b.href = '/myevents/signup/?id=' + encodeURIComponent(id);
   l.textContent = label;
   b.style.display = label ? '' : 'none';
@@ -951,14 +958,89 @@ function cwHeadMenu(btn) {
     var gUrl = "https://2appear.network/groups/create/?fromEvent=" + encodeURIComponent(evg.id) + "&ok=1&t=" + encodeURIComponent(String(evg.title || "").slice(0, 120));
     html += '<a role="menuitem" href="' + gUrl + '">' + grp + 'Start a group</a>';
   }
+  html += cwExtraItems(ic);
   m.innerHTML = html;
   m.onclick = function (e) {
     var b = e.target.closest("button[data-k]"); if (!b) return;
+    var k = b.getAttribute("data-k");
+    if (k !== "edit" && k !== "dup") { e.stopPropagation(); cwExtraTap(k, m, b); return; }
     m.hidden = true; if (btn) btn.setAttribute("aria-expanded", "false");
-    if (b.getAttribute("data-k") === "edit") openEditDirect(); else cwDuplicate();
+    if (k === "edit") openEditDirect(); else cwDuplicate();
   };
   m.hidden = false;
   if (btn) btn.setAttribute("aria-expanded", "true");
+}
+function cwSheetId() {
+  var eid = String(_currentEv.id);
+  return (_currentEv.seriesId && eid.indexOf('recurring-') === 0) ? String(_currentEv.seriesId) : eid;
+}
+function cwExtraItems(ic) {
+  if (!_currentEv || _currentEv.cancelled || !_notesHostView()) return '';
+  var viewing = false;
+  try { viewing = !!CW.me().viewing; } catch (e) {}
+  if (viewing) return '';
+  var list = ic('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h6"/>');
+  var doc = ic('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>');
+  var d = _sheetKnown[cwSheetId()], html = '';
+  var item = function (k, icon, words) { return '<button type="button" role="menuitem" data-k="' + k + '">' + icon + words + '</button>'; };
+  if (d) html += (!d.off && (d.set || (d.needs && d.needs.length))) ? item('sheetoff', list, 'Turn off sign up sheet') : item('sheeton', list, 'Add sign up sheet');
+  html += _currentEv.sharedNotesEnabled ? item('docoff', doc, 'Turn off shared doc') : item('docask', doc, 'Add shared doc');
+  return html;
+}
+function cwExtraPost(action, body) {
+  var me = '', tok = '';
+  try { me = getMemberId() || ''; tok = localStorage.getItem('cw-token') || ''; } catch (e) {}
+  body.appearId = me; body.meToken = tok; body.realMe = '';
+  return fetch(GS_URL + '?action=' + action + '&t=' + Date.now(), { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); });
+}
+function cwExtraWait(m, words, cls) {
+  var p = m.querySelector('.cw-hm-say') || m.appendChild(document.createElement('p'));
+  p.className = 'cw-hm-say' + (cls ? ' ' + cls : ''); p.setAttribute('role', 'status'); p.textContent = words;
+}
+function cwExtraDoc(on) {
+  _currentEv.sharedNotesEnabled = on;
+  var row = _evSavedGet('ev-one-' + String(_currentEv.id));
+  if (row) { row.sharedNotesEnabled = on; _evSavedPut('ev-one-' + String(_currentEv.id), row); }
+  window._notesGot = null;
+  render(_currentEv);
+}
+function cwExtraTap(k, m, b) {
+  var ev = _currentEv;
+  if (!ev) return;
+  if (k === 'cancel') { m.hidden = true; return; }
+  if (k === 'docask') {
+    m.innerHTML = '<p class="cw-hm-ask">Would you like to add a shared doc to this event?</p><div class="cw-hm-yn"><button type="button" data-k="docon">Yes</button><button type="button" data-k="cancel">Cancel</button></div>';
+    return;
+  }
+  var id = String(ev.id), sid = cwSheetId(), made = _sheetKnown[sid];
+  if (k === 'sheeton' && !(made && made.off)) { location.href = '/myevents/signup/?id=' + encodeURIComponent(sid); return; }
+  var btns = m.querySelectorAll('button[data-k]');
+  btns.forEach(function (x) { x.disabled = true; });
+  cwExtraWait(m, 'Updating...', 'cw-hm-upd');
+  var failed = function () { btns.forEach(function (x) { x.disabled = false; }); cwExtraWait(m, 'That did not save. Try again.'); };
+  if (k === 'sheeton' || k === 'sheetoff') {
+    cwExtraPost('saveEventSheet', { eventId: sid, off: k === 'sheetoff' ? '1' : '0' }).then(function (j) {
+      if (!j || !j.ok) { failed(); return; }
+      delete _sheetKnown[sid]; delete _sheetAsked[sid]; _evSavedDrop('evsheet-' + sid);
+      if (k === 'sheeton') { location.href = '/myevents/signup/?id=' + encodeURIComponent(sid); return; }
+      m.hidden = true; cwSheetBtn();
+    }).catch(failed);
+    return;
+  }
+  var on = k === 'docon';
+  cwExtraPost('saveSharedNotes', { eventId: id, turn: on ? 'on' : 'off' }).then(function (j) {
+    if (!j || j.status !== 'ok' || j.on !== on) { failed(); return; }
+    if (_currentEv !== ev) return;
+    if (!on) { m.hidden = true; cwExtraDoc(false); return; }
+    m.innerHTML = '<p class="cw-hm-ask" role="status">Added</p>';
+    setTimeout(function () {
+      m.hidden = true;
+      cwExtraDoc(true);
+      _notesOpen(true);
+      var n = document.getElementById('notes-section'); if (n) n.scrollIntoView({ block: 'center' });
+    }, 900);
+  }).catch(failed);
 }
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
