@@ -1085,10 +1085,10 @@
         foot.style.justifyContent = 'flex-end';
         if (forOne) { foot.style.justifyContent = 'space-between'; foot.appendChild(stepBtn('Back', false, false, o.back)); }
         foot.appendChild(stepBtn('Continue', true, !n, function(){ goStage(0); }));
-      } else {
+      } else if (!(isRev && o.reviewRestarts)) {
         foot.style.justifyContent = 'space-between';
         foot.appendChild(stepBtn('Back', false, false, function(){ goStage(isRev ? (n > 0 ? n - 1 : 'pick') : (stepStage > 0 ? stepStage - 1 : 'pick')); }));
-        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isKind && !forOne && !picksOf(list[stepStage]).length) { if (!foot.previousSibling.cwAsk) { var next = stepStage + 1 < n ? stepStage + 1 : 'review'; var ask = askRow(list[stepStage], function(){ goStage(next); }, function(){ ask.remove(); }); ask.cwAsk = true; ask.style.margin = '14px 0 0'; root.insertBefore(ask, foot); } return; } if (isRev) { if (o.reviewRestarts) goStage('pick'); else nextQ(); } else if (forOne && stepStage + 1 >= n) o.done(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
+        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isKind && !forOne && !picksOf(list[stepStage]).length) { if (!foot.previousSibling.cwAsk) { var next = stepStage + 1 < n ? stepStage + 1 : 'review'; var ask = askRow(list[stepStage], function(){ goStage(next); }, function(){ ask.remove(); }); ask.cwAsk = true; ask.style.margin = '14px 0 0'; root.insertBefore(ask, foot); } return; } if (isRev) nextQ(); else if (forOne && stepStage + 1 >= n) o.done(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
       }
     }
     paintKindPills(); syncKindPills();
