@@ -4462,7 +4462,7 @@ function renderEvents() {
   });
   window._calPre = _prefiltered;
   if (_anyPill()) { _showAll = false; }
-  if (!(typeof _pv !== "undefined" && _pv)) { (window._myPriv || []).forEach(function (p) { if (!_prefiltered.some(function (e) { return e.id === p.id; })) { _prefiltered = _prefiltered.concat([p]); } }); }
+  if (!(typeof _pv !== "undefined" && _pv)) { if (typeof _attPrivLoad === "function" && typeof _mine !== "undefined" && _mine) { _attPrivLoad(allEvents); } (window._myPriv || []).concat(typeof _attPrivRows === "function" ? _attPrivRows() : []).forEach(function (p) { if (!_prefiltered.some(function (e) { return e.id === p.id; })) { _prefiltered = _prefiltered.concat([p]); } }); }
   let list = _prefiltered.filter(function(e) { return _passesEventFilters(e); });
 
   list.sort((a, b) => {
@@ -9883,9 +9883,45 @@ function _regsUse(d) {
     var a = {}; Object.keys(by).forEach(function (k) { if (!by[k].c) { a[k] = 1; } });
     _mine.att = a; _showRowDraw(); try { renderEvents(); } catch (e) {}
 }
+function _attPrivRows() {
+  var a = (typeof _mine !== "undefined" && _mine && _mine.att) || {};
+  if (typeof isViewingSomeoneElse === "function" && isViewingSomeoneElse()) { return []; }
+  return (window._attPriv || []).filter(function (e) { return a[String(e.id)]; });
+}
+var _attAsked = {};
+function _attPrivLoad(feed) {
+  var me = ""; try { me = getMemberId() || ""; } catch (e) {}
+  if (!me || !_mine.att || !feed.length || (typeof isViewingSomeoneElse === "function" && isViewingSomeoneElse())) { return; }
+  if (window._attPriv === undefined) {
+    var s = _evSavedGet("ev-attpriv", function (x) { return Array.isArray(x.events); });
+    window._attPriv = s ? s.events : [];
+  }
+  var have = {};
+  feed.concat(window._myPriv || []).forEach(function (e) { if (!e.isPrivate || (window._myPriv || []).indexOf(e) > -1) { have[String(e.id)] = 1; } });
+  var todo = Object.keys(_mine.att).filter(function (k) { return !_attAsked[k] && !have[k] && !/^(rec-|recurring-|cancelled-)/.test(k); }).slice(0, 20);
+  if (!todo.length) { return; }
+  todo.forEach(function (k) { _attAsked[k] = 1; });
+  _evUpd("attpriv", true);
+  Promise.all(todo.map(function (k) {
+    return fetch(GS_URL + "?action=getEventById&id=" + encodeURIComponent(k) + "&appearId=" + encodeURIComponent(me) + "&nocache=1", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var row = d && d.event && d.event.row;
+        window._attPriv = window._attPriv.filter(function (e) { return String(e.id) !== k; });
+        if (!row || !_cwYes(row.isPrivate) || _cwYes(row.cancelled) || _cwYes(row.archived)) { return; }
+        var ev = sheetToEv(row);
+        if (ev.date && !ev.dateTbd && !isNaN(new Date(ev.date + "T" + (ev.time || "00:00")).getTime())) { window._attPriv.push(ev); }
+      })
+      .catch(function () { delete _attAsked[k]; });
+  })).then(function () {
+    _evSavedPut("ev-attpriv", { events: window._attPriv });
+    _evUpd("attpriv", false);
+    try { renderEvents(); } catch (e) {}
+  });
+}
 function _cwBase() {
   var L = (window._calPre || window._calAll || []);
-  L = L.concat((window._myPriv || []).filter(function (p) { return !L.some(function (e) { return e.id === p.id; }); }));
+  L = L.concat((window._myPriv || []).concat(_attPrivRows()).filter(function (p, i, all) { return !L.some(function (e) { return e.id === p.id; }) && all.map(function (x) { return x.id; }).indexOf(p.id) === i; }));
   var f = window._cwF0;
   return L.filter(function (e) { try { return !f || f(e); } catch (x) { return true; } });
 }
