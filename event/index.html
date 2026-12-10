@@ -107,6 +107,7 @@
     #join-btn-wrap { display:none; }
     #getknow-btn { display:none !important; }
     html.cw-tplview .cw-rl-rail > #cw-m2-know { order:8 !important; }
+    #cw-m2-know #cw-sheet-btn { width:100%; justify-content:center; margin-top:8px; text-decoration:none; }
     #cw-m2-know #getknow-btn { width:100%; justify-content:center; margin-top:8px; text-decoration:none; }
     html.cw-people-on.cw-registered #getknow-btn, html.cw-people-on.cw-is-host #getknow-btn { display:inline-flex !important; }
     html.cw-registered #join-btn-wrap, html.cw-is-host #join-btn-wrap { display:block; }
@@ -544,7 +545,45 @@ function _descHTML(raw) {
 
 
 var _evRoleKnown = null;   
+var _sheetKnown = {}, _sheetAsked = {};
+function cwSheetPaint() {
+  var b = document.getElementById('cw-sheet-btn'), l = document.getElementById('cw-sheet-label');
+  if (!b || !l || !_currentEv) return;
+  var eid = String(_currentEv.id), id = (_currentEv.seriesId && eid.indexOf('recurring-') === 0) ? String(_currentEv.seriesId) : eid;
+  var d = _sheetKnown[id];
+  var host = !!(d && d.owner) || !!(_evRoleKnown && _evRoleKnown.id === eid && _evRoleKnown.hosts);
+  var made = !!(d && (d.set || (d.needs && d.needs.length)));
+  var label = !d || _currentEv.cancelled ? '' : (host ? (made ? 'Sign-up sheet' : 'Add a sign-up sheet') : (d.needs && d.needs.length ? 'Sign-up sheet' : ''));
+  b.href = '/signupsheet/?id=' + encodeURIComponent(id);
+  l.textContent = label;
+  b.style.display = label ? '' : 'none';
+}
+function cwSheetBtn() {
+  if (!_currentEv || !_currentEv.id) return;
+  var me = '', real = '', tok = '', viewing = false;
+  try { var m = CW.me(); me = m.known ? m.id : ''; viewing = !!m.viewing; real = String((CW.realMe && CW.realMe().id) || ''); } catch (e) {}
+  if (!me) return;
+  try { tok = localStorage.getItem('cw-token') || ''; } catch (e) {}
+  var eid = String(_currentEv.id), id = (_currentEv.seriesId && eid.indexOf('recurring-') === 0) ? String(_currentEv.seriesId) : eid;
+  if (!_sheetKnown[id]) { var s = _evSavedGet('evsheet-' + id, function (x) { return !!x.ok; }); if (s) _sheetKnown[id] = s; }
+  cwSheetPaint();
+  if (_sheetAsked[id]) return;
+  _sheetAsked[id] = 1;
+  if (_sheetKnown[id]) _evUpd('sheet', true);
+  fetch(GS_URL + '?action=getEventSheet&eventId=' + encodeURIComponent(id) + '&appearId=' + encodeURIComponent(me) + '&meToken=' + encodeURIComponent(tok) + '&realMe=' + encodeURIComponent(viewing ? real : '') + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.ok) { _sheetKnown[id] = d; _evSavedPut('evsheet-' + id, d); }
+      else {
+        if (d) { delete _sheetKnown[id]; _evSavedDrop('evsheet-' + id); }
+        if (!d || (d.error !== 'notfound' && d.error !== 'signin')) { delete _sheetAsked[id]; }
+      }
+      _evUpd('sheet', false); cwSheetPaint();
+    })
+    .catch(function () { delete _sheetAsked[id]; _evUpd('sheet', false); });
+}
 function _paintEventRole(role) {
+  try { cwSheetPaint(); } catch (e) {}
   if (!(role === 'host' || role === 'cohost' || role === 'super')) return;
   try { document.documentElement.classList.add('cw-may-edit-when'); } catch (e) {}
   try { if (_evRoleKnown && _evRoleKnown.hosts) document.documentElement.classList.add('cw-is-host'); } catch (e) {}
@@ -1402,6 +1441,7 @@ function render(ev) {
       ${ev.occurrenceNote ? `<div style="background:#FFF8E7;border:1.5px solid #F0B429;border-radius:10px;padding:14px 16px;margin-bottom:16px;"><p style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7B5800;margin-bottom:6px;">Note from the host - this event only</p><p style="font-size:14px;color:#374151;line-height:1.6;white-space:pre-wrap;">${esc(ev.occurrenceNote)}</p></div>` : ""}
       <div class="actions" style="margin-bottom:16px;">
         ${ev.date && ev.date !== "TBD" && !ev.cancelled ? `<button class="btn btn-outline cw-cal-btn${ev.interestedEnabled === "required" ? " cw-req" : ""}" onclick="addToCalendarById('${ev.id}', this)" aria-expanded="false" style="gap:6px;"><span class="cw-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span><span>Add to calendar</span></button>` : ""}
+        <a class="btn btn-outline" id="cw-sheet-btn" href="/signupsheet/" style="display:none;gap:6px;"><span class="cw-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span id="cw-sheet-label"></span></a>
         <a class="btn btn-outline" id="getknow-btn" href="https://2gather.network/event/people/?id=${encodeURIComponent(ev.id)}" style="gap:6px;">👥 Get to know</a>
         <button type="button" class="btn btn-outline cw-soc-btn" id="cw-soc-btn" onclick="cwSocOpen()" style="display:none;"><span class="cw-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5v5h3.2L14 18.5v-13L6.2 9.5z"/><path d="M6.2 14.5l1.2 4.2a1.2 1.2 0 0 0 1.2.9h.4a1.2 1.2 0 0 0 1.1-1.6L9.4 16.2"/><path d="M17 9.3a3.8 3.8 0 0 1 0 5.4"/><path d="M19.6 6.8a7.4 7.4 0 0 1 0 10.4"/></svg></span><span class="cw-soc-label">Spread the word</span></button>
         <button class="btn btn-outline copy-btn-el cw-share-old" onclick="copyLink()">🔗 Copy link</button>
@@ -1452,7 +1492,8 @@ function render(ev) {
   try { _paintBookmark(); } catch (err) {}   
   try { if (window.cwTplPlace) cwTplPlace(); } catch (err) {}
   _primeShortLink(ev.id);
-  _applyEventRole();   
+  _applyEventRole();
+  try { cwSheetBtn(); } catch (e) {}   
   try { if (/[?&]cal=1\b/.test(location.search) && !window._cwCalOnce && ev.date && ev.date !== "TBD" && !ev.cancelled) { window._cwCalOnce = true; setTimeout(function () { try { cwCalAsk(ev); } catch (e) {} }, 400); } } catch (e) {}
   applyBoardGate();   
   if ((_editVerified || _myId) && !ev.cancelled) { loadPotluckClaims(ev.id); }
@@ -4705,6 +4746,15 @@ if(b){var h=location.pathname+location.search;b.setAttribute('data-nav',/appear\
       tbd.className = 'cw-m2-tbd';
       tbd.innerHTML = '<span class="cw-ic cw-ic-cal" aria-hidden="true"></span>Date TBD';
       bar.appendChild(tbd);
+    }
+    var shAll = document.querySelectorAll('#cw-sheet-btn'), sh = null;
+    shAll.forEach(function (x) { if (!x.closest('#cw-m2-know')) { sh = x; } });
+    if (sh) {
+      shAll.forEach(function (x) { if (x !== sh) { x.remove(); } });
+      var shBox = document.getElementById('cw-m2-know');
+      if (!shBox) { shBox = document.createElement('div'); shBox.id = 'cw-m2-know'; }
+      if (bar.nextSibling !== shBox) { bar.parentNode.insertBefore(shBox, bar.nextSibling); }
+      shBox.appendChild(sh);
     }
     var know = document.getElementById('getknow-btn');
     if (know) {
