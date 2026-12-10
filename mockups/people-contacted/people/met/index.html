@@ -2417,22 +2417,24 @@
   var TABS = { connected: [], requests: [], invited: [] }, CUR_TAB = 'contacts';
   var ENG_ASK = {};
   function engMerge() { if (TABS && Array.isArray(TABS.engaged)) { TABS.engaged.forEach(function (r) { if (r && (r.line === 'askIn' || r.line === 'askOut' || r.line === 'connected')) { ENG_ASK[String(r.person)] = 1; } }); var fp = {}; (TABS.fpMatched || []).forEach(function (m) { fp[String(m.person)] = 1; }); TABS.invited = (TABS.invited || []).concat(TABS.engaged.filter(function (r) { return r && !fp[String(r.person)]; }).map(function (r) { r.bookmarked = !!(typeof BMCODE === 'object' && BMCODE && BMCODE[String(r.person)]); return r; })); delete TABS.engaged; } }
+  function endBare(il) { var z = il.lastChild; if (z && z.nodeType === 3) { z.nodeValue = z.nodeValue.replace(/\.$/, ''); } return il; }
   function engLine(il, r, f) {
     var on = function (d) { return d ? ' on ' + longDate(d) : ''; }, t = function (x) { il.appendChild(document.createTextNode(x)); };
     var title = function (dflt) { var b = document.createElement('b'); b.textContent = r.title || dflt; if (r.groupId) { var a = document.createElement('a'); a.href = 'https://2appear.network/group/?id=' + encodeURIComponent(r.groupId); a.style.color = 'inherit'; a.appendChild(b); il.appendChild(a); } else { il.appendChild(b); } };
     var L = r.line;
+    var appr = function (q) { var a = document.createElement('a'); a.href = APPR_URL + q; a.textContent = 'an appreciation'; il.appendChild(a); };
     if (L === 'grpIn') { t(f + ' invited me to Group: '); title('a group'); t(on(r.at) + '.' + (r.accepted ? ' I accepted' + on(r.acceptedAt) + '.' : '')); }
     else if (L === 'evIn') { t(f + ' invited me to Event: '); title('an event'); t(on(r.at) + '.'); }
     else if (L === 'askOut') { t('I asked ' + f + ' to connect' + on(r.at) + '.'); }
     else if (L === 'askIn') { t(f + ' asked to connect' + on(r.at) + '.'); }
     else if (L === 'connected') { t('We connected' + on(r.at) + '.'); }
-    else if (L === 'apprOut') { t('I sent ' + f + ' an appreciation' + on(r.at) + '.'); }
-    else if (L === 'apprIn') { t(f + ' sent me an appreciation' + on(r.at) + '.'); }
+    else if (L === 'apprOut') { t('I sent ' + f + ' '); appr('?tab=sent'); t(on(r.at) + '.'); }
+    else if (L === 'apprIn') { t(f + ' sent me '); appr(''); t(on(r.at) + '.'); }
     else if (L === 'intOut') { t('I shared my intentions with ' + f + on(r.at) + '.' + (r.endedAt ? ' I stopped sharing' + on(r.endedAt) + '.' : '')); }
     else if (L === 'intIn') { t(f + ' shared their intentions with me' + on(r.at) + '.'); }
     else if (L === 'intAskOut') { t('I asked ' + f + ' to share their intentions' + on(r.at) + '.'); }
     else if (L === 'intAskIn') { t(f + ' asked to read my intentions' + on(r.at) + '.'); }
-    return il;
+    return endBare(il);
   }
   function ivPeople(list) { var k = {}; (list || []).forEach(function (r) { k[r.person ? 'p:' + r.person : r.email ? 'e:' + String(r.email).toLowerCase() : 'n:' + String(r.first || r.name || '').toLowerCase()] = 1; }); return Object.keys(k).length; }
   var TAB_NAMES = [['contacts', 'People I met'], ['invited', 'Contacted'], ['connected', 'Connected']];
@@ -2904,26 +2906,16 @@
       if (r.kind === 'group' && r.groupId) { var ia = document.createElement('a'); ia.href = 'https://2appear.network/group/?id=' + encodeURIComponent(r.groupId); ia.style.color = 'inherit'; ia.appendChild(ib); il.appendChild(ia); } else { il.appendChild(ib); }
       var sentDay = r.accepted ? (r.sent || '') : (r.at || ''), who1 = String(iname || '').trim().split(/\s+/)[0] || 'They';
       il.appendChild(document.createTextNode((sentDay ? ' on ' + longDate(sentDay) : '') + (r.host ? '' : r.accepted ? '. ' + who1 + ' accepted' + (r.at ? ' on ' + longDate(r.at) : '') + '.' : '. Pending.')));
-      return il;
+      return endBare(il);
     };
     IV.forEach(function (r) {
       var ipc = r.person ? ALL.filter(function (x) { return x.person === String(r.person); })[0] : null;
       var ipn2 = r.person ? TABS.connected.filter(function (x) { return String(x.person) === String(r.person); })[0] : null;
       var iname = (r.person && r.name ? String(r.name) : '') || ((r.first || '') + (r.last ? ' ' + r.last : '')).trim() || (ipc && ipc.name) || (ipn2 && ipn2.name) || r.email || '';
-      var irow = personRow(iname, [r.kind === 'group' ? r.email : ''], '');
+      var irow = personRow(iname, [], '');
       if (r.person && /^https:\/\//i.test(String(r.photo || ''))) { var iav = irow.querySelector('.av'), iim = document.createElement('img'); iim.alt = ''; iim.src = String(r.photo); iim.onerror = function () { iav.textContent = initials(iname); }; iav.textContent = ''; iav.appendChild(iim); }
       var iw = irow.querySelector('.who'), ifirst = iw.querySelector('.line');
       IVMORE[ivKey(r)].slice(0, 10).forEach(function (x) { iw.insertBefore(ivLine(x, iname), ifirst); });
-      var icm = (r.person && Array.isArray(r.common)) ? r.common.filter(function (x) { return x; }) : [];
-      if (icm.length) {
-        var igl = document.createElement('div'); igl.className = 'line';
-        var igi = document.createElement('span'); igi.className = 'grpic';
-        igi.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21l16-4"/><path d="M20 21l-16-4"/><path d="M12 15a4 4 0 0 0 4-4c0-3-2-3-2-8c-4 2-6 5-6 8a4 4 0 0 0 4 4z"/></svg>';
-        igl.appendChild(igi);
-        var igb = document.createElement('b'); igb.textContent = bmCommon({ groups: icm, interests: [] }) + ':'; igl.appendChild(igb);
-        igl.appendChild(document.createTextNode(' ' + icm.join(' / ')));
-        iw.appendChild(igl);
-      }
       if (ipc) {
         var inm = irow.querySelector('.name'), intxt = inm.textContent; inm.className = 'name plain'; inm.textContent = '';
         var ina = document.createElement('a'); ina.href = '#'; ina.className = 'nmlink'; ina.textContent = intxt; ina.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); openView(ipc); }; inm.appendChild(ina);
