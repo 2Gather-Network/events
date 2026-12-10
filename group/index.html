@@ -346,6 +346,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
               <a class="btn" role="link" tabindex="0" id="gp-tile-gmsg-btn" onclick="return _safeNavGo(this)" style="text-decoration:none;flex:none;">View</a>
             </div>
           </div>
+          <div id="gp-assoc" style="display:none;background:#fff;border:1.5px solid #DDE4EE;border-radius:12px;padding:16px 18px;margin-top:12px;scroll-margin-top:16px;"></div>
         </div>
 
         <div id="gp-onboard" style="display:none;background:#fff;border-radius:14px;padding:28px 28px 24px;">
@@ -2307,7 +2308,7 @@ function pick(el, key){
   function _gpLoad(attempt, remembered) {
   (remembered
     ? Promise.resolve(remembered)
-    : fetch(GS_URL + '?action=getGroupBundle&groupId=' + encodeURIComponent(groupId)
+    : fetch(GS_URL + '?action=getGroupBundle&assoc=1&groupId=' + encodeURIComponent(groupId)
         + (meId ? '&me=' + encodeURIComponent(meId) : '')
         + ((_askingFresh || attempt) ? '&nocache=1&t=' + Date.now() : ''))
         .then(function(r){ return r.json(); }))
@@ -2435,10 +2436,31 @@ function pick(el, key){
         }
         (function(){
           var sf = d.group.startedFrom;
+          var assoc = d.group.associated || [];
+          (function(){
+            var box = document.getElementById('gp-assoc'); if (!box) return;
+            box.textContent = '';
+            box.style.display = assoc.length ? 'block' : 'none';
+            if (!assoc.length) return;
+            var h = document.createElement('div'); h.textContent = 'Associated groups'; h.style.cssText = 'font-size:15px;font-weight:800;color:#1A2E42;margin-bottom:4px;'; box.appendChild(h);
+            assoc.forEach(function(g){
+              var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:8px 0;';
+              var img = document.createElement('img'); img.alt = ''; img.src = g.image || 'https://2appear.network/logo.png';
+              img.style.cssText = 'width:40px;height:40px;border-radius:8px;object-fit:' + (g.image ? 'cover' : 'contain') + ';background:#fff;border:1px solid #DDE4EE;flex-shrink:0;';
+              img.onerror = function(){ img.onerror = null; img.src = 'https://2appear.network/logo.png'; img.style.objectFit = 'contain'; };
+              var nm = document.createElement('div'); nm.textContent = g.name; nm.style.cssText = 'flex:1;min-width:0;font-size:14px;font-weight:700;color:#1A2E42;overflow-wrap:anywhere;';
+              var go = document.createElement('a'); go.textContent = g.mine ? 'Open' : 'Ask to join';
+              go.href = 'https://2appear.network/group/' + (g.slug ? encodeURIComponent(g.slug) : '?id=' + encodeURIComponent(g.groupId));
+              go.className = g.mine ? 'btn' : 'btn ghost'; go.style.cssText = 'flex-shrink:0;';
+              row.appendChild(img); row.appendChild(nm); row.appendChild(go); box.appendChild(row);
+            });
+            if (location.hash === '#associated' && !window._gpAssocSeen) { window._gpAssocSeen = 1; setTimeout(function(){ box.scrollIntoView({ block: 'nearest' }); }, 0); }
+          })();
           [['gp-started-from', 'gp-intro-copy', '10px'], ['gp-started-from-home', 'gp-greet-line', '6px']].forEach(function(at){
             var old = document.getElementById(at[0]); if (old) old.remove();
             var after = document.getElementById(at[1]);
             if (!sf || !sf.groupId || !sf.name || !after) return;
+            if (at[0] === 'gp-started-from-home' && assoc.some(function(g){ return String(g.groupId) === String(sf.groupId); })) return;
             var el = document.createElement('div'); el.id = at[0]; el.style.cssText = 'margin-top:' + at[2] + ';font-size:14px;color:#2F3D4F;';
             el.appendChild(document.createTextNode('Associated with '));
             var a = document.createElement('a'); a.textContent = sf.name; a.href = 'https://2appear.network/group/?id=' + encodeURIComponent(sf.groupId); a.style.cssText = 'color:#1F699E;font-weight:700;';
@@ -3211,7 +3233,7 @@ function gpRuleLine(gr){
               })
               .catch(function(){
                 say('Checking whether that went through...', false, true);
-                fetch(GS_URL + '?action=getGroupBundle&groupId=' + encodeURIComponent(groupId)
+                fetch(GS_URL + '?action=getGroupBundle&assoc=1&groupId=' + encodeURIComponent(groupId)
                       + '&me=' + encodeURIComponent(meId) + '&nocache=1&t=' + Date.now())
                   .then(function(r){ return r.json(); })
                   .then(function(d){
@@ -3295,7 +3317,7 @@ function gpRuleLine(gr){
     _gpUpdating(true);
     setTimeout(function(){ _gpUpdating(true); }, 0);
     var before = JSON.stringify(seen);
-    fetch(GS_URL + '?action=getGroupBundle&groupId=' + encodeURIComponent(groupId)
+    fetch(GS_URL + '?action=getGroupBundle&assoc=1&groupId=' + encodeURIComponent(groupId)
           + (meId ? '&me=' + encodeURIComponent(meId) : '') + '&t=' + Date.now())
       .then(function(r){ return r.json(); })
       .then(function(d){
