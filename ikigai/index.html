@@ -539,7 +539,9 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
   }
 
   var _gpOtw = { paid: {}, unpaidTime: {}, unpaid: {}, gig: {} };
-  var GP_WQ4 = /[?&]wq=4(&|$)/.test(location.search);
+  var GP_WQ5 = /[?&]wq=5(&|$)/.test(location.search);
+  var GP_SUBJ_MOVED = GP_WQ5 || /[?&]subj=moved(&|$)/.test(location.search);
+  var GP_WQ4 = GP_WQ5 || /[?&]wq=4(&|$)/.test(location.search);
   var GP_WQ3 = GP_WQ4 || /[?&]wq=3(&|$)/.test(location.search);
   var GP_WQ2 = GP_WQ3 || /[?&]wq=2(&|$)/.test(location.search);
   var GP_WQ = GP_WQ2 || /[?&]wq=1(&|$)/.test(location.search);
@@ -567,7 +569,8 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     if (uh.Volunteer) { _gpWqPay.Unpaid = true; }
     if (GP_WQ4) {
       delete _gpWqPay.Unpaid; delete _gpWqPay.Exchange;
-      if (wk.Jobs || wk.Projects || wk['Guide others']) { _gpWqPay.Paid = true; }
+      if (!GP_WQ5 && (wk.Jobs || wk.Projects || wk['Guide others'])) { _gpWqPay.Paid = true; }
+      if (GP_WQ5) { [['Onsite full-time', 'Onsite'], ['Remote full-time', 'Remote']].forEach(function(x){ if (_gpWq.jobWhere[x[0]]) { delete _gpWq.jobWhere[x[0]]; _gpWq.jobWhere[x[1]] = true; } }); }
       gpWqList('unpaidHow').forEach(function(v){ if (GP_WQ_EXCH.indexOf(v) > -1) { _gpWqPay.Exchange = true; } else { _gpWqPay.Unpaid = true; } });
       if (wk.Unpaid) { _gpWqPay.Unpaid = true; } if (wk.Exchange) { _gpWqPay.Exchange = true; }
     } else if (gpWqList('unpaidHow').some(function(v){ return v !== 'Volunteer'; })) { _gpWqPay.Exchange = true; }
@@ -584,22 +587,36 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     var W = _gpWq, wk = W.workKinds, L = GP_WQ_LISTS;
     var pay = q(g, 'Are you open to paid, unpaid, or exchange work?', GP_WQ_PAY, _gpWqPay);
     repaintOn(pay, function(){
-      if (!_gpWqPay.Paid) { ['Jobs', 'Projects', 'Guide others'].forEach(function(k){ delete wk[k]; }); W.jobTypes = {}; W.jobWhere = {}; W.jobHow = {}; W.projectKinds = {}; W.projectHow = {}; W.guideHow = {}; W.paidHow = {}; }
+      if (!_gpWqPay.Paid) { if (!GP_WQ5) { ['Jobs', 'Projects', 'Guide others'].forEach(function(k){ delete wk[k]; }); W.jobTypes = {}; W.jobWhere = {}; W.jobHow = {}; W.projectKinds = {}; W.projectHow = {}; W.guideHow = {}; } W.paidHow = {}; }
       if (!_gpWqPay.Unpaid) { Object.keys(W.unpaidHow).forEach(function(v){ if (GP_WQ_EXCH.indexOf(v) < 0) { delete W.unpaidHow[v]; } }); }
       if (!_gpWqPay.Exchange) { GP_WQ_EXCH.forEach(function(v){ delete W.unpaidHow[v]; }); }
     });
-    if (_gpWqPay.Paid) {
-      var pb = box(g);
-      var kinds = q(pb, 'What kind of work are you open to?', withSaved(['Jobs', 'Projects', 'Guide others'], wk, ['Advise', 'Contribute']), wk, false, true);
+    var kindsPart = function(host){
+      var kinds = q(host, 'What kind of work are you open to?', withSaved(GP_WQ5 ? ['Jobs', 'Projects'] : ['Jobs', 'Projects', 'Guide others'], wk, ['Advise', 'Contribute']), wk, false, !GP_WQ5);
       repaintOn(kinds, function(){
         if (!wk.Jobs) { W.jobTypes = {}; W.jobWhere = {}; W.jobHow = {}; }
         if (!wk.Projects) { W.projectKinds = {}; W.projectHow = {}; }
         if (!wk['Guide others']) { W.guideHow = {}; }
       });
-      if (wk.Jobs) { var jb = box(pb); q(jb, 'How much time?', withSaved(arr('paidWorkTypes', ['Full-time', 'Part-time', 'One-time']), W.jobTypes), W.jobTypes, false, true); q(jb, 'Where would you like to work?', withSaved(L.jobWhere, W.jobWhere), W.jobWhere, false, true); q(jb, 'How would you work?', withSaved(L.jobHow, W.jobHow), W.jobHow, true, true); }
-      if (wk.Projects) { var rb = box(pb); q(rb, 'What kind of project?', withSaved(L.projectKinds, W.projectKinds), W.projectKinds, true, true); q(rb, 'How would you work?', withSaved(L.projectHow, W.projectHow), W.projectHow, false, true); }
-      if (wk['Guide others']) { q(box(pb), 'How would you guide others?', withSaved(GP_GUIDE_ROLES, W.guideHow), W.guideHow, true, true); }
-      q(pb, 'How do you prefer being paid?', withSaved(['Hourly', 'Salary', 'Per project'], W.paidHow), W.paidHow, false, true);
+      if (wk.Jobs) {
+        var jb = box(host);
+        if (GP_WQ5) {
+          q(jb, 'What type of jobs are you open to?', withSaved(arr('paidWorkTypes', ['Full-time', 'Part-time']).filter(function(v){ return v !== 'One-time'; }), W.jobTypes), W.jobTypes, false, true);
+          q(jb, 'Where do you prefer working?', withSaved(['Onsite', 'Hybrid', 'Remote'], W.jobWhere), W.jobWhere, false, true);
+        } else {
+          q(jb, 'How much time?', withSaved(arr('paidWorkTypes', ['Full-time', 'Part-time', 'One-time']), W.jobTypes), W.jobTypes, false, true);
+          q(jb, 'Where would you like to work?', withSaved(L.jobWhere, W.jobWhere), W.jobWhere, false, true);
+        }
+        q(jb, 'How would you work?', withSaved(L.jobHow, W.jobHow), W.jobHow, true, true);
+      }
+      if (wk.Projects) { var rb = box(host); q(rb, 'What kind of project?', withSaved(GP_WQ5 ? GP_WQ5_PROJECTS : L.projectKinds, W.projectKinds), W.projectKinds, true, true); q(rb, 'How would you work?', withSaved(L.projectHow, W.projectHow), W.projectHow, false, true); }
+      if (wk['Guide others']) { q(box(host), 'How would you guide others?', withSaved(GP_GUIDE_ROLES, W.guideHow), W.guideHow, true, true); }
+    };
+    var payHow = function(host){ q(host, 'How do you prefer being paid?', withSaved(['Hourly', 'Salary', 'Per project'], W.paidHow), W.paidHow, false, true); };
+    if (_gpWqPay.Paid) {
+      var pb = box(g);
+      if (!GP_WQ5) { kindsPart(pb); }
+      payHow(pb);
     }
     if (_gpWqPay.Unpaid) {
       var ub = box(g), ut = arr('unpaidWorkTypes', ['Mentor', 'Advisor', 'Board member', 'Tutor', 'Volunteer', 'Intern', 'Host a job shadow']), uhint = arr('unpaidWorkHints', []);
@@ -609,12 +626,36 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
       paintHints(); up.row.addEventListener('click', function(){ setTimeout(paintHints, 0); });
     }
     if (_gpWqPay.Exchange) { q(box(g), 'What kind of exchange?', withSaved(['Trade', 'Time bank'], W.unpaidHow, null).filter(function(v){ return GP_WQ_EXCH.indexOf(v) > -1; }), W.unpaidHow, false, true); }
-    var note = function(t){ var n = document.createElement('div'); n.style.cssText = 'font-size:13.5px;color:#2F3D4F;margin:-4px 0 10px;'; n.textContent = t; g.appendChild(n); };
-    head(g, 'Who or what do you like spending time with most?');
-    note('Pick as many as fit or add your own.');
-    var serve = withSaved(arr('serveWhoTypes', []), _gpServe), sp = gpPickRow(serve, _gpServe, 0);
-    g.appendChild(gpOtherFor(sp, _gpServe, serve));
+    if (GP_WQ5) { kindsPart(g); }
+    if (!GP_WQ5) {
+      var note = function(t){ var n = document.createElement('div'); n.style.cssText = 'font-size:13.5px;color:#2F3D4F;margin:-4px 0 10px;'; n.textContent = t; g.appendChild(n); };
+      head(g, 'Who or what do you like spending time with most?');
+      note('Pick as many as fit or add your own.');
+      var serve = withSaved(arr('serveWhoTypes', []), _gpServe), sp = gpPickRow(serve, _gpServe, 0);
+      g.appendChild(gpOtherFor(sp, _gpServe, serve));
+    }
     if (!window._gpRd && !gpWq4Paint._wait) { gpWq4Paint._wait = 1; var n = 0, t = setInterval(function(){ if (window._gpRd || ++n > 40) { clearInterval(t); if (window._gpRd) { gpWqPaint(); } } }, 250); }
+  }
+  var GP_WQ5_PROJECTS = ['Coaching', 'Mentoring', 'Consulting', 'Facilitating', 'Training', 'Hosting', 'Building', 'Speaking', 'Fundraising', 'Volunteering', 'Board seat'];
+  var GP_WQ5_GIG = ['House sitting', 'Pet sitting', 'Transportation', 'Home care', 'Child care', 'Elder care'];
+  function gpWq5Blocks(ws){
+    var card = function(id, t, sub){
+      var e = document.getElementById(id);
+      if (!e) { e = document.createElement('div'); e.id = id; e.style.cssText = 'padding:16px 18px;margin:0 0 14px;border:1.5px solid #C9DFF3;border-radius:14px;background:#fff;'; }
+      if (e.parentNode !== ws) { ws.appendChild(e); }
+      e.innerHTML = '';
+      var a = document.createElement('div'); a.className = 'gp-ofh'; a.style.cssText = 'font-size:17px;font-weight:800;color:#1A2E42;margin:0 0 4px;'; a.textContent = t;
+      var b = document.createElement('div'); b.style.cssText = 'font-size:13.5px;color:#2F3D4F;margin:0 0 10px;'; b.textContent = sub;
+      e.appendChild(a); e.appendChild(b);
+      return e;
+    };
+    var rd = window._gpRd || {};
+    var who = card('gp-who-block', 'Who or what do you like spending time with most?', 'Pick as many as fit or add your own.');
+    var serve = (Array.isArray(rd.serveWhoTypes) ? rd.serveWhoTypes : []).map(function(x){ return String(x).trim(); }).filter(Boolean);
+    Object.keys(_gpServe).forEach(function(v){ if (_gpServe[v] && serve.indexOf(v) < 0) { serve.push(v); } });
+    who.appendChild(gpOtherFor(gpPickRow(serve, _gpServe, 0), _gpServe, serve));
+    card('gp-subj-block', 'What subjects interest you most?', 'What you learn easily or have always been good at.').appendChild(gpSubjectsBody());
+    gpNewGigPaint();
   }
   function gpWq2Paint(g){
     var q = function(host, t, list, map, other, sub){
@@ -650,6 +691,7 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     if (_gpWqPay.Exchange) { q(box(g), 'What kind of exchange?', withSaved(['Trade', 'Time bank'], _gpWq.unpaidHow, ['Volunteer']), _gpWq.unpaidHow, false, true); }
   }
   var GP_WQ_ORDER = ['gp-otw-back', 'gp-sectors-block', 'gp-work-q', 'gp-offer-focus', 'gp-offer-work', 'gp-offer-gig'];
+  if (GP_WQ5) { GP_WQ_ORDER = ['gp-otw-back', 'gp-offer-focus', 'gp-offer-work', 'gp-sectors-block', 'gp-who-block', 'gp-subj-block', 'gp-offer-gig', 'gp-work-q']; }
   var _gpWqObs = null, _gpWqOrdering = false;
   function gpWqOrder(){
     var ws = document.getElementById('gp-work-step'); if (!ws || _gpWqOrdering) { return; }
@@ -676,6 +718,7 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     var g = document.getElementById('gp-work-q');
     if (!g) { g = document.createElement('div'); g.id = 'gp-work-q'; g.style.cssText = 'padding:16px 18px;margin:0 0 14px;border:1.5px solid #C9DFF3;border-radius:14px;background:#fff;'; }
     if (g.parentNode !== ws) { ws.appendChild(g); }
+    if (GP_WQ5) { gpWq5Blocks(ws); }
     gpWqOrder();
     g.innerHTML = '';
     if (GP_WQ4) { gpWq4Paint(g); return; }
@@ -1005,7 +1048,7 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     return w;
   }
   function gpMethodsBlock(){
-    return gpBlock('What comes most naturally to you?', 'How you like to help, rather than what you know.', gpSubjWrap(gpStagesBody()));
+    return gpBlock('What comes most naturally to you?', 'How you like to help, rather than what you know.', GP_SUBJ_MOVED ? gpStagesBody() : gpSubjWrap(gpStagesBody()));
   }
 
   var GP_EMOJI = {
@@ -6380,11 +6423,11 @@ html.gp-embed #gp-footer{margin-top:8px !important;}
     if (!g) { return; }
     g.innerHTML = '';
     var h = document.createElement('div'); h.className = 'gp-ofh'; h.style.cssText = 'font-size:17px;font-weight:800;color:#1A2E42;margin:0 0 4px;';
-    h.textContent = 'Are you open to gig work?';
+    h.textContent = GP_WQ5 ? 'Are you open to one-time or occasional work?' : 'Are you open to gig work?';
     var sub = document.createElement('div'); sub.style.cssText = 'font-size:13.5px;color:#2F3D4F;margin:0 0 10px;';
     sub.textContent = '';
     var row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;';
-    var gl = GP_GIG.slice(); Object.keys(_gpOtw.gig).forEach(function(n){ if (_gpOtw.gig[n] && gl.indexOf(n) < 0) gl.push(n); });
+    var gl = (GP_WQ5 ? GP_WQ5_GIG : GP_GIG).slice(); Object.keys(_gpOtw.gig).forEach(function(n){ if (_gpOtw.gig[n] && gl.indexOf(n) < 0) gl.push(n); });
     var gWrap = row;
     try { gWrap = gpOtherFor(gpPickRow(gl, _gpOtw.gig, 0), _gpOtw.gig, gl); } catch (e) {
       gl.forEach(function(v){
