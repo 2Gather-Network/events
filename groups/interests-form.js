@@ -735,7 +735,7 @@
     var help = el('div', 'margin:0 0 8px;', forOne ? 'Pick every type that fits your intention.' : o.steps ? 'Pick every type that fits your group. This helps us build a brief Q&A before your new members join. Not only do they get to know what this group is about, but they can share what they are interested in when joining.' : 'Pick every tag that fits your group, from any kind. Tap a kind to switch which ideas you are looking at. What you pick becomes the questions new members answer when they join, so you learn what each person is into.');
     help.className = 'help';
     root.appendChild(help);
-    var chosen = {}, pillRow = null, stepStage = 'pick';
+    var chosen = {}, pillRow = null, stepStage = 'pick', addedKind = '';
     if (o.kindPills) { pillRow = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;'); root.appendChild(pillRow); }
     var find = document.createElement('input');
     find.type = 'text'; find.placeholder = 'Search every kind for a topic to tag'; find.maxLength = 60; find.style.cssText = 'width:100%;box-sizing:border-box;margin:0 0 10px;';
@@ -1003,6 +1003,16 @@
         var hp = el('div', 'margin:0 0 8px;', 'When new members join, they will select their interests from your selected group topics below. They can also add their interests for joining the group.'); hp.style.cssText = 'font-size:13.5px;color:#1A2E42;margin:0 0 4px;line-height:1.5;';
         rev.appendChild(hp);
         rev.appendChild(tagsBlock(chosenList(), true));
+        var rest = forOne ? [] : KINDS.filter(function(k){ return !chosen[k.label]; });
+        if (rest.length) {
+          var more = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;');
+          rest.forEach(function(k){
+            var b = document.createElement('button'); b.type = 'button'; b.className = chip; b.textContent = '+ ' + k.label;
+            b.addEventListener('click', function(){ chosen[k.label] = true; addedKind = k.label; paintKindPills(); goStage(chosenList().indexOf(k)); });
+            more.appendChild(b);
+          });
+          rev.appendChild(more);
+        }
         if (o.reviewRestarts) rev.appendChild(el('div', 'font-size:13.5px;font-weight:700;color:#1A2E42;margin:14px 0 0;padding-top:10px;border-top:1px solid #C9DFF3;', 'Nothing is saved until you press Save changes.'));
         return;
       }
@@ -1085,10 +1095,10 @@
         foot.style.justifyContent = 'flex-end';
         if (forOne) { foot.style.justifyContent = 'space-between'; foot.appendChild(stepBtn('Back', false, false, o.back)); }
         foot.appendChild(stepBtn('Continue', true, !n, function(){ goStage(0); }));
-      } else if (!(isRev && o.reviewRestarts)) {
+      } else if (!(isRev && (o.reviewRestarts || !forOne))) {
         foot.style.justifyContent = 'space-between';
-        foot.appendChild(stepBtn('Back', false, false, function(){ goStage(isRev ? (n > 0 ? n - 1 : 'pick') : (stepStage > 0 ? stepStage - 1 : 'pick')); }));
-        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isKind && !forOne && !picksOf(list[stepStage]).length) { if (!foot.previousSibling.cwAsk) { var next = stepStage + 1 < n ? stepStage + 1 : 'review'; var ask = askRow(list[stepStage], function(){ goStage(next); }, function(){ ask.remove(); }); ask.cwAsk = true; ask.style.margin = '14px 0 0'; root.insertBefore(ask, foot); } return; } if (isRev) nextQ(); else if (forOne && stepStage + 1 >= n) o.done(); else goStage(stepStage + 1 < n ? stepStage + 1 : 'review'); }));
+        foot.appendChild(stepBtn('Back', false, false, function(){ if (addedKind) { var k = list[stepStage]; if (k && !picksOf(k).length) { chosen[k.label] = false; paintKindPills(); } addedKind = ''; goStage('review'); return; } goStage(isRev ? (n > 0 ? n - 1 : 'pick') : (stepStage > 0 ? stepStage - 1 : 'pick')); }));
+        foot.appendChild(stepBtn('Continue', true, false, function(){ if (isKind && !forOne && !picksOf(list[stepStage]).length) { if (!foot.previousSibling.cwAsk) { var next = !addedKind && stepStage + 1 < n ? stepStage + 1 : 'review'; var ask = askRow(list[stepStage], function(){ addedKind = ''; goStage(next); }, function(){ ask.remove(); }); ask.cwAsk = true; ask.style.margin = '14px 0 0'; root.insertBefore(ask, foot); } return; } if (isRev) nextQ(); else if (forOne && stepStage + 1 >= n) o.done(); else { var back = !!addedKind; addedKind = ''; goStage(!back && stepStage + 1 < n ? stepStage + 1 : 'review'); } }));
       }
     }
     paintKindPills(); syncKindPills();
