@@ -52,13 +52,17 @@
   .cw-back::after{content:"";position:absolute;inset:-5px}
   .cw-back:hover,.cw-back:focus{background:#EEF2F7}
   #rows{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .ap-row{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1.5px solid #DDE4EE;border-radius:14px;background:#fff;min-width:0}
+  .ap-row{display:flex;flex-direction:column;padding:14px;border:1.5px solid #DDE4EE;border-radius:14px;background:#fff;min-width:0}
   #rows>.ap-note{grid-column:1/-1;margin:0}
   .ap-hint{font-size:13.5px;color:#4B5A6D;margin:4px 0 12px}
   .ap-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 0;font-size:14px;color:#4B5A6D}
   @media(max-width:600px){#rows{grid-template-columns:1fr}}
   .ap-av{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;background:#1F699E;color:#fff;font-weight:800;font-size:18px}
   .ap-body{flex:1;min-width:0;overflow-wrap:anywhere}
+  .ap-head{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+  .ap-head .ap-date{margin-bottom:0}
+  .ap-visit{align-self:flex-end;margin-top:auto;display:inline-flex;align-items:center;text-decoration:none}
+  .ap-row>.ap-line:last-of-type{margin-bottom:8px}
   .ap-name{font-size:15px;font-weight:700;margin:0}
   .ap-date{font-size:13px;color:#4B5A6D;margin:2px 0 6px}
   .ap-line{font-size:14px;line-height:1.45;margin:2px 0 0;white-space:pre-line}
@@ -181,23 +185,36 @@
     var im = el('img', 'ap-av'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = it.photo; im.onerror = function () { im.replaceWith(first); };
     return im;
   }
+  var ON = String(qp.get('on') || ''), WANT = '', JUMPED = false;
+  try { WANT = sessionStorage.getItem('cw-appr-name') || ''; } catch (e) {}
+  function wanted(all) {
+    var same = [], i;
+    for (i = 0; i < all.length; i++) { if (ON && String(all[i].at || '') === ON) { same.push(i); } }
+    for (i = 0; i < same.length; i++) { if (WANT && all[same[i]].name === WANT) { return same[i]; } }
+    return same.length === 1 ? same[0] : -1;
+  }
   function drawList() {
     ['received', 'sent'].forEach(function (t) { $('tab-' + t).setAttribute('aria-selected', t === TAB ? 'true' : 'false'); });
     var box = $('rows'); box.textContent = ''; $('foot').hidden = true;
     if (!DATA) { return; }
-    var all = TAB === 'sent' ? DATA.given : DATA.received, items = all.slice(0, SHOWN);
+    var all = TAB === 'sent' ? DATA.given : DATA.received, hit = wanted(all), mark = null;
+    if (hit >= SHOWN) { SHOWN = hit + 1; }
+    var items = all.slice(0, SHOWN);
     if (all.length > 10) { $('count').textContent = 'Showing ' + items.length + ' of ' + all.length; $('moreList').hidden = items.length >= all.length; $('foot').hidden = false; }
     if (!items.length) { box.appendChild(el('p', 'ap-note', TAB === 'sent' ? 'You have not sent an appreciation yet.' : 'You have not received an appreciation yet.')); return; }
-    items.forEach(function (it) {
-      var row = el('div', 'ap-row'), body = el('div', 'ap-body');
-      row.appendChild(avatar(it)); row.appendChild(body);
+    items.forEach(function (it, n) {
+      var row = el('div', 'ap-row'), head = el('div', 'ap-head'), body = el('div', 'ap-body');
+      head.appendChild(avatar(it)); head.appendChild(body); row.appendChild(head);
       body.appendChild(el('p', 'ap-name', (TAB === 'sent' ? 'To ' : '') + (it.name || 'Someone')));
       body.appendChild(el('p', 'ap-date', day(it.at)));
-      [it.showedUpAs, it.resultsCreated, it.roleThisTime].forEach(function (a) { if (a && a.length) { body.appendChild(el('p', 'ap-line', a.join(', '))); } });
-      if (it.note) { body.appendChild(el('p', 'ap-line', '\u201C' + it.note + '\u201D')); }
-      if (TAB === 'sent' && it.published) { body.appendChild(el('p', 'ap-on', 'On their profile')); }
+      [it.showedUpAs, it.resultsCreated, it.roleThisTime].forEach(function (a) { if (a && a.length) { row.appendChild(el('p', 'ap-line', a.join(', '))); } });
+      if (it.note) { row.appendChild(el('p', 'ap-line', '\u201C' + it.note + '\u201D')); }
+      var pc = String(it.code || '');
+      if (TAB === 'sent' && it.published && /^[0-9a-z]{6}$/i.test(pc)) { var vp = el('a', 'gr-btn ap-visit', 'Visit profile'); vp.href = '/hi/?v=' + encodeURIComponent(pc.toLowerCase()); row.appendChild(vp); }
+      if (n === hit) { row.style.borderColor = 'var(--brand)'; row.style.boxShadow = '0 0 0 2px var(--brand)'; mark = row; }
       box.appendChild(row);
     });
+    if (mark && !JUMPED) { JUMPED = true; mark.scrollIntoView({ block: 'center' }); }
   }
   function openList(tab) {
     TAB = tab; FRESH = false; document.title = 'Appreciations · 2Appear';
@@ -217,8 +234,8 @@
         drawList();
       }).catch(function () { $('wait').hidden = true; $('list').hidden = false; $('upd').hidden = true; if (!DATA) { listSay('That did not load. Try again.'); } drawList(); });
   }
-  $('tab-received').onclick = function () { TAB = 'received'; SHOWN = 10; drawList(); };
-  $('tab-sent').onclick = function () { TAB = 'sent'; SHOWN = 10; drawList(); };
+  $('tab-received').onclick = function () { ON = ''; TAB = 'received'; SHOWN = 10; drawList(); };
+  $('tab-sent').onclick = function () { ON = ''; TAB = 'sent'; SHOWN = 10; drawList(); };
   $('moreList').onclick = function () { SHOWN += 10; drawList(); };
   $('back').onclick = function () { var r = ''; try { r = new URL(document.referrer).origin; } catch (e) {} if (r === location.origin && history.length > 1) { history.back(); } else { location.href = FROM_DASH ? 'https://2appear.network/' : backHref(); } };
   function start() {
