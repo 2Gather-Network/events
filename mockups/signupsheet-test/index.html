@@ -120,13 +120,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito Sans','D
     Object.keys(body || {}).forEach(function (k) { b[k] = body[k] == null ? '' : (typeof body[k] === 'object' ? JSON.stringify(body[k]) : String(body[k])); });
     return fetch(GS + '?action=' + action + '&t=' + Date.now(), { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }, function (e) { wait(false); throw e; });
   }
+  function refused(d) {
+    try { if (window.cwSaved) { cwSaved.drop('evsheet-' + id); cwSaved.drop('evtitle-' + id); } } catch (e) {}
+    S.sheet = null; S.err = d.error === 'signin' ? 'signin' : (d.error === 'notfound' ? 'notfound' : 'fail'); draw();
+  }
+  function ask() { return get('getEventSheet').then(function (d) { if (d && !d.ok) { refused(d); } return d; }); }
   function load(fresh) {
     var key = 'evsheet-' + id;
-    var p = window.cwSaved ? cwSaved.load(key, function () { return get('getEventSheet'); }, function (d) { S.sheet = d; S.err = ''; draw(); }, {
+    var p = window.cwSaved ? cwSaved.load(key, ask, function (d) { S.sheet = d; S.err = ''; draw(); }, {
       fresh: fresh, box: W,
       good: function (d) { return !!(d && d.ok); },
-      fail: function (d) { S.err = d && d.error === 'signin' ? 'signin' : (d ? 'notfound' : 'fail'); draw(); }
-    }) : get('getEventSheet').then(function (d) { if (d && d.ok) { S.sheet = d; S.err = ''; } else { S.err = d && d.error === 'signin' ? 'signin' : 'notfound'; } draw(); }).catch(function () { S.err = 'fail'; draw(); });
+      fail: function (d) { if (!d || d.ok !== false) { S.err = 'fail'; draw(); } }
+    }) : ask().then(function (d) { if (d && d.ok) { S.sheet = d; S.err = ''; draw(); } }).catch(function () { S.err = 'fail'; draw(); });
     return p.then(function (r) { if (fresh) { wait(false); } return r; }, function (e) { if (fresh) { wait(false); } throw e; });
   }
   try { var ct = window.cwSaved && cwSaved.get('evtitle-' + id); if (ct) { S.title = String(ct); $('crev').textContent = S.title; } } catch (e) {}
