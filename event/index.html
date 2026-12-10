@@ -561,7 +561,7 @@ async function _applyEventRole() {
   if (!me) { _paintSocialize(); return; }   
   var eid = String(_currentEv.id);
   var k = _evRoleKnown;
-  if (k && k.id === eid && k.me === me) { _paintEventRole(k.role); _paintSocialize(); _paintBookmarkSlot(); _bmReadStart(); return; }
+  if (k && k.id === eid && k.me === me) { _paintEventRole(k.role); try { _paintBoard(); } catch (e) {} _paintSocialize(); _paintBookmarkSlot(); _bmReadStart(); return; }
   var key = eid + '|' + me;
   _paintSocialize();   
   if (_evRoleAsking === key) return;
@@ -571,9 +571,11 @@ async function _applyEventRole() {
   _evRoleWait = new Promise(function (res) { _evRoleDone = res; });
   try {
     var askId = (_currentEv.seriesId && eid.indexOf('recurring-') === 0) ? String(_currentEv.seriesId) : eid;
-    var r = await fetch(GS_URL + '?action=getEventById&id=' + encodeURIComponent(askId)
-                        + '&appearId=' + encodeURIComponent(me) + (_socRecent(eid, me) ? '&nocache=1' : ''));
-    var d = await r.json();
+    var got = window._evOneGot;
+    window._evOneGot = null;
+    var d = (got && got.id === askId && got.me === me && Date.now() - got.at < 30000) ? got.d
+      : await (await fetch(GS_URL + '?action=getEventById&id=' + encodeURIComponent(askId)
+                        + '&appearId=' + encodeURIComponent(me) + (_socRecent(eid, me) ? '&nocache=1' : ''))).json();
     var e1 = (d && d.event) || {};
     if (Array.isArray(e1.myOnboarding)) _obMerge(e1.myOnboarding);
     if (askId !== eid) { e1 = { myRole: e1.myRole, myHost: e1.myHost, row: e1.row, hostOnFile: e1.hostOnFile,
@@ -3957,7 +3959,7 @@ async function init() {
             const oneRes = await fetch(GS_URL + "?action=getEventById&id=" + encodeURIComponent(id) + "&appearId=" + encodeURIComponent(_me) + "&nocache=1&t=" + Date.now(), _oneAc ? { signal: _oneAc.signal } : undefined);
             const one = await oneRes.json();
             if (_oneCap) clearTimeout(_oneCap);
-            if (one && one.event && one.event.row && String(one.event.row.id) === id) { ev = toEv(one.event.row); _rowRaw = one.event.row; }
+            if (one && one.event && one.event.row && String(one.event.row.id) === id) { ev = toEv(one.event.row); _rowRaw = one.event.row; window._evOneGot = { id: id, me: _me, d: one, at: Date.now() }; }
             else if (one && one.signinNeeded) { _signinLapsed = true; }
             else if (!one || one.status === "error" || (!one.event && one.found !== false)) { _oneFailed = true; }
           } catch (e) { _oneFailed = true; }
