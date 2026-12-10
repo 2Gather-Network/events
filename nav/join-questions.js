@@ -4,14 +4,6 @@
   var PER = ['Home Life', 'Animals', 'Rest & Recovery', 'Personal Care & Beauty', 'Medical', 'Personal security', 'Belief & Meaning'];
   var KINDS = ['Recreational', 'Personal', 'Professional', 'Skills', 'Eco/social cause'];
   var ALL = { Ecological: 'All eco', Social: 'All social', Professional: 'All professional' };
-  var TEST = (function(){
-    try {
-      var q = new URLSearchParams(location.search).get('jointest');
-      if (q === '1') localStorage.setItem('cw-test-join', '1');
-      else if (q === '0') localStorage.removeItem('cw-test-join');
-      return localStorage.getItem('cw-test-join') === '1';
-    } catch (e) { return false; }
-  })();
   var words = null;
   function el(tag, css, text){ var e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
   function list(v){ v = String(v || ''); return v.split(/[;|]/.test(v) ? /[;|]/ : ',').map(function(x){ return x.trim(); }).filter(Boolean); }
@@ -163,5 +155,5 @@
       o.send(chosen.join(';'), go, err);
     });
   }
-  window.cwJoinQuestions = { on: function(){ return TEST; }, ask: ask };
+  window.cwJoinQuestions = { ask: ask };
 })();
