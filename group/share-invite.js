@@ -106,9 +106,9 @@
     netSay.setAttribute('role', 'status');
     secNet.appendChild(find); secNet.appendChild(list); secNet.appendChild(netSay);
     var ALL = null, loading = false, SB = !!o.searchButton, sought = '';
-    function busy(on){
+    function busy(on, words){
       if (on && !document.getElementById('cwsi-css')) { var st = el('style', '', '@keyframes cwsi-breathe{0%,100%{opacity:1}50%{opacity:.62}}@media(prefers-reduced-motion:reduce){[data-cwsi-busy]{animation:none!important}}'); st.id = 'cwsi-css'; document.head.appendChild(st); }
-      netSay.textContent = on ? 'Searching...' : '';
+      netSay.textContent = on ? (words || 'Searching...') : '';
       netSay.style.color = on ? '#1F699E' : '#2F3D4F';
       netSay.style.animation = on ? 'cwsi-breathe 1.6s ease-in-out infinite' : '';
       if (on) netSay.setAttribute('data-cwsi-busy', ''); else netSay.removeAttribute('data-cwsi-busy');
@@ -227,7 +227,7 @@
     }
     function loadNet(){
       if (ALL || loading) return;
-      loading = true; if (!SB) netSay.textContent = 'Loading information...';
+      loading = true; if (!SB) { find.style.display = 'none'; busy(true, 'Loading information...'); }
       var _people = !!(o.peopleOnly || o.pick);
       fetch(_people
           ? o.GS_URL + '?action=getContacts&namesOnly=1&t=' + Date.now()
@@ -237,11 +237,11 @@
           loading = false;
           if (_people) {
             ALL = ((d && d.people) || []).map(function(p){ return { code: p.person, name: p.name || 'Someone' }; });
-            busy(false); draw(); return;
+            busy(false); find.style.display = ''; draw(); return;
           }
           var arr = (d && d.bookmarks) || [];
           ALL = arr.filter(function(p){ return norm(p.appearId) !== norm(o.meId); }).map(function(p){ return { appearId: p.appearId, name: p.name || p.first || 'Someone' }; });
-          netSay.textContent = ''; draw();
+          busy(false); find.style.display = ''; draw();
         })
         .catch(function(){ loading = false; busy(false); netSay.textContent = W.loadFail || 'Could not reach your bookmarks just now. Reload the page and it will try again.'; });
     }
