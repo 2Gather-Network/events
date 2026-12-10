@@ -83,6 +83,16 @@
     Abundance: ['Finance', 'Professional', 'Building & Repurposing', 'Technology', 'Transportation', 'Travel', 'Personal security'],
     Purpose: ['Belief & Meaning', 'Arts & Expression', 'Science', 'Eco/Social Causes']
   };
+  var SECTORS = ['Aerospace', 'Agriculture and Food', 'Arts and Entertainment', 'Building and Construction', 'Ecology and Nature', 'Education and Learning', 'Energy and Utilities', 'Financial', 'Government and Policy', 'Hospitality', 'Manufacturing', 'Media', 'Medical', 'Real Estate', 'Retail', 'Security and Defense', 'Technology', 'Telecommunications', 'Transportation', 'Wellness and Fitness'];
+  var SECTOR_KEYS = SECTORS.map(function(x){ return 'Professional › ' + x; });
+  var CATS_TEST = (function(){
+    try {
+      var q = new URLSearchParams(location.search).get('catstest');
+      if (q === '1') localStorage.setItem('cw-test-cats', '1');
+      else if (q === '0') localStorage.removeItem('cw-test-cats');
+      return localStorage.getItem('cw-test-cats') === '1';
+    } catch (e) { return false; }
+  })();
   function areaOfTop(name){
     name = String(name || '').trim();
     if (name === 'Personal Care') name = 'Personal Care & Beauty';
@@ -100,6 +110,7 @@
   function normalise(key){
     key = String(key || '').trim();
     if (!key) return '';
+    if (SECTOR_KEYS.indexOf(key) > -1) return key;
     if (key.indexOf(SEP) === -1 && key.indexOf('›') > -1) key = key.split('›').map(function(x){ return x.trim(); }).join(SEP);
     if (window.cwTopicFor) {
       var segs = key.split(SEP).map(function(x){ return x.trim(); }).filter(Boolean);
@@ -315,6 +326,7 @@
         if (!on[k]) return;
         var segs = k.split(SEP);
         if (sec.visible && !sec.visible(segs[0])) return;
+        if (sec.flat && SECTOR_KEYS.indexOf(k) > -1) return;
         rr.appendChild(pill(segs[segs.length - 1], true, function(){ unmark(k); recent = recent.filter(function(x){ return x !== k; }); draw(); onChange(); }));
       });
       return rr;
@@ -417,7 +429,7 @@
       }
       var note = el('div', 'font-size:13px;color:#2F3D4F;margin:6px 0 0;', addSay);
       box.appendChild(note);
-      if (v2) box.appendChild(el('div', 'font-size:13.5px;color:#1A2E42;margin:8px 0 0;', sec.one ? 'Add your own idea above or select a category below.' : 'Add your own idea above or select a category below to explore some ideas.'));
+      if (v2) box.appendChild(el('div', 'font-size:13.5px;color:#1A2E42;margin:8px 0 0;', (sec.one || sec.flat) ? 'Add your own idea above or select a category below.' : 'Add your own idea above or select a category below to explore some ideas.'));
       function doAdd(){
         var path = at.length ? at.slice() : (pick && pick.value ? [pick.value] : []);
         var words = String(tx.value || '').split(',').map(function(w){ w = w.trim().replace(/[|;›]/g, ''); return (window.CW && CW.sentence) ? CW.sentence(w) : w; }).filter(Boolean);
@@ -573,7 +585,17 @@
         var here = at.join(SEP);
         r.appendChild(pill('All of ' + at[at.length - 1], !!on[here], function(){ toggle(here); }));
       }
-      list.filter(function(n){ return n.kids.length; }).concat(list.filter(function(n){ return !n.kids.length; })).forEach(function(n){
+      var ordered = list.filter(function(n){ return n.kids.length; }).concat(list.filter(function(n){ return !n.kids.length; }));
+      var flatKeys = null;
+      if (sec.flat) {
+        var flat = (sec.kindName && sec.kindName() === 'Professional')
+          ? SECTORS.map(function(x, i){ return { text: x, key: SECTOR_KEYS[i] }; })
+          : ordered.map(function(n){ return { text: (n.emoji ? n.emoji + ' ' : '') + n.name, key: n.name }; });
+        flat.forEach(function(it){ r.appendChild(pill(it.text, !!on[it.key], function(){ toggle(it.key); })); });
+        flatKeys = flat.map(function(it){ return it.key; });
+        ordered = [];
+      }
+      ordered.forEach(function(n){
         var key = at.concat(n.name).join(SEP);
         if (sec.one && n.kids.length) {
           var top = pill((n.emoji ? n.emoji + ' ' : '') + n.name, !!on[key] || under(key), function(){
@@ -598,7 +620,7 @@
         }
       });
       if (!at.length && sec.selectAll) {
-        var keys = list.map(function(n){ return n.name; });
+        var keys = flatKeys || list.map(function(n){ return n.name; });
         var allOn = keys.length && keys.every(function(k){ return !!on[k]; });
         r.appendChild(pill('Select all', allOn, function(){
           keys.forEach(function(k){ if (allOn) unmark(k); else mark(k); });
@@ -863,6 +885,7 @@
       s.noFind = true;
       s.meId = meIdFor;
       s.steps = !!o.steps;
+      s.flat = CATS_TEST && !forOne && !!o.steps && s.key === 'joys';
       parts[s.key] = makePicker(body, s, chip, preview, !!o.kindPills);
     });
     if (nm) nm.addEventListener('input', preview);
