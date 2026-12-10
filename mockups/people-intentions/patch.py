@@ -109,4 +109,8 @@ sub("  function call(action, body) {", r"""  function askSay(text) { var p = $('
   function call(action, body) {""")
 sub("tab(true); if (WITH) { touched = true; tab(false); } panel(); readers(); }",
     "tab(true); if (WITH) { touched = true; tab(false); } $('askblk').hidden = false; panel(); readers(); asks(); }")
+sub('      <h1 id="title">Sharing intentions</h1>\n',
+    '      <h1 id="title">Sharing intentions</h1>\n      <p class="mine"><a class="btn sm" href="https://2balance.network/intentions">My intentions</a></p>\n')
+sub('  #askpanel{margin-top:14px}',
+    '  #askpanel{margin-top:14px}\n  .mine{margin:0 0 14px}\n  .mine a{display:inline-flex;align-items:center;text-decoration:none}')
 open(p,'w').write(s)
