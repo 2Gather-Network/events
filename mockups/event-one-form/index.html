@@ -69,6 +69,12 @@
   #post-crumb a { color:#1F699E; text-decoration:none; }
   #post-crumb .sep { color:#6B7A8C; margin:0 8px; }
   html.cw-choice-open #post-crumb { display:block; }
+  html:has(#post-modal.open) .page-body, html:has(#paste-modal.open) .page-body { display:none !important; }
+  #post-modal.open, #paste-modal.open { position:static; display:block; background:transparent; padding:24px 20px; max-width:1200px; margin:0 auto; box-sizing:border-box; min-height:100vh; z-index:auto; }
+  #post-modal.open .modal, #paste-modal.open .modal { max-width:none; max-height:none; overflow:visible; box-shadow:none; border-radius:16px; transform:none; margin:0 !important; }
+  #post-modal.open .modal::before, #paste-modal.open .modal::before, #post-modal.open .modal-header::before { display:none; }
+  #post-modal.open .modal-scroll-body { overflow:visible; }
+  #post-modal.open .modal-footer { position:sticky; bottom:0; background:var(--white); border-radius:0 0 16px 16px; z-index:2; }
   
   .input::placeholder,.textarea::placeholder,input::placeholder,textarea::placeholder { color:#2F3D4F; opacity:1; }
   .textarea { resize:vertical; min-height:180px; }
@@ -7215,7 +7221,7 @@ function cancelForm() {
   closeModal();
   if (id) { location.href = 'https://2gather.network/event/?id=' + encodeURIComponent(String(id)); }
 }
-function closeModal() { formDirty = false; try { _dupOff(); _rcSet(false); var _ra = document.getElementById("rc-ask"); if (_ra) _ra.style.display = "none"; } catch (e) {} document.getElementById("post-modal").classList.remove("open"); _seriesFreqOnLoad = null; selectedExchangeTypes = new Set(); recurFreq = null; clearEditDraft(); const rc = document.getElementById("f-recurring"); if (rc) rc.checked = false; const rw = document.getElementById("recurring-freq-wrap"); if (rw) rw.style.display = "none"; const cb = document.getElementById("clone-btn"); if (cb) cb.textContent = "⧉ Clone"; const cw = document.getElementById("clone-count-wrap"); if (cw) cw.style.display = "none"; }
+function closeModal() { formDirty = false; try { _dupOff(); _rcSet(false); var _ra = document.getElementById("rc-ask"); if (_ra) _ra.style.display = "none"; } catch (e) {} document.getElementById("post-modal").classList.remove("open"); try { if (/^\/events\/new\/?$/i.test(location.pathname)) { history.replaceState(history.state, "", "/events/"); } } catch (e) {} _seriesFreqOnLoad = null; selectedExchangeTypes = new Set(); recurFreq = null; clearEditDraft(); const rc = document.getElementById("f-recurring"); if (rc) rc.checked = false; const rw = document.getElementById("recurring-freq-wrap"); if (rw) rw.style.display = "none"; const cb = document.getElementById("clone-btn"); if (cb) cb.textContent = "⧉ Clone"; const cw = document.getElementById("clone-count-wrap"); if (cw) cw.style.display = "none"; }
 
 (function() {
   window.addEventListener("beforeunload", function (e) {
@@ -7243,7 +7249,7 @@ function closeModal() { formDirty = false; try { _dupOff(); _rcSet(false); var _
       const swipeLeft = dx < -140 && Math.abs(dx) > Math.abs(dy) * 2;
       if (swipeDown || swipeLeft) {
         const id = overlay.id;
-        if (id === "choice-modal") { return; }
+        if (id === "choice-modal" || id === "post-modal" || id === "paste-modal") { return; }
         if (id === "post-modal") {
           if (editingId || formDirty) {
             if (!confirm("You have unsaved changes. Close anyway?")) return;
@@ -7375,13 +7381,8 @@ function checkEventLink() {
 }
 
 function safeOn(id, evt, fn) { const el = document.getElementById(id); if (el) el.addEventListener(evt, fn); }
-safeOn("post-modal", "click", e => {
-  if (e.target.id !== "post-modal") return;
-  if (formDirty && !confirm("You have unsaved changes. Close anyway?")) return;
-  closeModal();
-});
 
-safeOn("paste-modal",   "click", e => { if (e.target.id === "paste-modal")   closePasteModal(); });
+
 safeOn("f-date",        "change", checkAndWarnConflict);
 safeOn("f-date",        "change", function () { try { _syncRoomSchedulesBtn(); } catch (e) {} });
 safeOn("f-time",        "change", function () { try { _syncRoomSchedulesBtn(); } catch (e) {} });
@@ -7395,6 +7396,13 @@ safeOn("notes-modal",   "click", e => { if (e.target.id === "notes-modal")   clo
 if (/^#(post|new)$/i.test(window.location.hash) || /^\/events\/new\/?$/i.test(window.location.pathname) || new URLSearchParams(window.location.search).get("action") === "post") {
   setTimeout(function() { openChoiceModal(); }, 800);
 }
+(function () {
+  ["post-modal", "paste-modal"].forEach(function (id) {
+    var el = document.getElementById(id); if (!el || !window.MutationObserver) return;
+    var was = el.classList.contains("open");
+    new MutationObserver(function () { var on = el.classList.contains("open"); if (on && !was) { try { window.scrollTo(0, 0); } catch (e) {} } was = on; }).observe(el, { attributes: true, attributeFilter: ["class"] });
+  });
+})();
 safeOn("room-modal",    "click", e => { if (e.target.id === "room-modal")     closeRoomModal(); });
 
 
@@ -8594,10 +8602,7 @@ if (_editWanted) {
   try { document.documentElement.classList.add('cw-editing'); } catch (e) {}
 }
 
-loadEvents().then(function () { return _evCalHad ? loadEvents() : null; }).then(() => {
-  try {
-    if (new URLSearchParams(window.location.search).get("post") === "1") { openModal(); }
-  } catch (e) {}
+function _cwEditFromUrl() {
   const editId = new URLSearchParams(window.location.search).get("edit");
   if (editId) {
     try {
@@ -8634,6 +8639,13 @@ loadEvents().then(function () { return _evCalHad ? loadEvents() : null; }).then(
     } catch(e) {}
     window.history.replaceState({}, "", window.location.pathname);
   }
+}
+var _evFirstLoad = loadEvents();
+_evFirstLoad.then(function () { try { _cwEditFromUrl(); } catch (e) {} });
+_evFirstLoad.then(function () { return _evCalHad ? loadEvents() : null; }).then(() => {
+  try {
+    if (new URLSearchParams(window.location.search).get("post") === "1") { openModal(); }
+  } catch (e) {}
   try {
     if (new URLSearchParams(window.location.search).get("mygroups") === "1") { _pickAllMyGroups(); }
   } catch (e) {}
