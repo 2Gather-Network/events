@@ -11,6 +11,7 @@
   };
   var CSS = '.cwpm{position:absolute;z-index:9999;background:#fff;border:1.5px solid #DDE4EE;border-radius:14px;padding:6px;width:240px;max-width:calc(100vw - 32px);box-sizing:border-box;font-family:\'Nunito Sans\',\'DM Sans\',system-ui,sans-serif;text-align:left}'
     + '.cwpm[hidden]{display:none}'
+    + '.cwpm-w,.cwpm-w:hover{background:transparent;color:#1F699E;font-weight:400;animation:cwpm-b 1.6s ease-in-out infinite}@keyframes cwpm-b{50%{opacity:.35}}'
     + '.cwpm-n{font-size:13px;font-weight:700;color:#2F3D4F;padding:6px 12px 4px}'
     + '.cwpm-i{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;font-size:14px;font-weight:600;color:#1A2E42;text-decoration:none;line-height:1.3}'
     + '.cwpm-i:hover,.cwpm-i:focus-visible{background:#EEF1F5;outline:none}'
@@ -19,6 +20,28 @@
     + '@media(min-width:768px){.cwpm.two{width:480px;columns:2;column-gap:4px}.cwpm.two .cwpm-n{column-span:all}.cwpm.two .cwpm-i{break-inside:avoid}}';
   var box = null, anchorEl = null, thankFn = null, thankOk = null;
   function viewing(){ try { var m = window.CW && CW.me && CW.me(); if (m && m.viewing) return true; if (window.CW && CW.viewingAs && CW.viewingAs()) return true; } catch (e) {} return false; }
+  var conn = null, connFor = '', connAsked = false, wanted = '';
+  function myId(){ try { var m = window.CW && CW.me && CW.me(); return m && !m.viewing && m.id ? String(m.id).trim() : ''; } catch (e) { return ''; } }
+  function tok(){ try { return localStorage.getItem('cw-token') || ''; } catch (e) { return ''; } }
+  function connectItem(code){ return item('circles', 'Invite to connect', 'https://2appear.network/people/' + code + '/invite/connect'); }
+  function settle(){
+    if (!box || !wanted) return;
+    var w = box.querySelector('.cwpm-w'); if (!w) return;
+    if (conn && conn[wanted]) w.parentNode.removeChild(w); else w.parentNode.replaceChild(connectItem(wanted), w);
+  }
+  function loadConnections(me){
+    if (connFor === me && (conn || connAsked)) return;
+    connFor = me; conn = null; connAsked = true;
+    fetch('https://cw-api-gate.jessieupp.workers.dev?action=getContacts&withMatched=1&withEngage=1&appearId=' + encodeURIComponent(me) + '&meToken=' + encodeURIComponent(tok()) + '&t=' + Date.now(), { cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (connFor !== me) return;
+        connAsked = false;
+        var rows = d && d.status === 'ok' && ((d.tabs && d.tabs.connected) || d.connected);
+        if (rows) { conn = {}; rows.forEach(function(x){ if (x && x.person) conn[String(x.person).toLowerCase()] = 1; }); }
+        settle();
+      }, function(){ if (connFor !== me) return; connAsked = false; settle(); });
+  }
   function ensure(){
     if (box) return box;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -58,7 +81,11 @@
     if (code && !v) {
       b.appendChild(item('cal', 'Invite to event', act('invite/event')));
       b.appendChild(item('fire', 'Invite to group', act('invite/group')));
-      b.appendChild(item('circles', 'Invite to connect', act('invite/connect')));
+      var me = myId();
+      wanted = code;
+      if (!me || !tok()) b.appendChild(connectItem(code));
+      else if (conn && connFor === me) { if (!conn[code]) b.appendChild(connectItem(code)); }
+      else { var w = document.createElement('div'); w.className = 'cwpm-i cwpm-w'; w.textContent = 'Updating...'; b.appendChild(w); loadConnections(me); }
       b.appendChild(item('share', 'Make an intro', act('introduce')));
     }
     if (code && !v && thankFn && (!thankOk || thankOk(code))) b.appendChild(item('plant', 'Send appreciation', '', function(){ thankFn(code, String(o.name || '')); }));
