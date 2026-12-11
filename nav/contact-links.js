@@ -61,11 +61,7 @@
       + '#cwl-box .cwl-opt{display:flex;gap:10px;align-items:flex-start;min-height:44px;margin:0 0 8px;font-size:13.5px;line-height:1.5;color:#1A2E42;cursor:pointer;}'
       + '#cwl-box .cwl-opt input{flex:none;width:18px;height:18px;margin:1px 0 0;padding:0;accent-color:#1F699E;}'
       + '#cwl-box .cwl-who{border-top:1px solid #DDE3EA;padding-top:12px;}'
-      + '#cwl-box .cwl-pub{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #DDE3EA;padding-top:6px;}'
-      + '#cwl-box .cwl-pub .cwl-lab{color:#1F699E;}'
-      + '#cwl-box .cwl-off{margin:0;}'
-      + '#cwl-box .cwl-off[hidden]{display:none;}'
-      + '#cwl-box .cwl-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0;}'
+      + '#cwl-box .cwl-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin:12px 0 0;}'
       + '#cwl-box .cwl-upd{color:#1F699E;font-size:14px;animation:cwlB 1.6s ease-in-out infinite;}'
       + '@keyframes cwlB{0%,100%{opacity:1}50%{opacity:.62}}';
     document.head.appendChild(st);
@@ -76,7 +72,7 @@
     if (!box) {
       box = document.createElement('div'); box.id = 'cwl-box'; box.className = 'v2-box';
       box.addEventListener('click', onClick);
-      box.addEventListener('change', offNote);
+      box.addEventListener('change', function () { save(); });
     }
   }
 
@@ -125,60 +121,55 @@
         + '<p class="cwl-bad" role="status"></p></div>';
     });
     var list = S.links || [], out = !!list.length && list.every(function (l) { return l.pub === true; });
-    var on = shownNow();
     h += '<div class="cwl-who" role="radiogroup" aria-label="Who sees your contact links">'
       + '<label class="cwl-opt"><input type="radio" name="cwl-who" value="in"' + (out ? '' : ' checked') + '><span><strong>Signed in:</strong> only your people see your added contact links when signed in.</span></label>'
       + '<label class="cwl-opt"><input type="radio" name="cwl-who" value="out"' + (out ? ' checked' : '') + '><span><strong>Signed out with contact links:</strong> your profile is shared publicly and anyone can view your added contact links when signed out.</span></label></div>';
-    if (on !== null) h += '<div class="cwl-pub"><span class="cwl-lab">Show my profile publicly</span><button type="button" class="cwl-sw" role="switch" aria-checked="' + on + '" aria-label="Show my profile publicly" data-do="pub" data-was="' + on + '"><span class="cwl-track"><span class="cwl-knob"></span></span></button></div>'
-      + '<p class="cwl-bad cwl-off" role="status"' + (out && !on ? '' : ' hidden') + '>Your public profile is off, so nobody signed out sees your links.</p>';
-    h += '<div class="cwl-acts"><button type="button" class="cw-btn solid sm" data-do="save">Save</button><button type="button" class="cw-btn ghost sm" data-do="cancel">Cancel</button><span class="cwl-say" role="status"></span></div>';
+    h += '<div class="cwl-acts"><span class="cwl-say" role="status"></span><button type="button" class="cw-btn solid sm" data-do="close">Close</button></div>';
     box.innerHTML = h;
-  }
-
-  function shownNow() { var p = S.opts.shown; return p ? p.get() : null; }
-
-  function offNote() {
-    var n = box.querySelector('.cwl-off'); if (!n) return;
-    var r = box.querySelector('input[value=out]'), s = box.querySelector('[data-do=pub]');
-    n.hidden = !(r.checked && s.getAttribute('aria-checked') !== 'true');
   }
 
   function onClick(e) {
     var b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-do');
     if (act === 'edit') { S.editing = true; box.innerHTML = ''; paint(); }
-    if (act === 'cancel') { S.editing = false; paint(); }
-    if (act === 'pub') { b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); offNote(); }
-    if (act === 'save') save();
+    if (act === 'close') close();
   }
 
+  function close() {
+    var done = function () { if (!S.editing) return; if (box.querySelector('.cwl-bad:not(:empty)')) return; S.editing = false; paint(); };
+    if (S.saving) S.saving.then(done, done); else done();
+  }
+
+  // Saves as you go: each field saves when you leave it, and the who-sees-it choice saves when you change it.
   function save() {
+    if (S.saving) { S.again = true; return; }
     var radio = box.querySelector('input[value=out]'), out = !!(radio && radio.checked);
-    var sw = box.querySelector('[data-do=pub]'), on = !!sw && sw.getAttribute('aria-checked') === 'true';
-    var turn = !!sw && String(on) !== sw.getAttribute('data-was');
     var list = [].map.call(box.querySelectorAll('.cwl-row'), function (r) {
-      r.querySelector('.cwl-bad').textContent = '';
       return { kind: r.getAttribute('data-k'), value: r.querySelector('input').value.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim(), pub: out };
     }).filter(function (x) { return x.value; });
-    var say = box.querySelector('.cwl-say'), buttons = box.querySelectorAll('[data-do=save],[data-do=cancel],[data-do=pub]');
-    var busy = function (on) { [].forEach.call(buttons, function (b) { if (b.getAttribute('data-do') === 'pub') b.style.visibility = on ? 'hidden' : ''; else b.style.display = on ? 'none' : ''; }); say.className = 'cwl-say' + (on ? ' cwl-upd' : ' cwl-bad'); };
-    busy(true); say.textContent = 'Saving...';
-    var key = S.key;
-    var flip = function () { return S.opts.shown.set(on).then(function (ok) { if (!ok) throw new Error('x'); sw.setAttribute('data-was', String(on)); }); };
-    var send = function () { return post('saveContactLinks', { links: JSON.stringify(list) }); };
-    var run = turn && !on ? flip().then(send) : send().then(function (d) { return (turn && on && d && d.status === 'ok') ? flip().then(function () { return d; }) : d; });
-    run.then(function (d) {
+    var say = box.querySelector('.cwl-say'), key = S.key;
+    if (say) { say.className = 'cwl-say cwl-upd'; say.textContent = 'Saving...'; }
+    S.saving = post('saveContactLinks', { links: JSON.stringify(list) }).then(function (d) {
+      S.saving = null;
       if (S.key !== key) return;
-      if (d && d.status === 'ok') { S.links = d.links || []; keep(S.links); S.editing = false; paint(); return; }
-      busy(false);
+      var say2 = box.querySelector('.cwl-say');
+      [].forEach.call(box.querySelectorAll('.cwl-bad'), function (n) { n.textContent = ''; });
+      if (d && d.status === 'ok') {
+        S.links = d.links || []; keep(S.links);
+        if (say2) { say2.className = 'cwl-say'; say2.textContent = ''; }
+        if (S.again) { S.again = false; save(); }
+        return;
+      }
+      S.again = false;
+      if (say2) say2.className = 'cwl-say cwl-bad';
       if (d && d.code === 'bad') {
-        say.textContent = '';
-        var first = null;
-        (d.bad || []).forEach(function (k) { var r = box.querySelector('.cwl-row[data-k="' + k + '"]'); if (!r) return; r.querySelector('.cwl-bad').textContent = 'Check this one and try again.'; if (!first) first = r; });
-        if (first) { first.scrollIntoView({ block: 'center' }); first.querySelector('input').focus({ preventScroll: true }); }
-      } else if (d && d.code === 'signin') say.textContent = 'Sign in again to save.';
-      else say.textContent = 'That did not save. Try again.';
-    }).catch(function () { if (S.key !== key) return; busy(false); say.textContent = 'That did not save. Try again.'; });
+        if (say2) say2.textContent = '';
+        (d.bad || []).forEach(function (k) { var r = box.querySelector('.cwl-row[data-k="' + k + '"]'); if (r) r.querySelector('.cwl-bad').textContent = 'Check this one and try again.'; });
+      } else if (say2) say2.textContent = (d && d.code === 'signin') ? 'Sign in again to save.' : 'That did not save. Try again.';
+    }, function () {
+      S.saving = null; S.again = false;
+      var say3 = box.querySelector('.cwl-say'); if (say3) { say3.className = 'cwl-say cwl-bad'; say3.textContent = 'That did not save. Try again.'; }
+    });
   }
 
   function load() {
