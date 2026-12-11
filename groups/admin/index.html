@@ -99,7 +99,16 @@ select.cw-select:focus{outline:0;border-color:#1F699E;box-shadow:0 0 0 3px rgba(
     #mem-list .who{flex:1 1 calc(100% - 52px);}
     #mem-list .actions-row{flex:1 1 100%;padding-left:48px;display:flex;gap:8px;flex-wrap:wrap;}
   }
-  .actions-row{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;}
+  .actions-row{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;align-items:center;}
+  .mem-dots{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line,#DDE4EE);background:#fff;color:#1F699E;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
+  .mem-dots:hover,.mem-dots:focus-visible{background:#EEF1F5;outline:none;}
+  .mem-dots svg{width:20px;height:20px;}
+  .gmm{position:absolute;z-index:9999;background:#fff;border:1.5px solid #DDE4EE;border-radius:14px;padding:6px;width:240px;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:left;}
+  .gmm[hidden]{display:none;}
+  .gmm-n{font-size:13px;font-weight:700;color:#2F3D4F;padding:6px 12px 4px;}
+  .gmm-i{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;font-size:14px;font-weight:600;color:#1A2E42;text-decoration:none;line-height:1.3;width:100%;text-align:left;background:transparent;border:0;font-family:inherit;cursor:pointer;}
+  .gmm-i:hover,.gmm-i:focus-visible{background:#EEF1F5;outline:none;}
+  .gmm-i svg{width:18px;height:18px;flex:none;color:#1F699E;}
   .pin-gate{background:#FFF4CC;border:1px solid #E8C766;border-radius:10px;padding:12px 14px;font-size:13px;color:#5A3A00;margin-bottom:14px;line-height:1.55;}
   .req-card{background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;padding:14px 16px;margin-bottom:10px;}
   .req-card .qa{margin-top:8px;font-size:13px;color:var(--ink);}
@@ -956,7 +965,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
         _drawCoHosts();
         _drawResources(g.resources || '');
         _drawSuccession(g.succession, g.successorEmail);
-        try { if (window._handonShow) window._handonShow(d.meIsHost === true || !!d.meIsOperator, d.hostOffer || null); } catch (e) {}
+        window._cwHostOffer = d.hostOffer || null; try { if (window._handonShow) window._handonShow(d.meIsHost === true || !!d.meIsOperator, d.hostOffer || null); } catch (e) {}
         (function(){
           var want = (params.get('do') || '').trim();
           if (!want || _cwViewing) return;
@@ -2583,30 +2592,137 @@ label:has(> input[type="checkbox"]){min-height:44px;}
         who.appendChild(sub);
       });
       var acts = document.createElement('div'); acts.className = 'actions-row';
-      if (m.appearId) {
-        var visit = document.createElement('a');
-        visit.className = 'btn ghost sm'; visit.textContent = 'Visit profile'; visit.target = '_blank'; visit.rel = 'noopener';
-        visit.href = 'https://2gather.network/profile/?show=' + encodeURIComponent(m.appearId) + '&cb=' + Date.now();
-        acts.appendChild(visit);
-      }
       var runs = _runsThisGroup(m);
+      var offered = _offerFor(m);
       if (runs) {
         var badge = document.createElement('span');
         badge.setAttribute('style', 'font-size:13px;font-weight:700;color:var(--brand,#1F699E);'
           + 'border:1.5px solid var(--line,#DDE4EE);border-radius:20px;padding:6px 14px;white-space:nowrap;');
         badge.textContent = runs;
         acts.appendChild(badge);
-      } else {
-        var man = document.createElement('button');
-        man.type = 'button'; man.className = 'btn ghost sm'; man.textContent = 'Remove';
-        man.addEventListener('click', function(){ _openMemberManage(row, acts, m); });
-        acts.appendChild(man);
+      } else if (offered) {
+        var inv = document.createElement('span');
+        inv.setAttribute('style', 'font-size:13px;font-weight:700;color:var(--brand,#1F699E);'
+          + 'border:1.5px solid var(--line,#DDE4EE);border-radius:20px;padding:6px 14px;white-space:nowrap;');
+        inv.textContent = 'Invited';
+        acts.appendChild(inv);
       }
+      var dots = document.createElement('button');
+      dots.type = 'button'; dots.className = 'mem-dots';
+      dots.setAttribute('aria-label', 'More for ' + (m.name || m.first || 'this person'));
+      dots.setAttribute('aria-haspopup', 'menu');
+      dots.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+      (function(m, row, acts, runs, offered, dots){
+        dots.addEventListener('click', function(ev){ ev.stopPropagation(); _memMenu(dots, row, acts, m, runs, offered); });
+      })(m, row, acts, runs, offered, dots);
+      acts.appendChild(dots);
       row.appendChild(av); row.appendChild(who); row.appendChild(acts);
       list.appendChild(row);
     });
   }
   var _memOpen = null;
+  function _offerFor(m){
+    var o = window._cwHostOffer;
+    return (o && o.toId && m && _nrmId(o.toId) === _nrmId(m.appearId)) ? o : null;
+  }
+  var _gmm = null, _gmmAnchor = null;
+  function _gmmClose(){ if (_gmm) _gmm.hidden = true; if (_gmmAnchor) { try { _gmmAnchor.setAttribute('aria-expanded', 'false'); } catch (e) {} } _gmmAnchor = null; }
+  document.addEventListener('click', function(e){ if (_gmm && !_gmm.hidden && !(e.target.closest && e.target.closest('.gmm'))) _gmmClose(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { var a = _gmmAnchor; _gmmClose(); if (a) { try { a.focus(); } catch (x) {} } } });
+  window.addEventListener('resize', _gmmClose);
+  var _GMI = {
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    key: '<circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M16 6l3 3"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
+  function _gmmItem(icon, words, href, fn){
+    var a = document.createElement(href ? 'a' : 'button'); a.className = 'gmm-i'; a.setAttribute('role', 'menuitem');
+    if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener'; } else { a.type = 'button'; a.addEventListener('click', function(){ _gmmClose(); fn(); }); }
+    a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + _GMI[icon] + '</svg>';
+    a.appendChild(document.createTextNode(words));
+    return a;
+  }
+  function _memMenu(el, row, acts, m, runs, offered){
+    if (!_gmm) { _gmm = document.createElement('div'); _gmm.className = 'gmm'; _gmm.hidden = true; _gmm.setAttribute('role', 'menu'); document.body.appendChild(_gmm); }
+    if (!_gmm.hidden && _gmmAnchor === el) { _gmmClose(); return; }
+    _gmm.innerHTML = '';
+    var n = document.createElement('div'); n.className = 'gmm-n'; n.textContent = m.name || m.first || 'Member'; _gmm.appendChild(n);
+    if (m.appearId) _gmm.appendChild(_gmmItem('user', 'Visit profile', 'https://2gather.network/profile/?show=' + encodeURIComponent(m.appearId) + '&cb=' + Date.now()));
+    if (!runs) {
+      if (offered) _gmm.appendChild(_gmmItem('key', 'Withdraw invitation', '', function(){ _withdrawOffer(); }));
+      else _gmm.appendChild(_gmmItem('key', 'Invite to host', '', function(){ _openInviteHost(row, m); }));
+      _gmm.appendChild(_gmmItem('x', 'Remove as member', '', function(){ _openMemberManage(row, acts, m); }));
+    }
+    var r = el.getBoundingClientRect(), sx = window.pageXOffset || 0, sy = window.pageYOffset || 0;
+    var w = 240, vw = document.documentElement.clientWidth || window.innerWidth;
+    var left = r.right + sx - w; if (left < sx + 16) left = sx + 16; if (left + w > sx + vw - 16) left = sx + vw - 16 - w;
+    _gmm.style.left = left + 'px'; _gmm.style.top = (r.bottom + sy + 6) + 'px';
+    _gmmAnchor = el; try { el.setAttribute('aria-expanded', 'true'); } catch (e) {}
+    _gmm.hidden = false;
+    var f = _gmm.querySelector('.gmm-i'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  function _withdrawOffer(){
+    fetch(GS_URL + '?action=withdrawHostTransfer&groupId=' + encodeURIComponent(groupId) + '&hostAppearId=' + encodeURIComponent(meId) + '&sessionToken=' + encodeURIComponent(getToken() || ''))
+      .then(function(r){ return r.json(); }).then(keepFreshToken)
+      .then(function(d){ if (d && d.status === 'ok' && window._handonSet) window._handonSet(null); });
+  }
+  function _openInviteHost(row, m){
+    if (_memOpen && _memOpen.parentNode) { _memOpen.parentNode.removeChild(_memOpen); }
+    var who = (m.name || m.first || 'this person');
+    var mode = '', after = 'cohost';
+    var box = document.createElement('div');
+    _memOpen = box;
+    row.style.flexWrap = 'wrap';
+    box.setAttribute('style', 'flex:1 0 100%;width:100%;margin-top:10px;padding:12px 14px;background:#F7F9FC;border:1px solid #DDE4EE;border-radius:12px;box-sizing:border-box;');
+    var say = document.createElement('div');
+    say.setAttribute('style', 'font-size:14px;line-height:1.5;color:#1A2E42;margin-bottom:10px;');
+    say.textContent = 'How should ' + who + ' host this group?';
+    var tabs = document.createElement('div'); tabs.setAttribute('style', 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;');
+    var t1 = document.createElement('div'); t1.className = 'tab'; t1.textContent = 'Co-host, and I stay host';
+    var t2 = document.createElement('div'); t2.className = 'tab'; t2.textContent = 'Hand hosting over';
+    tabs.appendChild(t1); tabs.appendChild(t2);
+    var aft = document.createElement('div'); aft.style.display = 'none';
+    var aq = document.createElement('div'); aq.setAttribute('style', 'font-size:14px;font-weight:700;color:#1A2E42;margin-bottom:6px;'); aq.textContent = 'After they accept';
+    var at = document.createElement('div'); at.setAttribute('style', 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;');
+    [['cohost', 'I stay as co-host'], ['member', 'I stay as a member'], ['leave', 'I leave the group']].forEach(function(p){
+      var t = document.createElement('div'); t.className = 'tab' + (p[0] === 'cohost' ? ' on' : ''); t.textContent = p[1];
+      t.addEventListener('click', function(){ after = p[0]; [].forEach.call(at.children, function(x){ x.classList.toggle('on', x === t); }); });
+      at.appendChild(t);
+    });
+    aft.appendChild(aq); aft.appendChild(at);
+    var note = document.createElement('div');
+    note.setAttribute('style', 'font-size:13.5px;color:#2F3D4F;line-height:1.5;margin-bottom:10px;');
+    note.textContent = 'Nothing changes until they accept. They get one email and see the invitation at the top of the group.';
+    var bar = document.createElement('div'); bar.setAttribute('style', 'display:flex;gap:8px;flex-wrap:wrap;');
+    var go = document.createElement('button'); go.type = 'button'; go.className = 'btn'; go.textContent = 'Send invitation'; go.disabled = true;
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'cw-cancel'; no.textContent = 'Cancel';
+    var st = document.createElement('div'); st.setAttribute('style', 'font-size:13.5px;margin-top:8px;color:#2F3D4F;');
+    function pickMode(k){
+      mode = k; t1.classList.toggle('on', k === 'cohost'); t2.classList.toggle('on', k === 'over');
+      aft.style.display = (k === 'over') ? '' : 'none'; go.disabled = false;
+    }
+    t1.addEventListener('click', function(){ pickMode('cohost'); });
+    t2.addEventListener('click', function(){ pickMode('over'); });
+    no.addEventListener('click', function(){ if (box.parentNode) box.parentNode.removeChild(box); _memOpen = null; });
+    go.addEventListener('click', function(){
+      if (!mode) return;
+      go.disabled = true; st.textContent = 'Sending the invitation…';
+      fetch(GS_URL + '?action=offerHostTransfer&groupId=' + encodeURIComponent(groupId)
+            + '&hostAppearId=' + encodeURIComponent(meId)
+            + '&sessionToken=' + encodeURIComponent(getToken() || '')
+            + '&toAppearId=' + encodeURIComponent(m.appearId)
+            + (mode === 'cohost' ? '&role=cohost' : '&after=' + encodeURIComponent(after)))
+        .then(function(r){ return r.json(); }).then(keepFreshToken)
+        .then(function(d){
+          if (d && d.status === 'ok') { _memOpen = null; if (window._handonSet) window._handonSet(d.hostOffer || { toName: d.offeredTo || who, toId: m.appearId, after: mode === 'cohost' ? 'cohostinvite' : after }); return; }
+          go.disabled = false; st.textContent = (d && d.message) ? d.message : 'That did not go through.';
+        })
+        .catch(function(){ go.disabled = false; st.textContent = 'Could not reach the server. Try again in a moment.'; });
+    });
+    bar.appendChild(go); bar.appendChild(no);
+    box.appendChild(say); box.appendChild(tabs); box.appendChild(aft); box.appendChild(note); box.appendChild(bar); box.appendChild(st);
+    row.appendChild(box);
+  }
   function _openMemberManage(row, acts, m){
     if (_memOpen && _memOpen.parentNode) { _memOpen.parentNode.removeChild(_memOpen); }
     var who = (m.name || m.first || 'this person');
@@ -3080,13 +3196,15 @@ label:has(> input[type="checkbox"]){min-height:44px;}
       });
     }
     function showPending(o){
+      window._cwHostOffer = (o && o.toName) ? o : null;
+      try { if (typeof filterMembers === 'function' && _members && _members.length) filterMembers((document.getElementById('mem-search') || {}).value || ''); } catch (e) {}
       if (!o || !o.toName) { pend.style.display = 'none'; document.getElementById('handon-open').style.display = ''; return; }
       document.getElementById('handon-open').style.display = 'none';
       box.style.display = 'none';
       pend.innerHTML = '';
       var t = document.createElement('span');
-      t.textContent = 'Offered to ' + o.toName + '. Nothing changes until they accept. ';
-      var w = document.createElement('button'); w.className = 'btn ghost sm'; w.type = 'button'; w.textContent = 'Withdraw offer';
+      t.textContent = (o.after === 'cohostinvite' ? 'Invited to co-host: ' : 'Offered to ') + o.toName + '. Nothing changes until they accept. ';
+      var w = document.createElement('button'); w.className = 'btn ghost sm'; w.type = 'button'; w.textContent = (o.after === 'cohostinvite') ? 'Withdraw invitation' : 'Withdraw offer';
       w.addEventListener('click', function(){
         w.disabled = true;
         fetch(GS_URL + '?action=withdrawHostTransfer&groupId=' + encodeURIComponent(groupId) + '&hostAppearId=' + encodeURIComponent(meId) + '&sessionToken=' + encodeURIComponent(getToken() || ''))
@@ -3097,6 +3215,7 @@ label:has(> input[type="checkbox"]){min-height:44px;}
       pend.appendChild(t); pend.appendChild(w);
       pend.style.display = '';
     }
+    window._handonSet = showPending;
     window._handonShow = function(isHost, offer){ if (!isHost || _cwViewing) return; wrap.style.display = ''; showPending(offer); };
     window._handonOpen = function(){
       if (wrap.style.display === 'none') return;
