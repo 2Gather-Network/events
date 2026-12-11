@@ -7,7 +7,6 @@
     if (!host || viewing()) { return false; }
     var got = ((d && d.received) || []).slice(0, limit);
     if (!got.length) { host.appendChild(el('p', 'none', 'Nothing here yet.')); return false; }
-    host.appendChild(el('p', 'sub vh', 'Received'));
     got.forEach(function (x) {
       var w = el('div', 'ln'), t = el('div', 'tx'), as = (x.showedUpAs || []).join(', ');
       var pic = el('span', '', '');
