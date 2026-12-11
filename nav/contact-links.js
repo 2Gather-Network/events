@@ -48,7 +48,7 @@
       + '#cwl-box .cwl-link{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:36px;padding:0 18px;border:1.5px solid #1F699E;border-radius:18px;background:#fff;color:#1F699E;font:700 14px "Nunito Sans",system-ui,sans-serif;text-decoration:none;}'
       + '#cwl-box .cwl-link:active,#cwl-box .cwl-link:focus-visible{background:#1F699E;color:#fff;}'
       + '@media(max-width:640px){#cwl-box .cwl-list{flex-direction:column;flex-wrap:nowrap;gap:10px;}#cwl-box .cwl-link{width:100%;}}'
-      + '#cwl-box .cwl-link svg{width:20px;height:20px;}'
+      + '#cwl-box .cwl-link svg{width:20px;height:20px;}#cwl-box button.cwl-link{cursor:pointer;}'
       + '#cwl-box .cwl-row{margin:0 0 12px;}'
       + '#cwl-box .cwl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}'
       + '#cwl-box .cwl-lab{font-size:14px;font-weight:700;}'
@@ -90,6 +90,43 @@
     row.style.display = row.querySelectorAll('.v2-pill:not([hidden])').length > 1 ? '' : 'none';
   }
 
+  var XI = {
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    text: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+    meet: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M15 14.5c3 0 6 1.5 6 5"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    intro: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
+    appr: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>'
+  };
+  function isSelf(code) {
+    try { var rm = String(CW.realMe().id || ''); return !!(rm && code && CW.refCode && String(CW.refCode(rm) || '').toLowerCase() === String(code).toLowerCase()); } catch (e) { return false; }
+  }
+  function extras(list) {
+    var o = S.opts || {};
+    if (o.own || o.viewingAs || !o.code || isSelf(o.code)) return '';
+    var signed = !!(who() && tok()), code = String(o.code).toLowerCase(), out = '';
+    function a(u, ico, lab, ext) { return '<a class="cwl-link" href="' + esc(u) + '"' + (ext || '') + '>' + P + ico + '</svg><span>' + lab + '</span></a>'; }
+    var ph = list.filter(function (l) { return l.kind === 'phone'; })[0], em = list.filter(function (l) { return l.kind === 'workemail'; })[0];
+    if (signed && S.chat) out += a('https://2gather.network/messages?to=' + encodeURIComponent(code), XI.chat, 'Chat with me');
+    if (ph && String(ph.value || '').replace(/[^0-9+]/g, '')) out += a('sms:' + String(ph.value).replace(/[^0-9+]/g, ''), XI.text, 'Text me');
+    if (signed) out += a('https://2gather.network/commons', XI.meet, 'Meet with me now');
+    if (em && href('workemail', em.value)) out += '<button type="button" class="cwl-link" data-do="copyemail" data-v="' + esc(em.value) + '">' + P + XI.copy + '</svg><span>Copy email</span></button>';
+    if (signed) { out += a('/people/' + encodeURIComponent(code) + '/introduce', XI.intro, 'Make an intro'); out += a('/people/' + encodeURIComponent(code) + '/appreciate', XI.appr, 'Show appreciation'); }
+    return out;
+  }
+  function askChat() {
+    var o = S.opts || {}, key = S.key;
+    if (o.own || o.viewingAs || !o.code || !who() || !tok() || isSelf(o.code) || S.chatAsked) return;
+    S.chatAsked = true;
+    fetch(GATE + '?action=messageCheck&me=' + encodeURIComponent(who()) + '&meToken=' + encodeURIComponent(tok()) + '&to=' + encodeURIComponent(o.code) + '&shared=1')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (S.key !== key) return;
+        var gs = ((d && d.status === 'ok' && d.groups) || []).filter(function (g) { return g && g.canMessage && g.slug; });
+        if (gs.length) { S.chat = true; paint(); }
+      }).catch(function () {});
+  }
+
   function paint() {
     paintTab();
     if (S.editing) { if (!box.querySelector('input')) form(); return; }
@@ -101,7 +138,7 @@
     }
     var h = '<div class="cwl-head"><h3>Ways to connect</h3>' + act + '</div>';
     if (S.failed && !list.length) h += '<p class="cwl-hint">This did not load. Reload the page to try again.</p>';
-    else if (!list.length) h += '<p class="cwl-hint">No links yet.</p>';
+    else if (!list.length && !extras(list)) h += '<p class="cwl-hint">No links yet.</p>';
     else {
       h += '<div class="cwl-list">';
       KINDS.forEach(function (K) {
@@ -109,7 +146,7 @@
         var u = href(K.k, x.value); if (!u) return;
         h += '<a class="cwl-link" href="' + esc(u) + '"' + (/^https/i.test(u) ? ' target="_blank" rel="noopener noreferrer nofollow"' : '') + '>' + P + K.ico + '</svg><span>' + K.btn + '</span></a>';
       });
-      h += '</div>';
+      h += extras(list) + '</div>';
     }
     box.innerHTML = h;
   }
@@ -136,6 +173,10 @@
     var act = b.getAttribute('data-do');
     if (act === 'edit') { S.editing = true; box.innerHTML = ''; paint(); }
     if (act === 'close') close();
+    if (act === 'copyemail') {
+      var v = b.getAttribute('data-v') || '', sp = b.querySelector('span'), back = function () { setTimeout(function () { sp.textContent = 'Copy email'; }, 1800); };
+      try { navigator.clipboard.writeText(v).then(function () { sp.textContent = 'Copied'; back(); }, function () { sp.textContent = v; back(); }); } catch (x) { sp.textContent = v; back(); }
+    }
   }
 
   function close() {
@@ -182,6 +223,7 @@
       if (c && Array.isArray(c.links)) { S.links = c.links; S.stale = true; }
     }
     if (o.pub) S.links = o.anyone || [];
+    askChat();
     if (o.viewingAs || !who() || !tok()) return;
     post('getContactLinks', o.own ? {} : { to: o.code }).then(function (d) {
       if (S.key !== key) return;
