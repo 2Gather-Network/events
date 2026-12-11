@@ -5,19 +5,18 @@
   function draw(host, d, opts) {
     var limit = (opts && opts.limit) || 2;
     if (!host || viewing()) { return false; }
-    var got = ((d && d.received) || []).slice(0, limit), gave = ((d && d.given) || []).slice(0, limit);
-    if (!got.length && !gave.length) { host.appendChild(el('p', 'none', 'Nothing here yet.')); return false; }
-    [['Received', got], ['Given', gave]].forEach(function (part) {
-      if (!part[1].length) { return; }
-      if (part[0] === 'Given' && got.length) { host.appendChild(el('hr', 'sep')); }
-      host.appendChild(el('p', 'sub vh', part[0]));
-      part[1].forEach(function (x) {
-        var w = el('div', 'ln'), t = el('div', 'tx'), nm = String(x.name || 'Someone'), as = (x.showedUpAs || []).join(', ');
-        if (x.code) { var a = el('a', 'ul plain', nm); a.href = '/people/' + encodeURIComponent(x.code) + '/view'; a.target = '_blank'; a.rel = 'noopener noreferrer'; t.appendChild(a); }
-        else { t.appendChild(document.createTextNode(nm)); }
-        if (as) { t.appendChild(document.createTextNode(': ' + as)); }
-        w.appendChild(t); host.appendChild(w);
-      });
+    var got = ((d && d.received) || []).slice(0, limit);
+    if (!got.length) { host.appendChild(el('p', 'none', 'Nothing here yet.')); return false; }
+    host.appendChild(el('p', 'sub vh', 'Received'));
+    got.forEach(function (x) {
+      var w = el('div', 'ln'), t = el('div', 'tx'), as = (x.showedUpAs || []).join(', ');
+      var pic = el('span', '', '');
+      pic.setAttribute('aria-hidden', 'true');
+      pic.style.cssText = 'display:inline-block;vertical-align:middle;box-sizing:border-box;width:18px;height:18px;margin-right:8px;border-radius:50%;background:#DDE3EA center/cover no-repeat;';
+      if (/^https:\/\/cw-photos\.jessieupp\.workers\.dev\/p\//.test(String(x.photo || ''))) { pic.style.backgroundImage = 'url("' + String(x.photo).replace(/"/g, '') + '")'; }
+      t.appendChild(pic);
+      t.appendChild(document.createTextNode(as));
+      w.appendChild(t); host.appendChild(w);
     });
     return true;
   }
