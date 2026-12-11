@@ -48,7 +48,7 @@
       + '#cwl-box .cwl-link{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:36px;padding:0 18px;border:1.5px solid #1F699E;border-radius:18px;background:#fff;color:#1F699E;font:700 14px "Nunito Sans",system-ui,sans-serif;text-decoration:none;}'
       + '#cwl-box .cwl-link:active,#cwl-box .cwl-link:focus-visible{background:#1F699E;color:#fff;}'
       + '@media(max-width:640px){#cwl-box .cwl-list{flex-direction:column;flex-wrap:nowrap;gap:10px;}#cwl-box .cwl-link{width:100%;}}'
-      + '#cwl-box .cwl-link svg{width:20px;height:20px;}#cwl-box button.cwl-link{cursor:pointer;}'
+      + '#cwl-box .cwl-link svg{width:20px;height:20px;}#cwl-box button.cwl-link{cursor:pointer;font:700 14px "Nunito Sans",system-ui,sans-serif;}'
       + '#cwl-box .cwl-row{margin:0 0 12px;}'
       + '#cwl-box .cwl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}'
       + '#cwl-box .cwl-lab{font-size:14px;font-weight:700;}'
@@ -104,17 +104,18 @@
   }
   function extras(list) {
     var o = S.opts || {};
-    if (o.own || o.viewingAs || !o.code || isSelf(o.code)) return '';
-    var signed = !!(who() && tok()), code = String(o.code).toLowerCase(), out = '';
+    var R = { text: '', copy: '', rest: '' };
+    if (o.own || o.viewingAs || !o.code || isSelf(o.code)) return R;
+    var signed = !!(who() && tok()), code = String(o.code).toLowerCase();
     function a(u, ico, lab, ext) { return '<a class="cwl-link" href="' + esc(u) + '"' + (ext || '') + '>' + P + ico + '</svg><span>' + lab + '</span></a>'; }
     var ph = list.filter(function (l) { return l.kind === 'phone'; })[0], em = list.filter(function (l) { return l.kind === 'workemail'; })[0];
-    if (signed && S.chat) out += a('https://2gather.network/messages?to=' + encodeURIComponent(code), XI.chat, 'Chat with me');
-    if (ph && String(ph.value || '').replace(/[^0-9+]/g, '')) out += a('sms:' + String(ph.value).replace(/[^0-9+]/g, ''), XI.text, 'Text me');
-    if (signed) out += a('https://2gather.network/commons', XI.meet, 'Meet with me now');
-    if (em && href('workemail', em.value)) out += '<button type="button" class="cwl-link" data-do="copyemail" data-v="' + esc(em.value) + '">' + P + XI.copy + '</svg><span>Copy email</span></button>';
-    if (signed) out += a('/events/' + encodeURIComponent(code) + '/hosting', XI.cal, 'See my events');
-    if (signed) { out += a('/people/' + encodeURIComponent(code) + '/introduce', XI.intro, 'Make an intro'); out += a('/people/' + encodeURIComponent(code) + '/appreciate', XI.appr, 'Show appreciation'); }
-    return out;
+    if (signed && S.chat) R.rest += a('https://2gather.network/messages?to=' + encodeURIComponent(code), XI.chat, 'Chat with me');
+    if (ph && String(ph.value || '').replace(/[^0-9+]/g, '')) R.text = a('sms:' + String(ph.value).replace(/[^0-9+]/g, ''), XI.text, 'Text me');
+    if (signed) R.rest += a('https://2gather.network/commons', XI.meet, 'Meet with me now');
+    if (em && href('workemail', em.value)) R.copy = '<button type="button" class="cwl-link" data-do="copyemail" data-v="' + esc(em.value) + '">' + P + XI.copy + '</svg><span>Copy email</span></button>';
+    if (signed) R.rest += a('/events/' + encodeURIComponent(code) + '/hosting', XI.cal, 'See my events');
+    if (signed) { R.rest += a('/people/' + encodeURIComponent(code) + '/introduce', XI.intro, 'Make an intro'); R.rest += a('/people/' + encodeURIComponent(code) + '/appreciate', XI.appr, 'Show appreciation'); }
+    return R;
   }
   function askChat() {
     var o = S.opts || {}, key = S.key;
@@ -138,17 +139,22 @@
       if (S.stale) act = '<span class="cwl-upd" role="status">Updating...</span>';
       else if (!S.failed) act = '<button type="button" class="cw-btn solid sm" data-do="edit">' + (list.length ? 'Edit' : 'Add links') + '</button>';
     }
+    var ex = extras(list);
     var h = '<div class="cwl-head"><h3>Ways to connect</h3>' + act + '</div>';
     if (S.failed && !list.length) h += '<p class="cwl-hint">This did not load. Reload the page to try again.</p>';
-    else if (!list.length && !extras(list)) h += '<p class="cwl-hint">No links yet.</p>';
+    else if (!list.length && !(ex.text + ex.copy + ex.rest)) h += '<p class="cwl-hint">No links yet.</p>';
     else {
       h += '<div class="cwl-list">';
       KINDS.forEach(function (K) {
         var x = list.filter(function (l) { return l.kind === K.k; })[0]; if (!x) return;
         var u = href(K.k, x.value); if (!u) return;
         h += '<a class="cwl-link" href="' + esc(u) + '"' + (/^https/i.test(u) ? ' target="_blank" rel="noopener noreferrer nofollow"' : '') + '>' + P + K.ico + '</svg><span>' + K.btn + '</span></a>';
+        if (K.k === 'booking') h += ex.text;
+        if (K.k === 'workemail') h += ex.copy;
       });
-      h += extras(list) + '</div>';
+      if (!list.some(function (l) { return l.kind === 'booking'; })) h += ex.text;
+      if (!list.some(function (l) { return l.kind === 'workemail'; })) h += ex.copy;
+      h += ex.rest + '</div>';
     }
     box.innerHTML = h;
   }
