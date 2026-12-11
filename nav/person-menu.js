@@ -7,6 +7,9 @@
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
     fire: '<path d="M4 21l16-4"/><path d="M20 21l-16-4"/><path d="M12 15a4 4 0 0 0 4-4c0-3-2-3-2-8c-4 2-6 5-6 8a4 4 0 0 0 4 4z"/>',
     circles: '<circle cx="8.5" cy="12" r="6"/><circle cx="15.5" cy="12" r="6"/>',
+    note: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M14 10h4M14 14h4M6 16c.7-1.5 2-2 3-2s2.3.5 3 2"/>',
+    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>'
   };
   var CSS = '.cwpm{position:absolute;z-index:9999;background:#fff;border:1.5px solid #DDE4EE;border-radius:14px;padding:6px;width:240px;max-width:calc(100vw - 32px);box-sizing:border-box;font-family:\'Nunito Sans\',\'DM Sans\',system-ui,sans-serif;text-align:left}'
@@ -20,14 +23,23 @@
     + '@media(min-width:768px){.cwpm.two{width:480px;columns:2;column-gap:4px}.cwpm.two .cwpm-n{column-span:all}.cwpm.two .cwpm-i{break-inside:avoid}}';
   var box = null, anchorEl = null, thankFn = null, thankOk = null;
   function viewing(){ try { var m = window.CW && CW.me && CW.me(); if (m && m.viewing) return true; if (window.CW && CW.viewingAs && CW.viewingAs()) return true; } catch (e) {} return false; }
-  var conn = null, connFor = '', connAsked = false, wanted = '';
+  var conn = null, mine = null, connFor = '', connAsked = false, wanted = '';
   function myId(){ try { var m = window.CW && CW.me && CW.me(); return m && !m.viewing && m.id ? String(m.id).trim() : ''; } catch (e) { return ''; } }
   function tok(){ try { return localStorage.getItem('cw-token') || ''; } catch (e) { return ''; } }
+  function planUrl(code, x){ return 'https://2appear.network/people/' + code + '/' + x; }
+  function mineItems(code){
+    if (!(mine && mine[code])) return [];
+    return [item('note', 'Add a note', planUrl(code, 'note')), item('card', 'See contact info', planUrl(code, 'view')), item('pen', 'Edit contact info', planUrl(code, 'edit'))];
+  }
   function connectItem(code){ return item('circles', 'Invite to connect', 'https://2appear.network/people/' + code + '/invite/connect'); }
   function settle(){
     if (!box || !wanted) return;
     var w = box.querySelector('.cwpm-w'); if (!w) return;
-    if (conn && conn[wanted]) w.parentNode.removeChild(w); else w.parentNode.replaceChild(connectItem(wanted), w);
+    var p = w.parentNode, at = w;
+    mineItems(wanted).forEach(function(x){ p.insertBefore(x, at); });
+    if (!(conn && conn[wanted])) p.insertBefore(connectItem(wanted), at);
+    p.removeChild(w);
+    p.classList.toggle('two', p.children.length > 6);
   }
   function loadConnections(me){
     if (connFor === me && (conn || connAsked)) return;
@@ -38,6 +50,7 @@
         if (connFor !== me) return;
         connAsked = false;
         var rows = d && d.status === 'ok' && ((d.tabs && d.tabs.connected) || d.connected);
+        mine = {}; [].concat((d && d.contacts) || []).forEach(function(x){ if (x && x.person) mine[String(x.person).toLowerCase()] = 1; });
         if (rows) { conn = {}; rows.forEach(function(x){ if (x && x.person) conn[String(x.person).toLowerCase()] = 1; }); }
         settle();
       }, function(){ if (connFor !== me) return; connAsked = false; settle(); });
@@ -84,7 +97,7 @@
       var me = myId();
       wanted = code;
       if (!me || !tok()) b.appendChild(connectItem(code));
-      else if (conn && connFor === me) { if (!conn[code]) b.appendChild(connectItem(code)); }
+      else if (conn && connFor === me) { mineItems(code).forEach(function(x){ b.appendChild(x); }); if (!conn[code]) b.appendChild(connectItem(code)); }
       else { var w = document.createElement('div'); w.className = 'cwpm-i cwpm-w'; w.textContent = 'Updating...'; b.appendChild(w); loadConnections(me); }
       b.appendChild(item('share', 'Make an intro', act('introduce')));
     }
