@@ -322,6 +322,9 @@
   .choice-btn-desc { font-size:13px; color:var(--muted); }
   .choice-btn, .choice-btn-title, .choice-btn-desc { font-family:'Nunito Sans','DM Sans','Segoe UI',sans-serif; }
   .paste-modal { max-width:560px; }
+  html.cw-dup #registrations-panel { display:none !important; }
+  .rc-pill { background:#fff; color:#1F699E; border:1.5px solid #1F699E; border-radius:24px; font-family:inherit; font-size:13px; font-weight:700; padding:7px 14px; cursor:pointer; }
+  .rc-pill.on { background:#1F699E; color:#fff; }
   
   .paste-textarea { width:100%; min-height:140px; border:1.5px solid var(--border); border-radius:8px; padding:14px 16px; font-size:14px; font-family:inherit; color:var(--dark); background:var(--white); outline:none; resize:vertical; line-height:1.5; }
   .paste-textarea:focus { border-color:var(--primary); }
@@ -969,6 +972,16 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
     </div>
 
     <div class="modal-scroll-body">
+
+    <div id="cw-next-steps" hidden style="margin:0 0 16px;padding:14px 16px;background:#fff;border:1.5px solid #DDE4EE;border-radius:14px;">
+      <p style="font-size:15px;font-weight:700;color:#1A2E42;margin:0 0 10px;">What would you like to do next?</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <a class="rc-pill" id="cw-next-group" href="#" style="text-decoration:none;">Start a new group</a>
+        <a class="rc-pill" id="cw-next-dup" href="#" style="text-decoration:none;">Duplicate an event</a>
+        <button type="button" class="rc-pill" onclick="openPostEvent()">Build a new event</button>
+      </div>
+    </div>
+    <div id="dup-note" style="display:none;margin:0 0 16px;padding:14px 16px;background:#fff;border:1.5px solid #C9DFF3;border-radius:14px;font-size:14px;line-height:1.5;color:#1A2E42;"></div>
 
     <div id="registrations-panel" style="display:none;margin-bottom:20px;padding:14px 16px;background:#fff;border-radius:10px;border:1px solid #BFDBFE;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
@@ -1778,6 +1791,62 @@ function _evCalOk(s) { return Array.isArray(s.events) && s.events.length > 0; }
 async function _evCalFresh() { const d = await fetchEvents(); if (d && _evCalOk(d)) { _evSavedPut("ev-cal", d); } return d; }
 
 const WORKER_URL = "https://findatime.jessieupp.workers.dev/";
+
+function _paintNextSteps(ev, found) {
+  var box = document.getElementById("cw-next-steps");
+  if (!box) return;
+  box.hidden = true;
+  if (!ev || !ev.id || (found && found.isRecurring) || ev.cancelled) return;
+  if (document.documentElement.classList.contains("cw-dup")) return;
+  if (/^(rec-|recurring-|cancelled-|occ-)/.test(String(ev.id))) return;
+  var last = String(ev.endDate && ev.endDate > ev.date ? ev.endDate : ev.date || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(last)) return;
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  if (!(new Date(last + "T00:00:00") < today)) return;
+  var id = encodeURIComponent(String(ev.id));
+  document.getElementById("cw-next-group").href = "https://2appear.network/groups/create?fromEvent=" + id + "&ok=1&t=" + encodeURIComponent(String(ev.title || "").slice(0, 120));
+  document.getElementById("cw-next-dup").href = "/events/?edit=" + id + "&duplicate=1";
+  box.hidden = false;
+}
+
+var _dupSrcTitle = "";
+function _postLabel() { return window._dupMode ? "Post duplicate event" : "Post event"; }
+function _dupOrder(on) {
+  var t = document.getElementById("f-title"), v = document.getElementById("visibility-field");
+  var tf = t && t.closest ? t.closest(".field") : null;
+  if (!tf || !v || !v.parentNode) return;
+  if (on) { v.parentNode.insertBefore(tf, v); } else { v.after(tf); }
+}
+function _dupOff() {
+  window._dupMode = false;
+  try { document.documentElement.classList.remove("cw-dup"); } catch (e) {}
+  var n = document.getElementById("dup-note"); if (n) { n.style.display = "none"; n.textContent = ""; }
+  try { _dupOrder(false); } catch (e) {}
+}
+function _makeDuplicate() {
+  var src = document.getElementById("f-title").value.trim();
+  editingId = null; _evLoaded = null; _evTouched = {};
+  window._dupMode = true;
+  try { document.documentElement.classList.add("cw-dup"); } catch (e) {}
+  _dupSrcTitle = src;
+  try { document.documentElement.classList.remove("cw-edit-min"); } catch (e) {}
+  try { _hcReset(); } catch (e) {}
+  setDateField("");
+  var ed = document.getElementById("f-end-date"); if (ed) ed.value = ""; _endOpen = false; _endPaint();
+  var pc = document.getElementById("f-passcode"); if (pc) pc.value = "";
+  ["delete-btn","clone-btn","cancel-section","registrations-panel","potluck-edit-panel","cancel-occurrence-field","occurrence-note-field"].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = "none"; });
+  var rn = document.getElementById("recur-edit-note"); if (rn) rn.style.display = "none";
+  var vb = document.getElementById("view-event-btn"); if (vb) vb.style.display = "none";
+  var cc = document.getElementById("f-cancelled"); if (cc) cc.checked = false;
+  _potluckEditList = [];
+  document.getElementById("modal-title").textContent = "Duplicate event";
+  document.getElementById("submit-btn").textContent = "Post duplicate event";
+  var note = document.getElementById("dup-note");
+  if (note) { note.textContent = "Making your new event. Everything is filled in from " + (src || "your past event") + ". Check the title, then pick the new date."; note.style.display = "block"; }
+  _dupOrder(true);
+  formDirty = false;
+  try { document.getElementById("f-title").scrollIntoView({ block: "center" }); } catch (e) {}
+}
 
 function openPostEvent() {
   if (window.self !== window.top) {
@@ -5049,6 +5118,7 @@ function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
 
 function openModal(skipDraft = false) {
   formDirty = false;
+  try { _dupOff(); } catch (e) {}
   setTimeout(_evtplOpened, 0);
   try { _hpReset(); } catch (e) {}
   editingId = null; selectedCats = new Set(); selectedRoom = null; selectedFormat = null; hostingOption = null;
@@ -5073,8 +5143,9 @@ function openModal(skipDraft = false) {
   document.getElementById("submit-btn").style.opacity = "";
   document.getElementById("f-date").min = new Date().toISOString().split("T")[0];
   document.getElementById("modal-title").textContent = "Post an event";
+  { const _ns = document.getElementById("cw-next-steps"); if (_ns) _ns.hidden = true; }
   try { document.getElementById("view-event-btn").style.display = "none"; } catch (e) {}
-  document.getElementById("submit-btn").textContent = "Post event";
+  document.getElementById("submit-btn").textContent = _postLabel();
   document.getElementById("delete-btn").style.display = "none";
   document.getElementById("clone-btn").style.display = "none";
   _syncRecurringGate();
@@ -5286,6 +5357,7 @@ function loadEditForm(id) {
   try { _fillPosterName(); } catch (e) {}
   fixModalForMobile();
   document.getElementById("post-error").style.display = "none";
+  try { _paintNextSteps(ev, found); } catch (e) {}
   const panel = document.getElementById("registrations-panel");
   const list = document.getElementById("registrations-list");
   const count = document.getElementById("registrations-count");
@@ -6867,7 +6939,7 @@ function _sendPic(eventId, key) {
 }
 
 
-function closeModal() { formDirty = false; document.getElementById("post-modal").classList.remove("open"); _seriesFreqOnLoad = null; selectedExchangeTypes = new Set(); recurFreq = null; clearEditDraft(); const rc = document.getElementById("f-recurring"); if (rc) rc.checked = false; const rw = document.getElementById("recurring-freq-wrap"); if (rw) rw.style.display = "none"; const cb = document.getElementById("clone-btn"); if (cb) cb.textContent = "⧉ Clone"; const cw = document.getElementById("clone-count-wrap"); if (cw) cw.style.display = "none"; }
+function closeModal() { formDirty = false; try { _dupOff(); } catch (e) {} document.getElementById("post-modal").classList.remove("open"); _seriesFreqOnLoad = null; selectedExchangeTypes = new Set(); recurFreq = null; clearEditDraft(); const rc = document.getElementById("f-recurring"); if (rc) rc.checked = false; const rw = document.getElementById("recurring-freq-wrap"); if (rw) rw.style.display = "none"; const cb = document.getElementById("clone-btn"); if (cb) cb.textContent = "⧉ Clone"; const cw = document.getElementById("clone-count-wrap"); if (cw) cw.style.display = "none"; }
 
 (function() {
   window.addEventListener("beforeunload", function (e) {
@@ -7373,7 +7445,7 @@ async function submitEvent() {
         window._isSharing = false;
         clearDraft(); clearEditDraft(); closeModal(); renderEvents();
         showToast("Posted " + _days.length + " daily event" + (_days.length===1?"":"s") + ".");
-        if (_sb) { _sb.disabled = false; _sb.textContent = "Post event"; }
+        if (_sb) { _sb.disabled = false; _sb.textContent = _postLabel(); }
       })();
       return;
     }
@@ -7393,7 +7465,7 @@ async function submitEvent() {
       if (failed || !ans || ans.status !== "ok") {
         events = events.filter(function (x) { return x.id !== newId; });
         window._isSharing = _wasSharing;
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Post event"; }
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = _postLabel(); }
         errEl.textContent = failed
           ? "That did not post. Check your connection and press Post event again."
           : ("That did not post. " + ((ans && ans.message) || "Please try again."));
@@ -7490,7 +7562,7 @@ function _fillOccDates() {
   try { if (t) list = getNextOccurrences(t, 10); } catch (e) {}
   list.forEach(function (o) { add(o.id, _occLabel(o.date) + (cancelledOccurrences.has(o.id) ? " · cancelled" : "")); });
   var want = "";
-  try { var q = new URLSearchParams(location.search); if ((q.get("id") || "") === id) want = (q.get("date") || "").trim(); } catch (e) {}
+  try { var q = new URLSearchParams(location.search); if ((q.get("id") || "") === id) want = (q.get("date") || "").trim(); if (!want && _editWanted === id) want = _editWantDate; } catch (e) {}
   if (want) { var hit = list.filter(function (o) { return String(o.date).slice(0, 10) === want; })[0]; if (hit) sel.value = hit.id; }
 }
 function _occChosenId() {
@@ -8186,7 +8258,8 @@ function _cwSaysHasEvents(who) {
 try { fbarDraw(); } catch (e) {}
 
 var _editWanted = null;
-try { _editWanted = new URLSearchParams(window.location.search).get("edit"); } catch (e) {}
+var _editWantDup = false, _editWantDate = "";
+try { _editWanted = new URLSearchParams(window.location.search).get("edit"); _editWantDup = new URLSearchParams(window.location.search).get("duplicate") === "1"; _editWantDate = (new URLSearchParams(window.location.search).get("date") || "").trim(); } catch (e) {}
 var _editRowPromise = null;
 if (_editWanted) {
   _editRowPromise = (async function () {
@@ -8235,6 +8308,7 @@ loadEvents().then(function () { return _evCalHad ? loadEvents() : null; }).then(
               (function () { var f = sheetToEv(row); var i = events.findIndex(function (x) { return x.id === editId; }); if (i > -1) { events[i] = f; } else { events.push(f); } var j = RECURRING_EVENTS.findIndex(function (x) { return x.id === f.id; }); if (j > -1) { RECURRING_EVENTS[j] = f; } })();
               done();
               loadEditForm(editId);
+              if (_editWantDup) { try { _makeDuplicate(); } catch (e) {} }
             } catch (e) {
               try { document.documentElement.classList.remove('cw-editing'); } catch (e2) {}
               say('The editor could not be opened. Reload the page and try again.');
