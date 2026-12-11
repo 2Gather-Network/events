@@ -12,7 +12,7 @@
       var pic = el('span', '', '');
       pic.setAttribute('aria-hidden', 'true');
       pic.style.cssText = 'display:inline-block;vertical-align:middle;box-sizing:border-box;width:18px;height:18px;margin-right:8px;border-radius:50%;background:#DDE3EA center/cover no-repeat;';
-      if (/^https:\/\/cw-photos\.jessieupp\.workers\.dev\/p\//.test(String(x.photo || ''))) { pic.style.backgroundImage = 'url("' + String(x.photo).replace(/"/g, '') + '")'; }
+      if (/^https:\/\/[A-Za-z0-9.-]+\/[^\s"'()\\]+$/.test(String(x.photo || ''))) { pic.style.backgroundImage = 'url("' + String(x.photo) + '")'; }
       t.appendChild(pic);
       t.appendChild(document.createTextNode(as));
       w.appendChild(t); host.appendChild(w);
