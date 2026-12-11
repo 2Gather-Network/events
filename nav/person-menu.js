@@ -109,6 +109,25 @@
     b.hidden = false; place(el);
     var f = b.querySelector('.cwpm-i'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} }
   }
+  function show(el, name, nodes){
+    var b = ensure();
+    if (!b.hidden && anchorEl === el) { close(); return; }
+    b.innerHTML = '';
+    var n = document.createElement('div'); n.className = 'cwpm-n'; n.textContent = String(name || '').trim() || 'Someone'; b.appendChild(n);
+    (nodes || []).forEach(function(src){
+      var link = src.tagName === 'A' && src.getAttribute('href');
+      var a = document.createElement(link ? 'a' : 'button'); a.className = 'cwpm-i'; a.setAttribute('role', 'menuitem');
+      if (link) { a.href = link; } else { a.type = 'button'; a.onclick = function(){ close(); src.click(); }; }
+      var ic = src.querySelector('svg'); if (ic) a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ic.innerHTML + '</svg>';
+      a.appendChild(document.createTextNode(String(src.textContent || '').trim()));
+      b.appendChild(a);
+    });
+    b.classList.toggle('two', b.children.length > 6);
+    if (b.children.length < 2) return;
+    anchorEl = el; try { el.setAttribute('aria-expanded', 'true'); } catch (e) {}
+    b.hidden = false; place(el);
+    var f = b.querySelector('.cwpm-i'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} }
+  }
   function mark(el, o){
     if (!el || !o) return el;
     el.setAttribute('data-pm-code', String(o.code || ''));
@@ -124,6 +143,7 @@
   document.addEventListener('click', function(e){
     var t = e.target;
     if (box && !box.hidden && t && t.closest && t.closest('.cwpm')) return;
+    if (t && t.closest && t.closest('[data-pm-own]')) return;
     var el = t && t.closest ? t.closest('[data-pm-code]') : null;
     if (el && el.getAttribute('data-pm-code')) {
       e.preventDefault(); e.stopPropagation();
@@ -140,7 +160,7 @@
   }, true);
   window.addEventListener('resize', close);
   window.cwPersonMenu = {
-    open: open, close: close, mark: mark, attrs: attrs,
+    open: open, show: show, close: close, mark: mark, attrs: attrs,
     setThank: function(fn, ok){ thankFn = typeof fn === 'function' ? fn : null; thankOk = typeof ok === 'function' ? ok : null; }
   };
 })();
