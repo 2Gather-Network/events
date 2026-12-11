@@ -516,10 +516,10 @@
       return { key: 'appear', label: '2Appear', items: items };
     }
     function enabledElsewhere() {
-      var out = [{ key: 'gather', label: '2Gather', items: [
+      var here = siteOf(window.location.hostname);
+      var out = here === 'creatingworks' ? [] : [{ key: 'gather', label: '2Gather', items: [
         { label: 'My events', url: carryLink(EVENTS + '/') }
       ]}];
-      var here = siteOf(window.location.hostname);
       if (!jumpIsOn() || (window.CW.me && window.CW.me().viewing)) {
         if (here === 'appear' || here === 'creatingworks') { out.push(appearSection()); }
         return out;
