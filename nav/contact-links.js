@@ -85,6 +85,7 @@
   function paintTab() {
     var pill = document.querySelector('#profile-view .v2-pill[data-w="d"]'); if (!pill) return;
     pill.hidden = !(S.own ? (S.links !== null || S.failed) : !!(S.links && S.links.length));
+    try { if (pill.hidden && (S.links !== null || S.failed)) { var _g = document.querySelector('#profile-view [data-wp="d"]'), _c = document.querySelector('#profile-view .v2-pill[data-w="c"]'); if (_g && !_g.hidden && _c) _c.click(); } } catch (e) {}
     var row = pill.parentNode;
     row.style.display = row.querySelectorAll('.v2-pill:not([hidden])').length > 1 ? '' : 'none';
   }
