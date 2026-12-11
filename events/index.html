@@ -859,6 +859,7 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
     <button type="button" id="show-all-btn" onclick="_showAllEvents()"
             style="background:var(--primary);color:#fff;border:0;border-radius:26px;font:inherit;font-size:15px;font-weight:700;padding:12px 28px;cursor:pointer;">Show all upcoming events</button>
   </div>
+  <div id="ev-invites" hidden style="background:#fff;border:1.5px solid #1F699E;border-radius:12px;padding:12px 14px;margin-top:16px;"></div>
   <div id="upcoming-box" style="display:none;background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-top:16px;">
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;">
       <span style="display:inline-flex;align-items:center;gap:10px;"><span id="upcoming-head" style="font-size:15px;font-weight:800;color:var(--dark);">Upcoming events</span><select id="cal-sort" aria-label="Sort events" onchange="calSortSet(this.value)"><option value="soon">Soonest first</option><option value="new">Newest posted</option><option value="upd">Recently updated</option><option value="late">Furthest out</option><option value="az">A to Z</option></select></span>
@@ -10844,6 +10845,36 @@ html.cw-railview #fbar-controls > :has(> [data-key="host"]), html.cw-railview #f
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', hook); } else { hook(); }
   setInterval(fix, 700);
+})();
+</script>
+<script>
+(function(){
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function when(iv){var d=String(iv.date||'').trim(),t='';try{if(d&&d.toUpperCase()!=='TBD'){var x=new Date(d.length>10?d:d+'T00:00:00');if(!isNaN(x))t=x.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});}}catch(e){}return [t,String(iv.time||'').trim()].filter(Boolean).join(' \u00b7 ');}
+  function run(){
+    var me='';try{me=getRealMemberId()||'';}catch(e){}
+    var box=document.getElementById('ev-invites');
+    if(!me||!box||typeof GS_URL==='undefined')return;
+    function draw(d){
+      var l=(d&&d.status==='ok'&&Array.isArray(d.invites))?d.invites:[];
+      if(!l.length)return false;
+      box.innerHTML='<p class="cw-ev-upd" id="ev-inv-upd" role="status" style="display:none;margin:0 0 6px;">Updating...</p>'+l.map(function(iv){
+        return '<a style="text-decoration:none;color:inherit;display:block;padding:4px 0;" href="/event/?id='+encodeURIComponent(iv.eventId)+'"><b>'+esc(iv.from)+'</b> invited you to <b>'+esc(iv.title||'an event')+'</b> <span style="font-size:13px;color:var(--muted);">'+esc(when(iv))+'</span></a>';
+      }).join('');
+      box.hidden=false;
+      return true;
+    }
+    var kept=_evSavedGet('ev-inv',function(s){return s.status==='ok'&&Array.isArray(s.invites)&&s.invites.length>0;}),shown=false;
+    function upd(on){var w=document.getElementById('ev-inv-upd');if(w)w.style.display=on?'':'none';}
+    if(kept&&draw(kept)){shown=true;upd(true);}
+    fetch(GS_URL+'?action=getEventInvites&appearId='+encodeURIComponent(me)+'&t='+Date.now()).then(function(r){return r.json();}).then(function(d){
+      var ok=d&&d.status==='ok'&&Array.isArray(d.invites);
+      if(ok){if(d.invites.length){_evSavedPut('ev-inv',d);}else{_evSavedDrop('ev-inv');}}
+      if(!draw(d)&&ok&&shown){box.innerHTML='';box.hidden=true;}
+      upd(false);
+    }).catch(function(){upd(false);});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
 })();
 </script>
 </body>
