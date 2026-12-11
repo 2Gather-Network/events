@@ -142,7 +142,7 @@
         var row = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #DDE4EE;');
         var nameBox = el('span', 'display:flex;flex-direction:column;');
         nameBox.appendChild(el('span', 'font-size:14.5px;font-weight:700;color:#1A2E42;', p.name));
-        if (p.invitedAt) { var dt = new Date(p.invitedAt); nameBox.appendChild(el('span', 'font-size:12px;color:#4B5A6D;margin-top:1px;', 'Invited ' + dt.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()])); }
+        if (p.invitedAt) { var dt = new Date(p.invitedAt); nameBox.appendChild(el('span', 'font-size:12px;color:#4B5A6D;margin-top:1px;', 'Invited on ' + ('0' + (dt.getMonth() + 1)).slice(-2) + '/' + ('0' + dt.getDate()).slice(-2) + '/' + dt.getFullYear())); }
         row.appendChild(nameBox);
         if (o.pick) { pickRow(p, row); return; }
         if (p.done === 'Already in this group') { row.appendChild(el('span', 'font-size:13px;color:#2F3D4F;', p.done)); }
