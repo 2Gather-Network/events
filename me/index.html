@@ -2009,7 +2009,7 @@
   }
 
   function renderProfileView(){
-    if(_pubCode && !window._guestGate){ return; }
+    if(_pubCode && !window._guestGate && !window._pubShared){ return; }
     paintShellHeader();
     var pv=document.getElementById('profile-view');
     var _hidSet=(function(){ if(_viewingSomeoneElse) return null; var set={}, any=false; try{ var raw=(window._profRaw||{}).answerDetails; var det=typeof raw==='string'?JSON.parse(raw||'{}'):(raw||{}); Object.keys(det||{}).forEach(function(k){ var d=det[k]||{}; var v=(d.show!==undefined)?d.show:d.showOnProfile; if(v===false||v==='false'||v==='no'){ set[String(k).replace(/\s+/g,' ').trim().toLowerCase()]=1; any=true; } }); }catch(e){} return any?set:null; })();
@@ -3351,6 +3351,7 @@
 </script>
 <style>
   html.cw-pub .wrap{max-width:820px;}
+  html.cw-pubshared #profile-view :is(.v2-opppen,.v2-pen,.v2-secpen,.v2-tpen,.v2-subpen,.v2-add,.v2-qe-add,.v2-addwrap,.v2-ok-pen,.v2-ok-x,.pv-edit){display:none !important;}
   html.cw-pub #pe-shell,html.cw-pub #edit-mode,html.cw-pub #manage-mode,html.cw-pub .breadcrumb{display:none !important;}
   .cw-pub-place{font-size:14.5px;font-weight:600;color:var(--soft);margin:2px 0 0;}
   html.cw-pub .pe-loading{background:#fff;color:#1F699E;border:1.5px solid #1F699E;}
@@ -3445,6 +3446,30 @@
     try { if(window.cwLinks) cwLinks.draw({ pub: true, code: _pubCode, anyone: d.contactLinks||[] }); } catch(e){}
   }
 
+  function drawShared(d){
+    try {
+      window._cardCats = d.cardCats || {};
+      _profilePhoto = String(d.photo || ''); _profileName = String(d.name || '');
+      window._pubShared = true;
+      document.documentElement.classList.add('cw-pubshared');
+      try { window._earlyOff(); } catch (e) {}
+      loadProfile(d.view);
+      if(window._loadError) throw new Error(window._loadError);
+      document.title=(_profileName||'A profile')+' \u00b7 '+(/(^|\.)2appear\.network$/.test(String(location.hostname||''))?'2Appear':'2Gather');
+      renderProfileView();
+      var _after=function(){
+        try { [].forEach.call(document.querySelectorAll('#profile-view .pv-acts, #profile-view #pv-common-out, #profile-view .v2-foot'), function(n){ if(n.parentNode) n.parentNode.removeChild(n); }); } catch(e){}
+        try { if(window.cwLinks) cwLinks.draw({ pub: true, code: _pubCode, anyone: d.contactLinks||[] }); } catch(e){}
+        try { if(window.cwApprDraw){ window.cwApprDraw({ own: false, code: _pubCode }); } } catch(e){}
+      };
+      _after(); setTimeout(_after,400); setTimeout(_after,1500);
+      return true;
+    } catch (e) {
+      window._pubShared = false; document.documentElement.classList.remove('cw-pubshared'); window._pubSharedErr = String((e && e.stack) || e);
+      try { console.error('drawShared failed', e); } catch (e2) {}
+      return false;
+    }
+  }
   function _trailPrev(){
     var raw='';
     try { raw=sessionStorage.getItem('cw-prev-page')||''; } catch(e){}
@@ -3498,7 +3523,10 @@
   fetch(GS_URL+'?action=publicProfile&p='+encodeURIComponent(_pubCode))
     .then(function(r){ return r.json(); })
     .then(function(resp){
-      if(resp && resp.found===true && resp.data){ draw(resp.data); return; }
+      if(resp && resp.found===true && resp.data){
+        if(resp.data.view && window.cwOneVersion!==false && drawShared(resp.data)) return;
+        draw(resp.data); return;
+      }
       if(resp && resp.found===false && resp.status==='ok'){ notShared(); return; }
       didNotLoad();
     })
