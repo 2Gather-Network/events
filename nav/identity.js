@@ -310,6 +310,7 @@
     jumpLog('telling the service');
     ss(function () { w.sessionStorage.removeItem('cw-jump-pending'); });
     ls(function () { w.localStorage.setItem('cw-jump-mark', JSON.stringify({ id: key, exp: exp, enabled: String(pending.enabled || '') })); });
+    ls(function () { w.localStorage.setItem('cw-jump-told', String(Date.now())); });
     var form = w.document.createElement('form');
     form.method = 'POST';
     form.action = 'https://cw-carry.jessieupp.workers.dev/remember';
@@ -573,6 +574,8 @@
       var tabAsked = ss(function () { return w.sessionStorage.getItem('cw-jump-tab-asked') === '1'; }, true);
       var outHere = num('cw-out-here');
       if (fromSibling && tabAsked && !(outHere && now - outHere < WAIT_MS)) { tabAsked = false; jumpLog('arrived from another of our sites; asking the service again'); }
+      var typed = ls(function () { return !w.document.referrer; }, false);
+      if (typed && tabAsked && now - (num('cw-jump-wait') - WAIT_MS) > 60 * 1000 && !(outHere && now - outHere < WAIT_MS)) { tabAsked = false; jumpLog('address typed or opened from outside; asking the service again'); }
       if (num('cw-jump-wait') > now && tabAsked && !reloaded && outBack) {
         ls(function () { w.localStorage.removeItem('cw-out-show'); });
         jumpLog('signed out on another site; showing the signed-out page');
@@ -624,7 +627,8 @@
     if (token && exp > Date.now()) { turnOnHere(found, token); turnOnAppearForGroups(found, token); }
     var enabled = ls(function () { return w.localStorage.getItem('cw-enabled') || ''; }, '');
     var mark = ls(function () { return JSON.parse(w.localStorage.getItem('cw-jump-mark') || 'null'); }, null);
-    if (mark && mark.id === key && mark.exp === exp && String(mark.enabled || '') === enabled) { jumpLog('signed in here; service already told'); return; }
+    var told = Math.max(num('cw-jump-told'), num('cw-jump-arrived'));
+    if (mark && mark.id === key && mark.exp === exp && String(mark.enabled || '') === enabled && now - told < 24 * 60 * 60 * 1000) { jumpLog('signed in here; service already told'); return; }
 
     function typing() {
       var d = w.document, a = d.activeElement, tag = a && a.tagName ? a.tagName.toLowerCase() : '';
