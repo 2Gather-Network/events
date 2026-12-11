@@ -95,7 +95,7 @@
     var W = o.words || {};
     var cap = el('div', INNER ? 'display:flex;gap:4px;border:1.5px solid #1F699E;border-radius:26px;padding:3px;background:#fff;' : 'display:flex;border:1.5px solid #1F699E;border-radius:24px;overflow:hidden;');
     var BS = INNER ? 'flex:1;font:inherit;font-size:13.5px;font-weight:700;padding:8px 6px;border:0;border-radius:22px;cursor:pointer;' : 'flex:1;font:inherit;font-size:13.5px;font-weight:700;padding:9px 6px;border:0;cursor:pointer;';
-    var bNet = el('button', BS, W.netTab || 'From network');
+    var bNet = el('button', BS, W.netTab || 'My people');
     var bNew = el('button', BS, 'Someone new');
     bNet.type = 'button'; bNew.type = 'button';
     cap.appendChild(bNet); cap.appendChild(bNew);
