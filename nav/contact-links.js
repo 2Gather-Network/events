@@ -94,6 +94,7 @@
     chat: '<path d="M4 5h16v11H9l-5 4z"/>',
     text: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
     meet: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M15 14.5c3 0 6 1.5 6 5"/>',
+    cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     intro: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
     appr: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>'
@@ -111,6 +112,7 @@
     if (ph && String(ph.value || '').replace(/[^0-9+]/g, '')) out += a('sms:' + String(ph.value).replace(/[^0-9+]/g, ''), XI.text, 'Text me');
     if (signed) out += a('https://2gather.network/commons', XI.meet, 'Meet with me now');
     if (em && href('workemail', em.value)) out += '<button type="button" class="cwl-link" data-do="copyemail" data-v="' + esc(em.value) + '">' + P + XI.copy + '</svg><span>Copy email</span></button>';
+    if (signed) out += a('/events/' + encodeURIComponent(code) + '/hosting', XI.cal, 'See my events');
     if (signed) { out += a('/people/' + encodeURIComponent(code) + '/introduce', XI.intro, 'Make an intro'); out += a('/people/' + encodeURIComponent(code) + '/appreciate', XI.appr, 'Show appreciation'); }
     return out;
   }
