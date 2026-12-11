@@ -697,7 +697,7 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
   <div class="filter-row">
     <input class="filter-search" id="search-input" placeholder='🔍  Search events' oninput="renderEvents()" style="flex:1;min-width:0;">
     <div style="display:flex;gap:6px;flex-shrink:0;width:auto;">
-      <button onclick="_safeNavGo(this)" data-nav="https://2gather.network/myevents/#new" id="post-event-btn" class="btn btn-sm" title="Post an event" aria-label="Post an event" style="white-space:nowrap;background:var(--cw-blue);color:#fff;border:1.5px solid var(--cw-blue);flex:0 0 auto;width:38px;padding:0;font-size:20px;line-height:1;font-weight:700;">+</button>
+      <button onclick="openPostEvent()" id="post-event-btn" class="btn btn-sm" title="Post an event" aria-label="Post an event" style="white-space:nowrap;background:var(--cw-blue);color:#fff;border:1.5px solid var(--cw-blue);flex:0 0 auto;width:38px;padding:0;font-size:20px;line-height:1;font-weight:700;">+</button>
     </div>
   </div>
 
@@ -976,6 +976,7 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
         <div class="modal-title" id="modal-title" style="margin-bottom:0;flex:1 1 220px;min-width:0;overflow-wrap:anywhere;">Post an event</div>
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;">
           <button type="button" id="view-event-btn" onclick="_viewEventPage()" style="display:none;background:#fff;border:1.5px solid var(--primary);color:var(--primary);font-weight:700;font-size:13px;padding:6px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-family:inherit;">View event</button>
+          <button type="button" id="cancel-top-btn" onclick="cancelForm()" style="background:#fff;border:1.5px solid var(--border);color:var(--dark);font-weight:700;font-size:13px;padding:6px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-family:inherit;">Cancel</button>
           <button type="button" onclick="_askClearForm(this)" style="background:none;border:none;font-size:12px;color:var(--muted);cursor:pointer;padding:4px 0;white-space:nowrap;">↺ Clear form</button>
         </div>
       </div>
@@ -1522,7 +1523,7 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
             <option value="4">4</option>
           </select>
         </span>
-        <button class="btn btn-outline" onclick="if(!formDirty||confirm('You have unsaved changes. Close anyway?'))closeModal()">Cancel</button>
+        <button class="btn btn-outline" onclick="cancelForm()">Cancel</button>
         <button class="btn btn-green" style="flex:1;" id="submit-btn" onclick="submitEvent()">Post event</button>
       </div>
       <div id="save-note" style="display:none;margin-top:10px;font-size:13.5px;line-height:1.5;color:#1F699E;font-weight:600;"></div>
@@ -5532,15 +5533,27 @@ function loadEditForm(id) {
   const count = document.getElementById("registrations-count");
   var _regOn = String(ev.interestedEnabled || "off").trim().toLowerCase() !== "off";
   if (panel && list && !found.isRecurring) {
+    const _attKey = "ev-att-" + ev.id;
+    const _attUpd = function (on) {
+      var u = document.getElementById("cw-att-upd");
+      if (on) {
+        if (!u) { u = document.createElement("p"); u.id = "cw-att-upd"; u.className = "cw-ev-upd"; u.setAttribute("role", "status"); u.textContent = "Updating..."; }
+        if (list.parentNode && u.nextSibling !== list) { list.parentNode.insertBefore(u, list); }
+      } else if (u) { u.remove(); }
+    };
+    const _attSaved = _evSavedGet(_attKey, function (s) { return Array.isArray(s.attendees) && s.attendees.length > 0; });
+    let _attDraw = null;
+    if (_attSaved) { Promise.resolve().then(function () { try { _attDraw(_attSaved); _attUpd(true); } catch (e) {} }); }
     fetch(GS_URL + "?action=getAttendees&eventId=" + encodeURIComponent(ev.id) + "&appearId=" + encodeURIComponent((function () { try { return getRealMemberId() || ""; } catch (e) { return ""; } })()))
       .then(r => r.json())
-      .then(data => {
+      .then(function (data) { _attUpd(false); if (data && Array.isArray(data.attendees)) { if (data.attendees.length) { _evSavedPut(_attKey, { attendees: data.attendees.map(function (a) { return { name: a.name, isHost: a.isHost, profileUrl: a.profileUrl, vanity: a.vanity, code: a.code, pageLink: a.pageLink, seenAs: a.seenAs }; }) }); } else { _evSavedDrop(_attKey); } } return data; })
+      .then(_attDraw = data => {
         const attendees = (data.attendees || []);
         let html = "";
         if (attendees.length > 0) {
           html += attendees.map(a => `<div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dark);padding:6px 10px;background:rgba(255,255,255,0.7);border-radius:6px;">
             ${a.profileUrl ? `<span style="display:inline-flex;flex:0 0 28px;"><img src="${esc(a.profileUrl)}" alt="" style="width:28px;height:28px;min-width:28px;flex:0 0 28px;border-radius:50%;object-fit:cover;" onerror="this.style.display='none'"></span>` : ""}
-            ${(a.vanity || a.code) ? `<a href="${a.vanity ? "https://2gather.network/hi/" + encodeURIComponent(a.vanity) : "https://2gather.network/hi/?v=" + encodeURIComponent(a.code)}" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600;text-decoration:underline;">${esc(a.name||"Someone")}</a>` : `<span style="color:var(--dark);">${esc(a.name||"Someone")}</span>`}${a.seenAs ? `<span style="font-size:12px;color:var(--muted);">(seen as ${esc(a.seenAs)})</span>` : ""}${a.email && !_cwIsMeRow(a) ? `<span style="font-size:12px;color:var(--muted);">${esc(a.email)}</span>` : ""}${a.isHost ? `<span style="font-size:11px;font-weight:700;color:#fff;background:#1F699E;border-radius:10px;padding:2px 8px;">Host</span>` : ""}${a.pageLink ? `<a href="${esc(a.pageLink)}" title="${esc((a.name||"") + " on Appear")}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#fff;background:#1F699E;border-radius:10px;padding:2px 8px;text-decoration:none;cursor:pointer;">Appear</a>` : ""}
+            ${(a.vanity || a.code) ? `<a href="${a.vanity ? "https://2gather.network/hi/" + encodeURIComponent(a.vanity) : "https://2gather.network/hi/?v=" + encodeURIComponent(a.code)}" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600;text-decoration:underline;">${esc(a.name||"Someone")}</a>` : `<span style="color:var(--dark);">${esc(a.name||"Someone")}</span>`}${a.seenAs ? `<span style="font-size:12px;color:var(--muted);">(seen as ${esc(a.seenAs)})</span>` : ""}${a.email && !_cwIsMeRow(a) ? `<span style="font-size:12px;color:var(--muted);">${esc(a.email)}</span>` : ""}${a.isHost ? `<span style="font-size:11px;font-weight:700;color:#fff;background:#1F699E;border-radius:10px;padding:2px 8px;">${_wasShared ? "Socializer" : "Host"}</span>` : ""}${a.pageLink ? `<a href="${esc(a.pageLink)}" title="${esc((a.name||"") + " on Appear")}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#fff;background:#1F699E;border-radius:10px;padding:2px 8px;text-decoration:none;cursor:pointer;">Appear</a>` : ""}
           </div>`).join("");
         }
         if (html) {
@@ -5548,6 +5561,7 @@ function loadEditForm(id) {
           const total = attendees.filter(a => !a.isHost).length;
           count.textContent = total ? total + (total === 1 ? " person" : " people") : "No sign-ups yet";
           panel.style.display = "block";
+          try { if (/[?&]show=rsvps\b/.test(location.search)) { setTimeout(function () { panel.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); } } catch (e) {}
         } else if (_regOn) {
           list.innerHTML = `<p style="font-size:13px;color:var(--dark);margin:0;">Your event is ready. No sign-ups yet - keep sharing.</p>`;
           count.textContent = "";
@@ -5557,6 +5571,8 @@ function loadEditForm(id) {
         }
       })
       .catch(() => {
+        _attUpd(false);
+        if (_attSaved) { return; }
         if (entries.length > 0) {
           list.innerHTML = entries.map(e => `<div style="font-size:13px;color:#1e3a8a;padding:6px 10px;background:rgba(255,255,255,0.7);border-radius:6px;">${esc(e)}</div>`).join("");
           count.textContent = entries.length + (entries.length === 1 ? " person" : " people");
@@ -7177,6 +7193,12 @@ function _coverFailed(res, btn, btnWord, errEl) {
 }
 
 
+function cancelForm() {
+  if (formDirty && !confirm('You have unsaved changes. Close anyway?')) return;
+  var id = editingId;
+  closeModal();
+  if (id) { location.href = 'https://2gather.network/event/?id=' + encodeURIComponent(String(id)); }
+}
 function closeModal() { formDirty = false; try { _dupOff(); _rcSet(false); var _ra = document.getElementById("rc-ask"); if (_ra) _ra.style.display = "none"; } catch (e) {} document.getElementById("post-modal").classList.remove("open"); _seriesFreqOnLoad = null; selectedExchangeTypes = new Set(); recurFreq = null; clearEditDraft(); const rc = document.getElementById("f-recurring"); if (rc) rc.checked = false; const rw = document.getElementById("recurring-freq-wrap"); if (rw) rw.style.display = "none"; const cb = document.getElementById("clone-btn"); if (cb) cb.textContent = "⧉ Clone"; const cw = document.getElementById("clone-count-wrap"); if (cw) cw.style.display = "none"; }
 
 (function() {
@@ -8839,10 +8861,10 @@ function _grpEmpty(which, empty) {
       if (fy && fy.parentNode && el.nextSibling !== fy) fy.parentNode.insertBefore(el, fy);
     }
     var ids = Object.keys(_myGroupPick || {}), n = ids.length;
-    var post = 'https://2gather.network/myevents/#new';
+    var post = '/events/?action=post';
     if (n === 1) {
       var g1 = (_myGroups || []).filter(function (g) { return g.id === ids[0]; })[0];
-      post += '?groupId=' + encodeURIComponent(ids[0]) + (g1 ? '&groupName=' + encodeURIComponent(g1.name) : '');
+      post += '&groupId=' + encodeURIComponent(ids[0]) + (g1 ? '&groupName=' + encodeURIComponent(g1.name) : '');
     }
     el.innerHTML = '<p class="cw-gn-t">' + (n > 1 ? 'Nothing coming up for the groups you chose.' : 'Nothing coming up for the group you chose.') + '</p>'
       + '<p class="cw-gn-s">' + (n > 1 ? 'Be the first to add an event to your groups.' : 'Be the first to add an event to your group.') + '</p>'
@@ -10384,9 +10406,8 @@ html.cw-railview #fbar-search::before{display:none !important}
     if (!document.getElementById('post-event-top')) {
       var pb = document.createElement('button');
       pb.type = 'button'; pb.id = 'post-event-top'; pb.className = 'btn btn-sm'; pb.textContent = '+ Post Event';
-      pb.setAttribute('data-nav', 'https://2appear.network/myevents/#new');
       pb.style.cssText = 'flex:0 0 auto;white-space:nowrap;background:var(--cw-blue);color:#fff;border:1.5px solid var(--cw-blue);font-weight:700';
-      pb.onclick = function () { _safeNavGo(pb); };
+      pb.onclick = function () { openPostEvent(); };
       ls.parentNode.insertBefore(pb, document.getElementById('cw-info-btn') || ls.nextSibling);
     }
     var help = document.getElementById('fbar-help');
@@ -10653,7 +10674,7 @@ function _showRowDraw() {
       var out = a0.apply(this, arguments);
       if (_mine.soc && _inSet(_mine.soc, ev)) { out = out.replace('class="ev-soc"', 'class="ev-soc cw-soc-mine" title="You socialized this"'); }
       if (!star || !_mine.host || !(_mine.op || _inSet(_mine.host, ev))) { return out; }
-      var pen = '<a class="ev-pen" href="https://2appear.network/myevents/?id=' + (ev.seriesId && String(ev.id).indexOf('recurring-') === 0 ? encodeURIComponent(ev.seriesId) + '&date=' + encodeURIComponent(String(ev.id).slice(-10)) : encodeURIComponent(ev.id)) + '" aria-label="Edit event" title="Edit event" onclick="event.stopPropagation()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></a>';
+      var pen = '<a class="ev-pen" href="/events/?edit=' + (ev.seriesId && String(ev.id).indexOf('recurring-') === 0 ? encodeURIComponent(ev.seriesId) + '&date=' + encodeURIComponent(String(ev.id).slice(-10)) : encodeURIComponent(ev.id)) + '" aria-label="Edit event" title="Edit event" onclick="event.stopPropagation()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></a>';
       return out.replace('<span class="ev-acts">', '<span class="ev-acts">' + pen);
     };
     try { _mineLoad(); _showRowDraw(); } catch (e) {}
