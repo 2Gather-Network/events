@@ -988,6 +988,11 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
       <button type="button" onclick="potluckEditAdd()" style="width:100%;background:var(--cw-blue);color:#fff;border:none;padding:9px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">Add</button>
     </div>
 
+    <div class="field" id="evtpl-start" style="display:none;">
+      <label class="field-label">Start from a template</label>
+      <div id="evtpl-list"></div>
+    </div>
+
     <div class="field" id="visibility-field">
       <label class="field-label" style="margin-bottom:4px;">Who can see this?</label>
       <p class="field-help" style="font-size:12px;color:var(--muted);margin:0 0 8px;" id="vis-hint">Visible to everyone on the public events calendar.</p>
@@ -1279,6 +1284,15 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
       <div style="display:flex;gap:8px;">
         <button type="button" class="format-chip" id="life-yes" onclick="lifePick(true)">Yes</button>
         <button type="button" class="format-chip" id="life-no" onclick="lifePick(false)">No</button>
+      </div>
+      <div id="evtpl-save" style="display:none;margin-top:12px;border:1.5px solid #DDE4EE;border-radius:12px;padding:12px 14px;background:#fff;">
+        <label class="field-label" for="evtpl-label">Save these answers as a template</label>
+        <input class="input" id="evtpl-label" maxlength="60" placeholder="Ex: Baby shower">
+        <div id="evtpl-cats" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;"></div>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;">
+          <button type="button" class="btn btn-outline" onclick="evtplSave(this)">Save template</button>
+          <span id="evtpl-msg" style="font-size:13px;color:var(--muted);"></span>
+        </div>
       </div>
     </div>
 
@@ -3003,11 +3017,135 @@ var _KW_STOP = (' the and for with from this that will your you our are was were
   + 'be been being do does did done get got let per via new now one two three join joins joining '
   + 'event events please come comes coming free open '). split(' ');
 function _isLife(k) { return String(k || '').split(',').some(function (x) { return x.trim().toLowerCase() === 'life event'; }); }
+var _evtpl = [], _evtplPick = null, _evtplCat = '';
+function _evtplWho() {
+  try { var m = CW.me(); if (!m.known || m.viewing) return null; return { appearId: m.id, meToken: localStorage.getItem('cw-token') || '' }; } catch (e) { return null; }
+}
+function _evtplSend(body) {
+  var who = _evtplWho();
+  if (!who) return Promise.resolve({ ok: false, error: 'signin' });
+  return fetch(GS_URL + '?action=eventTemplates&t=' + Date.now(), { method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, who, body)) }).then(function (r) { return r.json(); });
+}
+function _evtplKey() { var w = _evtplWho(); return w ? 'cw-evtpl-' + w.appearId : ''; }
+function _evtplDraw() {
+  var box = document.getElementById('evtpl-start'), list = document.getElementById('evtpl-list');
+  if (!box || !list) return;
+  box.style.display = (!editingId && _evtplWho() && _evtpl.length) ? '' : 'none';
+  var cats = {};
+  _evtpl.forEach(function (t) { (cats[t.category] = cats[t.category] || []).push(t); });
+  list.innerHTML = Object.keys(cats).sort().map(function (c) {
+    return '<p style="font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 6px;">' + esc(c) + '</p><div style="display:flex;flex-wrap:wrap;gap:8px;">'
+      + cats[c].map(function (t) {
+        var on = _evtplPick && _evtplPick.id === t.id;
+        return '<button type="button" class="format-chip' + (on ? ' selected' : '') + '" data-evtpl="' + esc(t.id) + '">' + esc(t.label) + '</button>'
+          + (on ? '<button type="button" class="btn btn-outline" data-evtpl-rm="' + esc(t.id) + '">Remove</button>' : '');
+      }).join('') + '</div>';
+  }).join('');
+}
+function evtplLoad() {
+  var key = _evtplKey();
+  _evtpl = [];
+  if (key) { try { _evtpl = JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (e) {} }
+  _evtplDraw();
+  if (!key) return;
+  _evtplSend({ op: 'list' }).then(function (j) {
+    if (!j || !j.ok || key !== _evtplKey()) return;
+    _evtpl = j.templates || [];
+    try { localStorage.setItem(key, JSON.stringify(_evtpl)); } catch (e) {}
+    _evtplDraw();
+  }).catch(function () {});
+}
+function evtplUse(id) {
+  var t = _evtpl.filter(function (x) { return x.id === id; })[0];
+  if (!t) return;
+  _evtplPick = t;
+  var d = Object.assign({}, t.fields, { date: getDateValue() });
+  _formFill(d);
+  setVisibility(d.isPrivate ? 'private' : 'public');
+  _kwLoad(d.keywords);
+  [['f-venue', d.venue], ['f-org', d.org], ['f-image-url', d.imageUrl], ['f-detail-image-url', d.detailImageUrl]].forEach(function (x) { var el = document.getElementById(x[0]); if (el) el.value = x[1] || ''; });
+  _orgSyncFromValue();
+  _regMailYN(String(d.hostRegMail) !== 'false');
+  if (d.meetinglink) { setHostingOption('own'); var ml = document.getElementById('f-meetinglink'); if (ml) ml.value = d.meetinglink; }
+  else if (d.room) { setHostingOption('db'); selectedRoom = d.room; renderRoomChips(); }
+  formDirty = true;
+  _evtplDraw();
+}
+function evtplRemove(id) {
+  var key = _evtplKey(), was = _evtpl.slice();
+  _evtpl = _evtpl.filter(function (x) { return x.id !== id; });
+  _evtplPick = null;
+  _evtplDraw();
+  var back = function () { _evtpl = was; _evtplDraw(); };
+  _evtplSend({ op: 'remove', templateId: id }).then(function (j) {
+    if (!j || !j.ok) { back(); return; }
+    try { localStorage.setItem(key, JSON.stringify(_evtpl)); } catch (e) {}
+  }).catch(back);
+}
+function _evtplSavePaint() {
+  var box = document.getElementById('evtpl-save'), chips = document.getElementById('evtpl-cats');
+  if (!box || !chips) return;
+  box.style.display = (_lifeEvent === true && _evtplWho()) ? '' : 'none';
+  var cats = [];
+  try { cats = Array.from(selectedCats || []); } catch (e) {}
+  if (cats.indexOf(_evtplCat) < 0) _evtplCat = cats[0] || '';
+  chips.innerHTML = cats.length ? cats.map(function (c) { return '<button type="button" class="format-chip' + (c === _evtplCat ? ' selected' : '') + '" data-evtpl-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('')
+    : '<span style="font-size:13px;color:var(--muted);">Pick a category above first.</span>';
+}
+function evtplSave(btn) {
+  var label = document.getElementById('evtpl-label'), msg = document.getElementById('evtpl-msg');
+  _evtplSavePaint();
+  if (!label.value.trim()) { label.focus(); return; }
+  if (!_evtplCat) return;
+  var f = _formNow();
+  f.venue = (document.getElementById('f-venue') || {}).value || '';
+  f.org = document.querySelector('input[name="org-yn"][value="yes"]')?.checked ? ((document.getElementById('f-org') || {}).value || '') : '';
+  f.meetinglink = hostingOption === 'own' ? ((document.getElementById('f-meetinglink') || {}).value || '') : '';
+  f.lat = (document.getElementById('f-lat') || {}).value || '';
+  f.lng = (document.getElementById('f-lng') || {}).value || '';
+  var eid = editingId && String(editingId).indexOf('recurring-') !== 0 ? editingId : '';
+  btn.disabled = true; msg.textContent = 'Saving...';
+  _evtplSend({ op: 'save', label: label.value.trim(), category: _evtplCat, fields: JSON.stringify(f), eventId: eid }).then(function (j) {
+    btn.disabled = false;
+    msg.textContent = j && j.ok ? 'Saved. You can start from it on your next event.' : 'That did not save. Try again.';
+    if (j && j.ok) evtplLoad();
+  }).catch(function () { btn.disabled = false; msg.textContent = 'That did not save. Try again.'; });
+}
+function _evtplOpened() {
+  _evtplPick = null; _evtplCat = '';
+  var label = document.getElementById('evtpl-label'), msg = document.getElementById('evtpl-msg');
+  if (label) label.value = '';
+  if (msg) msg.textContent = '';
+  _evtplSavePaint();
+  evtplLoad();
+}
+// The template's sheet needs go on the new event, on its own days.
+function _evtplApply(ev) {
+  var t = _evtplPick;
+  if (!t || !t.needs) return Promise.resolve();
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var cols = ['Day 1'], first = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ev.date || '')) {
+    first = ev.date; cols = [];
+    var end = ev.endDate && ev.endDate > first ? ev.endDate : first;
+    for (var d = new Date(first + 'T12:00:00'); d <= new Date(end + 'T12:00:00') && cols.length < 60; d.setDate(d.getDate() + 1)) cols.push(DOW[d.getDay()] + ' ' + MON[d.getMonth()] + ' ' + d.getDate());
+  }
+  return _evtplSend({ op: 'apply', templateId: t.id, eventId: ev.id, cols: JSON.stringify(cols), anchor: first }).catch(function () {});
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-evtpl],[data-evtpl-rm],[data-evtpl-cat],#f-cat-chips > *');
+  if (!b) return;
+  if (b.hasAttribute('data-evtpl')) evtplUse(b.getAttribute('data-evtpl'));
+  else if (b.hasAttribute('data-evtpl-rm')) evtplRemove(b.getAttribute('data-evtpl-rm'));
+  else if (b.hasAttribute('data-evtpl-cat')) { _evtplCat = b.getAttribute('data-evtpl-cat'); _evtplSavePaint(); }
+  else setTimeout(_evtplSavePaint, 0);
+});
 var _lifeEvent = null;
 function _lifePaint() {
   var y = document.getElementById('life-yes'), n = document.getElementById('life-no');
   if (y) y.classList.toggle('selected', _lifeEvent === true);
   if (n) n.classList.toggle('selected', _lifeEvent === false);
+  _evtplSavePaint();
 }
 function lifePick(v) { _lifeEvent = v; _evTouch('keywords'); _lifePaint(); }
 function _kwLoad(k) {
@@ -4730,10 +4868,8 @@ function renderEvents() {
 const DRAFT_KEY = "db-event-draft";
 const EDIT_DRAFT_KEY = "db-edit-draft";
 
-function saveEditDraft() {
-  if (!editingId) return;
-  const draft = {
-    id: editingId,
+function _formNow() {
+  return {
     title: document.getElementById("f-title")?.value || "",
     date: getDateValue(),
     time: document.getElementById("f-time")?.value || "",
@@ -4766,6 +4902,11 @@ function saveEditDraft() {
     cats: [...selectedCats], format: selectedFormat, room: selectedRoom,
     interestedEnabled, sharedNotesEnabled,
   };
+}
+
+function saveEditDraft() {
+  if (!editingId) return;
+  const draft = Object.assign({ id: editingId }, _formNow());
   localStorage.setItem(EDIT_DRAFT_KEY, JSON.stringify(draft));
 }
 
@@ -4828,12 +4969,7 @@ function saveDraft() {
   };
 }
 
-function restoreDraft() {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return false;
-    const d = JSON.parse(raw);
-    if (!d.title && !d.desc && !d.host) return false;
+function _formFill(d) {
     document.getElementById("f-title").value    = d.title || "";
     setDateField(d.date || "");
     document.getElementById("f-time").value     = d.time || "12:00";
@@ -4866,6 +5002,15 @@ function restoreDraft() {
       document.getElementById("location-field").style.display = (d.format === "inperson" || d.format === "both") ? "block" : "none";
       updateRoomPreview();
     }
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d.title && !d.desc && !d.host) return false;
+    _formFill(d);
     return true;
   } catch(e) { return false; }
 }
@@ -4874,6 +5019,7 @@ function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
 
 function openModal(skipDraft = false) {
   formDirty = false;
+  setTimeout(_evtplOpened, 0);
   try { _hpReset(); } catch (e) {}
   editingId = null; selectedCats = new Set(); selectedRoom = null; selectedFormat = null; hostingOption = null;
   ["virtual","inperson","both"].forEach(f => document.getElementById("fmt-"+f).classList.remove("selected"));
@@ -5092,6 +5238,7 @@ function loadEditForm(id) {
     }
   }
   editingId = id;
+  setTimeout(_evtplOpened, 0);
   _hcReset();
   _evLoaded = ev; _evTouched = {};
   try { _hpReset(); } catch (e) {}
@@ -7216,6 +7363,7 @@ async function submitEvent() {
       }
       clearDraft(); clearEditDraft();
       _cwHandOff(newEv, true);
+      await _evtplApply(newEv);
       try { await _sendCover(newId); } catch (e) {}
       try { await _sendCoHosts(newId); } catch (e) {}
       if (_wasSharing) {
