@@ -1488,6 +1488,13 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
       </div>
     </div>
 
+    <div id="rc-ask" style="display:none;margin:0 0 16px;padding:14px 16px;background:#fff;border:1.5px solid #C9DFF3;border-radius:14px;">
+      <p id="rc-q" style="font-size:14px;font-weight:700;color:#1A2E42;margin:0 0 8px;"></p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="rc-pill" id="rc-yes" onclick="_rcSet(true)">Yes email everyone</button>
+        <button type="button" class="rc-pill on" id="rc-no" onclick="_rcSet(false)">No just save it</button>
+      </div>
+    </div>
     <p class="error-msg" id="post-error"></p>
     <div class="conflict-warning" id="conflict-warning"></div>
 
@@ -1507,6 +1514,7 @@ a[style*="underline"],button[style*="underline"],.cw-dt-cancel,#locpath .lp-canc
         <button class="btn btn-outline" onclick="if(!formDirty||confirm('You have unsaved changes. Close anyway?'))closeModal()">Cancel</button>
         <button class="btn btn-green" style="flex:1;" id="submit-btn" onclick="submitEvent()">Post event</button>
       </div>
+      <div id="save-note" style="display:none;margin-top:10px;font-size:13.5px;line-height:1.5;color:#1F699E;font-weight:600;"></div>
     </div>
 
   </div>
@@ -1847,6 +1855,73 @@ function _makeDuplicate() {
   formDirty = false;
   try { document.getElementById("f-title").scrollIntoView({ block: "center" }); } catch (e) {}
 }
+
+var _rcYes = false;
+function _rcDay(v) { var t = String(v || "").trim(); return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : t; }
+function _rcVal(id) { var el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
+function _rcKinds() {
+  var ev = _evLoaded;
+  if (!editingId || !ev || String(ev.recurFreq || "") || String(editingId).indexOf("rec") === 0) return [];
+  if (!ev.interestedEnabled || String(ev.interestedEnabled).toLowerCase() === "off") return [];
+  var out = [];
+  var cc = document.getElementById("f-cancelled");
+  if (cc && cc.checked && !ev.cancelled) return ["cancelled"];
+  if (ev.cancelled) return [];
+  if (_rcVal("f-date") !== _rcDay(ev.date) || _rcVal("f-time") !== String(ev.time || "") || _rcVal("f-endtime") !== String(ev.endtime || "")) out.push("time");
+  if (_rcVal("f-location") !== String(ev.location || "").trim() || _rcVal("f-venue") !== String(ev.venue || "").trim()) out.push("place");
+  var ml = _rcVal("f-meetinglink"), rm = String(selectedRoom || "");
+  if ((hostingOption === "own" && ml !== String(ev.meetinglink || "").trim()) || (hostingOption === "db" && rm !== String(ev.room || ""))) out.push("link");
+  return out;
+}
+function _rcPaint() {
+  var box = document.getElementById("rc-ask"), q = document.getElementById("rc-q");
+  if (!box || !q) return;
+  var k = [];
+  try { k = _rcKinds(); } catch (e) { k = []; }
+  if (!k.length) { box.style.display = "none"; _rcSet(false); return; }
+  var about = k[0] === "cancelled" ? "the cancellation" : "the new " + k.join(", ").replace(/, ([^,]*)$/, " and $1");
+  q.textContent = "Do you want to email your event registrants about " + about + "?";
+  box.style.display = "block";
+}
+function _rcSet(yes) {
+  _rcYes = !!yes;
+  var y = document.getElementById("rc-yes"), n = document.getElementById("rc-no");
+  if (y) y.classList.toggle("on", _rcYes);
+  if (n) n.classList.toggle("on", !_rcYes);
+}
+function _rcPlan() {
+  var k = []; try { k = _rcKinds(); } catch (e) { k = []; }
+  var ev = _evLoaded || {};
+  var wasPlace = [String(ev.venue || "").trim(), String(ev.location || "").trim()].filter(Boolean).join(", ");
+  var wasTime = "";
+  try {
+    var d0 = _rcDay(ev.date);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d0)) {
+      wasTime = new Date(d0 + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+      if (ev.time) {
+        wasTime += " \u00b7 " + new Date(d0 + "T" + ev.time).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+        if (ev.endtime) wasTime += " - " + new Date(d0 + "T" + ev.endtime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      }
+    }
+  } catch (e) { wasTime = ""; }
+  return { yes: _rcYes && k.length > 0, kinds: k, was: { time: wasTime, place: wasPlace } };
+}
+async function _rcSend(eventId, plan) {
+  var me = ""; try { me = getRealMemberId() || ""; } catch (e) {}
+  var tok = ""; try { tok = localStorage.getItem("cw-token") || ""; } catch (e) {}
+  var total = 0, failed = false;
+  for (var i = 0; i < plan.kinds.length; i++) {
+    try {
+      var r = await fetch(GS_URL + "?action=emailRegistrantsOfChange&t=" + Date.now(), { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ appearId: me, meToken: tok, eventId: String(eventId), kind: plan.kinds[i], was: plan.was[plan.kinds[i]] || "" }) });
+      var d = JSON.parse(await r.text());
+      if (d && d.status === "ok") { total += Number(d.sent) || 0; } else { failed = true; }
+    } catch (e) { failed = true; }
+  }
+  try { showToast(failed ? "Saved. The email did not send." : (total === 0 ? "Saved. Nobody to email." : "Saved. Emailed " + total + (total === 1 ? " person." : " people."))); } catch (e) {}
+}
+document.addEventListener("input", function () { _rcPaint(); }, true);
+document.addEventListener("change", function () { _rcPaint(); }, true);
+document.addEventListener("click", function (ev) { if (ev.target && ev.target.closest && ev.target.closest("#post-modal")) { setTimeout(_rcPaint, 0); } }, true);
 
 function openPostEvent() {
   if (window.self !== window.top) {
@@ -2954,6 +3029,47 @@ async function apiAdd(ev) {
   try { if (_hostFoundEmail && String(row.hostType||"").toLowerCase() === "socializer") { _add.hostFoundEmail = _hostFoundEmail; } } catch (e) {}
   return jsonp(_add);
 }
+var _SAVE_CAP_MS = 110000;
+function _fetchCapped(url) {
+  var ac = null;
+  try { ac = new AbortController(); } catch (e) {}
+  var timer = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, _SAVE_CAP_MS) : null;
+  var opts = { keepalive: true };
+  if (ac) opts.signal = ac.signal;
+  if (String(url).indexOf('meToken=') === -1) { url = url + (function(){ try { var t = localStorage.getItem('cw-token') || ''; return t ? '&meToken=' + encodeURIComponent(t) : ''; } catch (e) { return ''; } })(); }
+  return fetch(url, opts)
+    .then(function (r) { if (timer) clearTimeout(timer); return r; },
+          function (e) { if (timer) clearTimeout(timer); throw e; });
+}
+function _sayWhileSaving(btn, word) {
+  var started = Date.now();
+  var note = document.getElementById("save-note");
+  var slow = false;
+  var tick = setInterval(function () {
+    if (slow || Math.round((Date.now() - started) / 1000) < 5) return;
+    slow = true;
+    if (btn) btn.textContent = word + "\u2026";
+    if (!note) return;
+    note.textContent = "Still saving. This can take a minute, so keep this page open.";
+    note.style.display = "block";
+  }, 500);
+  return {
+    wasSlow: function () { return slow; },
+    stop: function () {
+      clearInterval(tick);
+      if (note) { note.style.display = "none"; note.textContent = ""; note.innerHTML = ""; }
+    },
+    saved: function (go) {
+      clearInterval(tick);
+      if (btn) btn.textContent = word === "Posting" ? "Posted" : "Saved";
+      if (note) {
+        note.textContent = (word === "Posting" ? "Posted." : "Saved.") + " Taking you to the event page.";
+        note.style.display = "block";
+      }
+      setTimeout(go, 2500);
+    }
+  };
+}
 async function apiAddWait(ev) {
   var row = evToSheet(ev);
   if (!row.userID) {
@@ -2963,7 +3079,7 @@ async function apiAddWait(ev) {
   try { if (_hostFoundEmail && String(row.hostType||"").toLowerCase() === "socializer") { q += "&hostFoundEmail=" + encodeURIComponent(_hostFoundEmail); } } catch (e) {}
   var _awBy = ""; try { _awBy = getRealMemberId() || row.userID || ""; } catch (e) { _awBy = row.userID || ""; }
   if (_awBy) { q += "&appearId=" + encodeURIComponent(_awBy); }
-  var r = await fetch(GS_URL + q);
+  var r = await _fetchCapped(GS_URL + q);
   return r.json();
 }
 async function apiUpdate(ev) {
@@ -2993,7 +3109,7 @@ async function apiUpdateWait(ev) {
   var _by = "", _as = "";
   try { _by = getRealMemberId() || ""; } catch (e) {}
   try { _as = (window.CW && CW.me && CW.me().id) || _by; } catch (e) { _as = _by; }
-  var r = await fetch(GS_URL + "?action=update&event=" + encodeURIComponent(JSON.stringify(evToSheet(ev)))
+  var r = await _fetchCapped(GS_URL + "?action=update&event=" + encodeURIComponent(JSON.stringify(evToSheet(ev)))
                       + "&appearId=" + encodeURIComponent(_by) + "&actingAs=" + encodeURIComponent(_as));
   var _body = await r.text();
   try { return JSON.parse(_body); } catch (e) {
@@ -5118,7 +5234,7 @@ function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
 
 function openModal(skipDraft = false) {
   formDirty = false;
-  try { _dupOff(); } catch (e) {}
+  try { _dupOff(); _rcSet(false); } catch (e) {}
   setTimeout(_evtplOpened, 0);
   try { _hpReset(); } catch (e) {}
   editingId = null; selectedCats = new Set(); selectedRoom = null; selectedFormat = null; hostingOption = null;
@@ -6910,36 +7026,75 @@ function _coverToken() {
   } catch (e) { return ""; }
 }
 
+function _coverPasses() {
+  var out = [], seen = {};
+  var add = function (t, who) {
+    t = String(t || ""); who = String(who || "");
+    if (!t || !who || seen[t + "|" + who]) return;
+    var exp = parseInt(t.split(".")[1], 10);
+    if (exp && exp < Date.now()) return;
+    seen[t + "|" + who] = 1; out.push({ t: t, who: who });
+  };
+  try {
+    var me = (typeof getRealMemberId === "function") ? (getRealMemberId() || "") : "";
+    var norm = String(me).split(".").join("").toLowerCase();
+    var raw = me ? localStorage.getItem("cw-edit-" + norm) : "";
+    if (raw) { var o = JSON.parse(raw); if (o && o.t) add(o.t, me); }
+    add(localStorage.getItem("cw-token"), localStorage.getItem("cw-id") || me);
+  } catch (e) {}
+  return out;
+}
+
 function _sendCover(eventId) {
-  return Promise.resolve(_sendPic(eventId, "imageUrl")).then(function () { return _sendPic(eventId, "detailImageUrl"); });
+  return _sendPic(eventId, "imageUrl").then(function (r) { return r && r.ok === false ? r : _sendPic(eventId, "detailImageUrl"); });
 }
 function _sendPic(eventId, key) {
   var blob = key === "imageUrl" ? _coverBlob : _detailBlob;
-  if (!blob || !eventId) return;
-  var me = (typeof getRealMemberId === "function") ? (getRealMemberId() || "") : "";
-  if (!me) return;
-  if (key === "imageUrl") _coverBlob = null; else _detailBlob = null;
-  return fetch("https://cw-photos.jessieupp.workers.dev/upload-event?id=" + encodeURIComponent(eventId)
-        + "&host=" + encodeURIComponent(me), {
-    method: "POST",
-    headers: { "Content-Type": blob.type || "image/jpeg", "x-cw-token": _coverToken() },
-    body: blob
-  })
-    .then(function (r) { return r.json(); })
-    .then(function (p) {
-      if (!p || p.status !== "ok" || !p.url) return;
-      var idx = events.findIndex(function (e) { return e.id === eventId; });
-      if (idx > -1) { events[idx][key] = p.url; renderEvents(); }
-      var _full = idx > -1 ? events[idx] : null;
-      if (!_full) return null;
-      var put = {}; put[key] = p.url;
-      return apiUpdate(Object.assign({}, _full, put));
+  if (!blob || !eventId) return Promise.resolve({ ok: true });
+  var passes = _coverPasses();
+  if (!passes.length) return Promise.resolve({ ok: false, message: "Your sign-in has run out, so the picture could not be added. Sign in again, then choose the picture and save." });
+  var tryPass = function (i, lastMsg) {
+    if (i >= passes.length) return Promise.resolve({ ok: false, message: lastMsg || "The picture did not upload." });
+    return fetch("https://cw-photos.jessieupp.workers.dev/upload-event?id=" + encodeURIComponent(eventId)
+          + "&host=" + encodeURIComponent(passes[i].who), {
+      method: "POST",
+      headers: { "Content-Type": blob.type || "image/jpeg", "x-cw-token": passes[i].t },
+      body: blob
     })
-    .catch(function () {});
+      .then(function (r) { return r.json().catch(function () { return { status: "error", message: "The picture service answered " + r.status + "." }; }); })
+      .then(function (p) {
+        if (p && p.status === "ok" && p.url) return p;
+        var msg = (p && p.message) || "The picture did not upload.";
+        if (msg === "Verify it is you first.") msg = "Your sign-in was not accepted for the picture. Sign in again, then choose the picture and save.";
+        return tryPass(i + 1, msg);
+      }, function () { return tryPass(i + 1, "The picture did not upload. Check your connection and save again."); });
+  };
+  return tryPass(0, "").then(function (p) {
+    if (!p || p.ok === false) return p;
+    if (key === "imageUrl") _coverBlob = null; else _detailBlob = null;
+    var idx = events.findIndex(function (e) { return e.id === eventId; });
+    if (idx > -1) { events[idx][key] = p.url; renderEvents(); }
+    var _full = idx > -1 ? events[idx] : null;
+    var fin = { ok: true };
+    if (!_full) return fin;
+    var put = {}; put[key] = p.url;
+    return apiUpdateWait(Object.assign({}, _full, put))
+      .then(function (a) { return (a && a.status === "ok") ? fin : { ok: false, message: "The picture uploaded but was not attached to the event. " + ((a && a.message) || "Press Save changes again.") }; },
+            function () { return { ok: false, message: "The picture uploaded but was not attached to the event. Press Save changes again." }; });
+  });
+}
+
+function _coverFailed(res, btn, btnWord, errEl) {
+  if (!res || res.ok !== false) return false;
+  if (btn) { btn.disabled = false; btn.textContent = btnWord; }
+  errEl.textContent = "Your event is saved, but the picture is not. " + res.message;
+  errEl.style.display = "block";
+  errEl.scrollIntoView({ behavior:"smooth", block:"nearest" });
+  return true;
 }
 
 
-function closeModal() { formDirty = false; try { _dupOff(); } catch (e) {} document.getElementById("post-modal").classList.remove("open"); _seriesFreqOnLoad = null; selectedExchangeTypes = new Set(); recurFreq = null; clearEditDraft(); const rc = document.getElementById("f-recurring"); if (rc) rc.checked = false; const rw = document.getElementById("recurring-freq-wrap"); if (rw) rw.style.display = "none"; const cb = document.getElementById("clone-btn"); if (cb) cb.textContent = "⧉ Clone"; const cw = document.getElementById("clone-count-wrap"); if (cw) cw.style.display = "none"; }
+function closeModal() { formDirty = false; try { _dupOff(); _rcSet(false); var _ra = document.getElementById("rc-ask"); if (_ra) _ra.style.display = "none"; } catch (e) {} document.getElementById("post-modal").classList.remove("open"); _seriesFreqOnLoad = null; selectedExchangeTypes = new Set(); recurFreq = null; clearEditDraft(); const rc = document.getElementById("f-recurring"); if (rc) rc.checked = false; const rw = document.getElementById("recurring-freq-wrap"); if (rw) rw.style.display = "none"; const cb = document.getElementById("clone-btn"); if (cb) cb.textContent = "⧉ Clone"; const cw = document.getElementById("clone-count-wrap"); if (cw) cw.style.display = "none"; }
 
 (function() {
   window.addEventListener("beforeunload", function (e) {
@@ -7402,6 +7557,7 @@ async function submitEvent() {
       const idx = events.findIndex(e => e.id === editingId);
       const savedId = editingId;
       const beforeEv = idx > -1 ? { ...events[idx] } : null;
+      const _rcPlanNow = _rcPlan();
       const updatedEv = idx > -1 ? { ...events[idx], ...eventData } : null;
       if (updatedEv && _hcOnBehalf) updatedEv.hostType = "socializer";
       if (updatedEv) events[idx] = updatedEv;
@@ -7410,7 +7566,22 @@ async function submitEvent() {
       if (_saveBtn) { _saveBtn.disabled = true; _saveBtn.textContent = "Saving..."; }
       if (updatedEv) {
         var _saveRes = null;
-        try { _saveRes = await apiUpdateWait(updatedEv); } catch(e) { _saveRes = { status: "error", message: "That did not save. Check your connection and press Save changes again." }; }
+        var _goToEvent = function () {
+          formDirty = false;
+          clearEditDraft();
+          try { _cwHandOff(events[idx] || updatedEv, false); } catch (e) {}
+          window.location.href = "https://2gather.network/event/?id=" + encodeURIComponent(savedId);
+        };
+        var _saying = _sayWhileSaving(_saveBtn, "Saving");
+        try {
+          _saveRes = await apiUpdateWait(updatedEv);
+        } catch (e) {
+          var _cut = e && (e.name === "AbortError" || String(e).indexOf("abort") > -1);
+          _saveRes = { status: "error", message: _cut
+            ? "The answer never came back \u2014 it was still going after nearly two minutes, so the connection was cut. It may well have saved. Reload this event and check before pressing Save changes again."
+            : "That did not save. Check your connection and press Save changes again." };
+        }
+        if (!_saveRes || _saveRes.status !== "ok") { _saying.stop(); }
         if (!_saveRes || _saveRes.status !== "ok") {
           if (idx > -1 && beforeEv) { events[idx] = beforeEv; }
           if (_saveBtn) { _saveBtn.disabled = false; _saveBtn.textContent = _saveWas; }
@@ -7419,11 +7590,16 @@ async function submitEvent() {
           errEl.scrollIntoView({ behavior:"smooth", block:"nearest" });
           return;
         }
-        try { await _sendCover(savedId); } catch (e) {}
         try { await _hiSend(savedId); } catch (e) {}
-        _cwHandOff(events[idx] || updatedEv, false);
+        if (_rcPlanNow.yes) { try { await _rcSend(savedId, _rcPlanNow); } catch (e) {} }
+        var _coverRes = null;
+        try { _coverRes = await _sendCover(savedId); } catch (e) { _coverRes = { ok: false, message: "The picture did not upload. Press Save changes again." }; }
+        if (_coverRes && _coverRes.ok === false) { _saying.stop(); clearEditDraft(); _coverFailed(_coverRes, _saveBtn, _saveWas, errEl); return; }
+        _saying.saved(_goToEvent);
+        return;
       }
       formDirty = false;
+      clearEditDraft();
       window.location.href = "https://2gather.network/event/?id=" + encodeURIComponent(savedId);
     }
   } else {
@@ -7460,13 +7636,18 @@ async function submitEvent() {
     window._isSharing = false;
     events.unshift(newEv);
     (async function () {
-      var ans = null, failed = false;
-      try { ans = await apiAddWait(newEv); } catch (e) { failed = true; }
+      var ans = null, failed = false, cut = false;
+      var _saying = _sayWhileSaving(submitBtn, "Posting");
+      try { ans = await apiAddWait(newEv); }
+      catch (e) { failed = true; cut = !!(e && (e.name === "AbortError" || String(e).indexOf("abort") > -1)); }
+      if (failed || !ans || ans.status !== "ok") { _saying.stop(); }
       if (failed || !ans || ans.status !== "ok") {
         events = events.filter(function (x) { return x.id !== newId; });
         window._isSharing = _wasSharing;
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = _postLabel(); }
-        errEl.textContent = failed
+        errEl.textContent = cut
+          ? "The answer never came back \u2014 it was still going after nearly two minutes, so the connection was cut. It may well have posted. Open My events and check before pressing Post event again."
+          : failed
           ? "That did not post. Check your connection and press Post event again."
           : ("That did not post. " + ((ans && ans.message) || "Please try again."));
         errEl.style.display = "block";
@@ -7476,12 +7657,20 @@ async function submitEvent() {
       clearDraft(); clearEditDraft();
       _cwHandOff(newEv, true);
       await _evtplApply(newEv);
-      try { await _sendCover(newId); } catch (e) {}
+      var _newCover = null;
+      try { _newCover = await _sendCover(newId); } catch (e) { _newCover = { ok: false, message: "The picture did not upload. Press Save changes again." }; }
       try { await _sendCoHosts(newId); } catch (e) {}
       if (_wasSharing) {
         var _me = (typeof getRealMemberId === "function") ? (getRealMemberId() || "") : "";
         if (_me) { try { await fetch(GS_URL + "?action=saveSocializer&appearId=" + encodeURIComponent(_me) + "&eventId=" + encodeURIComponent(newId) + "&refCode=&via=share"); } catch (e) {} }
         try { await _hiSend(newId); } catch (e) {}
+      }
+      if (_newCover && _newCover.ok === false) {
+        _saying.stop();
+        editingId = newId;
+        formDirty = false;
+        _coverFailed(_newCover, submitBtn, "Save changes", errEl);
+        return;
       }
       var _cwPostAsk = function () {
         formDirty = false;
@@ -7502,7 +7691,12 @@ async function submitEvent() {
         document.getElementById("cw-pc-no").onclick = function () { window.location.href = _url; };
         document.getElementById("cw-pc-yes").onclick = function () { window.location.href = _url + "&cal=1"; };
       };
-      if (_wasSharing) { formDirty = false; window.location.href = "https://2gather.network/event/?id=" + encodeURIComponent(newId); return; }
+      var _goToNew = function () {
+        formDirty = false;
+        window.location.href = "https://2gather.network/event/?id=" + encodeURIComponent(newId);
+      };
+      _saying.stop();
+      if (_wasSharing) { _goToNew(); return; }
       _cwPostAsk();
     })();
   }
