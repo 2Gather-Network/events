@@ -48,7 +48,7 @@
       + '#cwl-box .cwl-link{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:36px;padding:0 18px;border:1.5px solid #1F699E;border-radius:18px;background:#fff;color:#1F699E;font:700 14px "Nunito Sans",system-ui,sans-serif;text-decoration:none;}'
       + '#cwl-box .cwl-link:active,#cwl-box .cwl-link:focus-visible{background:#1F699E;color:#fff;}'
       + '@media(max-width:640px){#cwl-box .cwl-list{flex-direction:column;flex-wrap:nowrap;gap:10px;}#cwl-box .cwl-link{width:100%;}}'
-      + '#cwl-box .cwl-link svg{width:20px;height:20px;}#cwl-box button.cwl-link{cursor:pointer;font:700 14px "Nunito Sans",system-ui,sans-serif;}'
+      + '#cwl-box .cwl-link svg{width:20px;height:20px;}#cwl-box button.cwl-link,#cwl-box button.cwl-link span{cursor:pointer;font-family:"Nunito Sans",system-ui,sans-serif;font-size:14px;font-weight:700 !important;}'
       + '#cwl-box .cwl-row{margin:0 0 12px;}'
       + '#cwl-box .cwl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}'
       + '#cwl-box .cwl-lab{font-size:14px;font-weight:700;}'
